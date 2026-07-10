@@ -590,7 +590,7 @@ function ChatSidebarComponent({
   const echoStudioEnabled = useSettingsStore(
     (state) => state.settings.experimentalEchoStudio,
   )
-  const mainRoutes = ['/chat', '/new', '/files', '/terminal']
+  const mainRoutes = ['/chat', '/new', '/files', '/terminal', '/fleet']
   const knowledgeRoutes = ['/memory', '/skills']
   const systemRoutes = ['/settings', '/logs']
 
@@ -782,6 +782,7 @@ function ChatSidebarComponent({
   }
 
   const isDashboardActive = pathname === '/dashboard'
+  const isFleetActive = pathname === '/fleet'
 
   const mainItems: Array<NavItemDef> = [
     {
@@ -790,6 +791,14 @@ function ChatSidebarComponent({
       icon: DashboardSquare01Icon,
       label: t('nav.dashboard'),
       active: isDashboardActive,
+    },
+    {
+      kind: 'link',
+      to: '/fleet',
+      icon: Building01Icon,
+      label: 'AI Fleet',
+      active: isFleetActive,
+      badge: 'NEW',
     },
     {
       kind: 'link',

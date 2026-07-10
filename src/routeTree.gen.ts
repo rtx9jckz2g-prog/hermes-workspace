@@ -25,6 +25,7 @@ import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as HermesWorldRouteImport } from './routes/hermes-world'
+import { Route as FleetRouteImport } from './routes/fleet'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as EchoStudioRouteImport } from './routes/echo-studio'
 import { Route as EarlyAccessRouteImport } from './routes/early-access'
@@ -92,6 +93,7 @@ import { Route as ApiHermesTasksRouteImport } from './routes/api/hermes-tasks'
 import { Route as ApiHermesConfigRouteImport } from './routes/api/hermes-config'
 import { Route as ApiGatewayStatusRouteImport } from './routes/api/gateway-status'
 import { Route as ApiGatewayReprobeRouteImport } from './routes/api/gateway-reprobe'
+import { Route as ApiFleetStateRouteImport } from './routes/api/fleet-state'
 import { Route as ApiFilesRouteImport } from './routes/api/files'
 import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as ApiCrewStatusRouteImport } from './routes/api/crew-status'
@@ -248,6 +250,11 @@ const JobsRoute = JobsRouteImport.update({
 const HermesWorldRoute = HermesWorldRouteImport.update({
   id: '/hermes-world',
   path: '/hermes-world',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FleetRoute = FleetRouteImport.update({
+  id: '/fleet',
+  path: '/fleet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FilesRoute = FilesRouteImport.update({
@@ -584,6 +591,11 @@ const ApiGatewayStatusRoute = ApiGatewayStatusRouteImport.update({
 const ApiGatewayReprobeRoute = ApiGatewayReprobeRouteImport.update({
   id: '/api/gateway-reprobe',
   path: '/api/gateway-reprobe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFleetStateRoute = ApiFleetStateRouteImport.update({
+  id: '/api/fleet-state',
+  path: '/api/fleet-state',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFilesRoute = ApiFilesRouteImport.update({
@@ -988,6 +1000,7 @@ export interface FileRoutesByFullPath {
   '/early-access': typeof EarlyAccessRoute
   '/echo-studio': typeof EchoStudioRoute
   '/files': typeof FilesRoute
+  '/fleet': typeof FleetRoute
   '/hermes-world': typeof HermesWorldRoute
   '/jobs': typeof JobsRoute
   '/mcp': typeof McpRoute
@@ -1024,6 +1037,7 @@ export interface FileRoutesByFullPath {
   '/api/crew-status': typeof ApiCrewStatusRoute
   '/api/events': typeof ApiEventsRoute
   '/api/files': typeof ApiFilesRoute
+  '/api/fleet-state': typeof ApiFleetStateRoute
   '/api/gateway-reprobe': typeof ApiGatewayReprobeRoute
   '/api/gateway-status': typeof ApiGatewayStatusRoute
   '/api/hermes-config': typeof ApiHermesConfigRoute
@@ -1150,6 +1164,7 @@ export interface FileRoutesByTo {
   '/early-access': typeof EarlyAccessRoute
   '/echo-studio': typeof EchoStudioRoute
   '/files': typeof FilesRoute
+  '/fleet': typeof FleetRoute
   '/hermes-world': typeof HermesWorldRoute
   '/jobs': typeof JobsRoute
   '/mcp': typeof McpRoute
@@ -1185,6 +1200,7 @@ export interface FileRoutesByTo {
   '/api/crew-status': typeof ApiCrewStatusRoute
   '/api/events': typeof ApiEventsRoute
   '/api/files': typeof ApiFilesRoute
+  '/api/fleet-state': typeof ApiFleetStateRoute
   '/api/gateway-reprobe': typeof ApiGatewayReprobeRoute
   '/api/gateway-status': typeof ApiGatewayStatusRoute
   '/api/hermes-config': typeof ApiHermesConfigRoute
@@ -1312,6 +1328,7 @@ export interface FileRoutesById {
   '/early-access': typeof EarlyAccessRoute
   '/echo-studio': typeof EchoStudioRoute
   '/files': typeof FilesRoute
+  '/fleet': typeof FleetRoute
   '/hermes-world': typeof HermesWorldRoute
   '/jobs': typeof JobsRoute
   '/mcp': typeof McpRoute
@@ -1348,6 +1365,7 @@ export interface FileRoutesById {
   '/api/crew-status': typeof ApiCrewStatusRoute
   '/api/events': typeof ApiEventsRoute
   '/api/files': typeof ApiFilesRoute
+  '/api/fleet-state': typeof ApiFleetStateRoute
   '/api/gateway-reprobe': typeof ApiGatewayReprobeRoute
   '/api/gateway-status': typeof ApiGatewayStatusRoute
   '/api/hermes-config': typeof ApiHermesConfigRoute
@@ -1476,6 +1494,7 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/echo-studio'
     | '/files'
+    | '/fleet'
     | '/hermes-world'
     | '/jobs'
     | '/mcp'
@@ -1512,6 +1531,7 @@ export interface FileRouteTypes {
     | '/api/crew-status'
     | '/api/events'
     | '/api/files'
+    | '/api/fleet-state'
     | '/api/gateway-reprobe'
     | '/api/gateway-status'
     | '/api/hermes-config'
@@ -1638,6 +1658,7 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/echo-studio'
     | '/files'
+    | '/fleet'
     | '/hermes-world'
     | '/jobs'
     | '/mcp'
@@ -1673,6 +1694,7 @@ export interface FileRouteTypes {
     | '/api/crew-status'
     | '/api/events'
     | '/api/files'
+    | '/api/fleet-state'
     | '/api/gateway-reprobe'
     | '/api/gateway-status'
     | '/api/hermes-config'
@@ -1799,6 +1821,7 @@ export interface FileRouteTypes {
     | '/early-access'
     | '/echo-studio'
     | '/files'
+    | '/fleet'
     | '/hermes-world'
     | '/jobs'
     | '/mcp'
@@ -1835,6 +1858,7 @@ export interface FileRouteTypes {
     | '/api/crew-status'
     | '/api/events'
     | '/api/files'
+    | '/api/fleet-state'
     | '/api/gateway-reprobe'
     | '/api/gateway-status'
     | '/api/hermes-config'
@@ -1962,6 +1986,7 @@ export interface RootRouteChildren {
   EarlyAccessRoute: typeof EarlyAccessRoute
   EchoStudioRoute: typeof EchoStudioRoute
   FilesRoute: typeof FilesRoute
+  FleetRoute: typeof FleetRoute
   HermesWorldRoute: typeof HermesWorldRoute
   JobsRoute: typeof JobsRoute
   McpRoute: typeof McpRoute
@@ -1998,6 +2023,7 @@ export interface RootRouteChildren {
   ApiCrewStatusRoute: typeof ApiCrewStatusRoute
   ApiEventsRoute: typeof ApiEventsRoute
   ApiFilesRoute: typeof ApiFilesRoute
+  ApiFleetStateRoute: typeof ApiFleetStateRoute
   ApiGatewayReprobeRoute: typeof ApiGatewayReprobeRoute
   ApiGatewayStatusRoute: typeof ApiGatewayStatusRoute
   ApiHermesConfigRoute: typeof ApiHermesConfigRoute
@@ -2197,6 +2223,13 @@ declare module '@tanstack/react-router' {
       path: '/hermes-world'
       fullPath: '/hermes-world'
       preLoaderRoute: typeof HermesWorldRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fleet': {
+      id: '/fleet'
+      path: '/fleet'
+      fullPath: '/fleet'
+      preLoaderRoute: typeof FleetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/files': {
@@ -2666,6 +2699,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gateway-reprobe'
       fullPath: '/api/gateway-reprobe'
       preLoaderRoute: typeof ApiGatewayReprobeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/fleet-state': {
+      id: '/api/fleet-state'
+      path: '/api/fleet-state'
+      fullPath: '/api/fleet-state'
+      preLoaderRoute: typeof ApiFleetStateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/files': {
@@ -3431,6 +3471,7 @@ const rootRouteChildren: RootRouteChildren = {
   EarlyAccessRoute: EarlyAccessRoute,
   EchoStudioRoute: EchoStudioRoute,
   FilesRoute: FilesRoute,
+  FleetRoute: FleetRoute,
   HermesWorldRoute: HermesWorldRoute,
   JobsRoute: JobsRoute,
   McpRoute: McpRoute,
@@ -3467,6 +3508,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCrewStatusRoute: ApiCrewStatusRoute,
   ApiEventsRoute: ApiEventsRoute,
   ApiFilesRoute: ApiFilesRoute,
+  ApiFleetStateRoute: ApiFleetStateRoute,
   ApiGatewayReprobeRoute: ApiGatewayReprobeRoute,
   ApiGatewayStatusRoute: ApiGatewayStatusRoute,
   ApiHermesConfigRoute: ApiHermesConfigRoute,

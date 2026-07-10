@@ -1,0 +1,371 @@
+import type {
+  FleetAgent,
+  FleetAgentActivity,
+  FleetLineageEdge,
+  FleetNode,
+  FleetNodeId,
+  FleetNodeSnapshot,
+  FleetPresence,
+  FleetState,
+  FleetTask,
+  FleetTaskStatus,
+  MetricsSource,
+  SwarmHealthSource,
+  TaskSource,
+} from './fleet-types'
+
+const ONLINE_WINDOW_MS = 2 * 60 * 1000
+const STALE_WINDOW_MS = 24 * 60 * 60 * 1000
+
+const DEFAULT_AGENTS: Record<FleetNodeId, Array<FleetAgent>> = {
+  mini: [
+    {
+      id: 'mini',
+      label: 'Mini',
+      role: 'PM · Final verifier',
+      runtime: 'Hermes',
+      model: 'Current workspace model',
+      provider: 'local gateway',
+      nodeId: 'mini',
+      activity: 'idle',
+      currentTaskId: null,
+      capabilities: ['orchestration', 'browser', 'review', 'publishing'],
+      lastSeen: null,
+    },
+  ],
+  'mac-studio': [
+    {
+      id: 'mac-pm',
+      label: 'Mac PM',
+      role: 'Orchestrator',
+      runtime: 'Hermes',
+      model: 'Last known',
+      provider: 'local / remote',
+      nodeId: 'mac-studio',
+      activity: 'offline',
+      currentTaskId: null,
+      capabilities: ['orchestration', 'local-models'],
+      lastSeen: null,
+    },
+    {
+      id: 'codex-mac',
+      label: 'Codex',
+      role: 'Coding worker',
+      runtime: 'Codex CLI',
+      model: 'Last known',
+      provider: 'openai-codex',
+      nodeId: 'mac-studio',
+      activity: 'offline',
+      currentTaskId: null,
+      capabilities: ['coding', 'build', 'test'],
+      lastSeen: null,
+    },
+    {
+      id: 'ollama-mac',
+      label: 'Local AI',
+      role: 'Local model worker',
+      runtime: 'Ollama',
+      model: 'Last known',
+      provider: 'local',
+      nodeId: 'mac-studio',
+      activity: 'offline',
+      currentTaskId: null,
+      capabilities: ['offline-inference', 'research'],
+      lastSeen: null,
+    },
+  ],
+  ice: [
+    {
+      id: 'ice',
+      label: 'Ice',
+      role: 'Windows coordinator',
+      runtime: 'OpenClaw',
+      model: 'Last known',
+      provider: 'remote',
+      nodeId: 'ice',
+      activity: 'offline',
+      currentTaskId: null,
+      capabilities: ['orchestration', 'windows'],
+      lastSeen: null,
+    },
+    {
+      id: 'codex-ice',
+      label: 'Codex Ice',
+      role: 'Coding worker',
+      runtime: 'Codex CLI',
+      model: 'Last known',
+      provider: 'openai-codex',
+      nodeId: 'ice',
+      activity: 'offline',
+      currentTaskId: null,
+      capabilities: ['coding', 'windows-test'],
+      lastSeen: null,
+    },
+  ],
+}
+
+export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
+  {
+    id: 'mini',
+    label: 'Mini · MacBook',
+    shortLabel: 'MINI',
+    platform: 'macos',
+    roomLabel: 'Mission Control',
+    accent: 0x46d9ff,
+    presence: 'unknown',
+    lastSeen: null,
+    source: 'manifest',
+    gatewayHealthy: null,
+    capabilities: ['orchestration', 'browser', 'review', 'publishing'],
+    metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    agents: DEFAULT_AGENTS.mini,
+  },
+  {
+    id: 'mac-studio',
+    label: 'Mac Studio',
+    shortLabel: 'MAC STUDIO',
+    platform: 'macos',
+    roomLabel: 'Build Lab',
+    accent: 0x82e7bd,
+    presence: 'unknown',
+    lastSeen: null,
+    source: 'manifest',
+    gatewayHealthy: null,
+    capabilities: ['local-models', 'coding', 'build', 'high-memory'],
+    metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    agents: DEFAULT_AGENTS['mac-studio'],
+  },
+  {
+    id: 'ice',
+    label: 'Ice · Windows',
+    shortLabel: 'ICE',
+    platform: 'windows',
+    roomLabel: 'Windows Ops',
+    accent: 0xa58bff,
+    presence: 'unknown',
+    lastSeen: null,
+    source: 'manifest',
+    gatewayHealthy: null,
+    capabilities: ['windows', 'openclaw', 'coding', 'browser'],
+    metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    agents: DEFAULT_AGENTS.ice,
+  },
+]
+
+function clampPercent(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, Math.round(value)))
+    : null
+}
+
+export function presenceFromLastSeen(
+  lastSeen: string | null | undefined,
+  now = Date.now(),
+): FleetPresence {
+  if (!lastSeen) return 'unknown'
+  const timestamp = Date.parse(lastSeen)
+  if (!Number.isFinite(timestamp)) return 'unknown'
+  const age = Math.max(0, now - timestamp)
+  if (age <= ONLINE_WINDOW_MS) return 'online'
+  if (age <= STALE_WINDOW_MS) return 'stale'
+  return 'offline'
+}
+
+function normalizeAgent(
+  nodeId: FleetNodeId,
+  agent: Partial<FleetAgent> & Pick<FleetAgent, 'id' | 'label'>,
+  presence: FleetPresence,
+): FleetAgent {
+  const activity =
+    presence === 'online'
+      ? (agent.activity ?? 'idle')
+      : presence === 'stale'
+        ? agent.activity === 'working'
+          ? 'idle'
+          : (agent.activity ?? 'idle')
+        : 'offline'
+  return {
+    id: agent.id,
+    label: agent.label,
+    role: agent.role ?? 'Worker',
+    runtime: agent.runtime ?? 'Unknown runtime',
+    model: agent.model ?? 'Unknown model',
+    provider: agent.provider ?? 'unknown',
+    nodeId,
+    activity,
+    currentTaskId: agent.currentTaskId ?? null,
+    capabilities: Array.isArray(agent.capabilities) ? agent.capabilities : [],
+    lastSeen: agent.lastSeen ?? null,
+  }
+}
+
+export function applyNodeSnapshot(
+  manifest: FleetNode,
+  snapshot: FleetNodeSnapshot | null,
+  now = Date.now(),
+): FleetNode {
+  if (!snapshot) {
+    return {
+      ...manifest,
+      presence: manifest.id === 'mini' ? 'online' : 'offline',
+      lastSeen: manifest.id === 'mini' ? new Date(now).toISOString() : null,
+      source: manifest.id === 'mini' ? 'local' : 'manifest',
+      agents: manifest.agents.map((agent) => ({
+        ...agent,
+        activity: manifest.id === 'mini' ? 'idle' : 'offline',
+        lastSeen: manifest.id === 'mini' ? new Date(now).toISOString() : null,
+      })),
+    }
+  }
+  const presence = presenceFromLastSeen(snapshot.lastSeen, now)
+  const agents: Array<FleetAgent> = snapshot.agents?.length
+    ? snapshot.agents.map((agent) =>
+        normalizeAgent(manifest.id, agent, presence),
+      )
+    : manifest.agents.map(
+        (agent): FleetAgent => ({
+          ...agent,
+          activity: presence === 'online' ? 'idle' : 'offline',
+          lastSeen: snapshot.lastSeen ?? null,
+        }),
+      )
+  return {
+    ...manifest,
+    ...snapshot,
+    id: manifest.id,
+    source: manifest.id === 'mini' ? 'local' : 'snapshot',
+    presence: manifest.id === 'mini' ? 'online' : presence,
+    agents,
+    metrics: {
+      cpuPercent: clampPercent(snapshot.metrics?.cpuPercent),
+      memoryPercent: clampPercent(snapshot.metrics?.memoryPercent),
+      diskPercent: clampPercent(snapshot.metrics?.diskPercent),
+    },
+  }
+}
+
+function mapTaskStatus(value: string): FleetTaskStatus {
+  if (
+    value === 'todo' ||
+    value === 'in_progress' ||
+    value === 'review' ||
+    value === 'blocked' ||
+    value === 'done'
+  ) {
+    return value
+  }
+  return 'backlog'
+}
+
+function activityForStatus(
+  status: FleetTaskStatus,
+  role: string,
+): FleetAgentActivity {
+  if (status === 'blocked') return 'blocked'
+  if (status === 'review') return 'reviewing'
+  if (status === 'in_progress') return 'working'
+  if (/review|qa/i.test(role)) return 'reviewing'
+  return 'idle'
+}
+
+function inferNodeId(agentId: string | null): FleetNodeId | null {
+  if (!agentId) return null
+  if (/ice|openclaw/i.test(agentId)) return 'ice'
+  if (/mac|ollama/i.test(agentId)) return 'mac-studio'
+  return 'mini'
+}
+
+export function mergeFleetSources(
+  base: FleetState,
+  swarm: SwarmHealthSource | null,
+  taskSource: TaskSource | null,
+  metrics: MetricsSource | null,
+): FleetState {
+  const tasks: Array<FleetTask> = (taskSource?.tasks ?? []).map((task) => ({
+    id: task.id,
+    title: task.title,
+    status: mapTaskStatus(task.column),
+    assignee: task.assignee ?? null,
+    createdBy: task.created_by ?? 'unknown',
+    nodeId: inferNodeId(task.assignee ?? null),
+    updatedAt: task.updated_at ?? null,
+  }))
+  const taskByAssignee = new Map<string, FleetTask>()
+  for (const task of tasks) {
+    if (task.assignee && !['done', 'backlog'].includes(task.status)) {
+      taskByAssignee.set(task.assignee, task)
+    }
+  }
+
+  const localAgents: Array<FleetAgent> = [
+    ...DEFAULT_AGENTS.mini,
+    ...(swarm?.workers ?? []).map((worker) => {
+      const task = taskByAssignee.get(worker.workerId) ?? null
+      return {
+        id: worker.workerId,
+        label: worker.humanLabel || worker.displayName || worker.workerId,
+        role: worker.role || 'Worker',
+        runtime: 'Hermes worker',
+        model: worker.model || 'Unknown model',
+        provider: worker.provider || 'unknown',
+        nodeId: 'mini' as const,
+        activity: task
+          ? activityForStatus(task.status, worker.role || '')
+          : 'idle',
+        currentTaskId: task?.id ?? null,
+        capabilities: worker.capabilities ?? [],
+        lastSeen: new Date().toISOString(),
+      }
+    }),
+  ]
+  const uniqueLocalAgents = Array.from(
+    new Map(localAgents.map((agent) => [agent.id, agent])).values(),
+  )
+
+  const nodes = base.nodes.map((node) => {
+    if (node.id !== 'mini') return node
+    return {
+      ...node,
+      presence: 'online' as const,
+      lastSeen: new Date().toISOString(),
+      source: 'local' as const,
+      gatewayHealthy: metrics?.hermes?.health ?? node.gatewayHealthy,
+      metrics: {
+        cpuPercent: clampPercent(metrics?.cpu?.loadPercent),
+        memoryPercent: clampPercent(metrics?.memory?.usedPercent),
+        diskPercent: clampPercent(metrics?.disk?.usedPercent),
+      },
+      agents: uniqueLocalAgents,
+    }
+  })
+
+  const lineage: Array<FleetLineageEdge> = tasks.flatMap((task) => {
+    if (
+      !task.assignee ||
+      task.createdBy === 'unknown' ||
+      task.createdBy === task.assignee
+    )
+      return []
+    const toNodeId = task.nodeId ?? 'mini'
+    return [
+      {
+        id: `${task.id}:assigned`,
+        taskId: task.id,
+        fromAgentId: task.createdBy,
+        toAgentId: task.assignee,
+        fromNodeId: inferNodeId(task.createdBy) ?? 'mini',
+        toNodeId,
+        kind: 'assigned' as const,
+        at: task.updatedAt,
+      },
+    ]
+  })
+
+  return {
+    ...base,
+    generatedAt: new Date().toISOString(),
+    nodes,
+    tasks,
+    lineage,
+  }
+}
