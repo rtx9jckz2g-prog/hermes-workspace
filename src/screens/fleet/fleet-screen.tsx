@@ -79,7 +79,7 @@ function MachineCard({
     <button
       type="button"
       onClick={onSelect}
-      className={`min-w-[210px] flex-1 rounded-xl border p-3 text-left transition ${
+      className={`w-full min-w-[205px] flex-none rounded-xl border p-3 text-left transition xl:min-w-0 ${
         selected
           ? 'border-cyan-400/50 bg-cyan-400/10 shadow-[0_0_24px_rgba(34,211,238,0.08)]'
           : 'border-white/10 bg-white/[0.035] hover:border-white/20 hover:bg-white/[0.055]'
@@ -118,6 +118,82 @@ function MachineCard({
   )
 }
 
+function FleetControlPanel({
+  state,
+  selectedNodeId,
+  onSelectNode,
+}: {
+  state: FleetState
+  selectedNodeId: string
+  onSelectNode: (node: FleetNode) => void
+}) {
+  const activeTasks = state.tasks.filter((task) => task.status !== 'done')
+  return (
+    <aside className="min-w-0 rounded-2xl border border-emerald-300/10 bg-[#0a1a24]/95 p-3 shadow-2xl">
+      <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">
+            Squads & nodes
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Live + last-known fleet
+          </p>
+        </div>
+        <HugeiconsIcon
+          icon={ComputerIcon}
+          size={18}
+          className="text-emerald-300"
+        />
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-2 xl:flex-col xl:overflow-visible">
+        {state.nodes.map((node) => (
+          <MachineCard
+            key={node.id}
+            node={node}
+            selected={node.id === selectedNodeId}
+            onSelect={() => onSelectNode(node)}
+          />
+        ))}
+      </div>
+
+      <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-3">
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+          <HugeiconsIcon icon={FlowConnectionIcon} size={14} /> Live activity
+        </div>
+        {activeTasks.length ? (
+          <div className="mt-2 space-y-2">
+            {activeTasks.slice(0, 4).map((task) => (
+              <div key={task.id} className="border-l-2 border-cyan-400/40 pl-2">
+                <p className="truncate text-[11px] text-slate-200">
+                  {task.title}
+                </p>
+                <p className="mt-0.5 text-[9px] uppercase tracking-wide text-slate-500">
+                  {task.status} · {task.assignee || 'unassigned'}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            No active task events. The office stays calm instead of simulating
+            work.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 text-[9px] uppercase tracking-wider text-slate-500">
+        <span className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 px-2 py-2">
+          <b className="block text-emerald-300">Live</b> local APIs
+        </span>
+        <span className="rounded-lg border border-slate-400/15 bg-slate-400/5 px-2 py-2">
+          <b className="block text-slate-300">Cached</b> remote nodes
+        </span>
+      </div>
+    </aside>
+  )
+}
+
 function AgentPanel({
   agent,
   node,
@@ -140,7 +216,7 @@ function AgentPanel({
   const inbound = state.lineage.filter((edge) => edge.toAgentId === agent.id)
   const outbound = state.lineage.filter((edge) => edge.fromAgentId === agent.id)
   return (
-    <aside className="h-full rounded-2xl border border-white/10 bg-[#0d1728]/95 p-4 shadow-2xl">
+    <aside className="h-full min-w-0 rounded-2xl border border-white/10 bg-[#0d1728]/95 p-4 shadow-2xl">
       <div className="mb-4 flex items-start justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">
@@ -323,7 +399,7 @@ export function FleetScreen() {
                   AI Fleet Office
                 </h1>
                 <span className="rounded-full bg-cyan-400/10 px-2 py-0.5 text-[9px] font-bold tracking-widest text-cyan-300">
-                  VERTICAL SLICE
+                  ISOMETRIC BETA
                 </span>
               </div>
               <p className="text-xs text-slate-500">
@@ -350,22 +426,16 @@ export function FleetScreen() {
           </div>
         </header>
 
-        <section className="flex gap-3 overflow-x-auto pb-1">
-          {state.nodes.map((node) => (
-            <MachineCard
-              key={node.id}
-              node={node}
-              selected={node.id === selectedNodeId}
-              onSelect={() => {
-                setSelectedNodeId(node.id)
-                setSelectedAgentId(node.agents[0]?.id ?? null)
-              }}
-            />
-          ))}
-        </section>
-
-        <main className="grid min-h-[640px] min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <section className="min-h-[520px] min-w-0 max-w-full overflow-hidden rounded-2xl border border-white/10 bg-[#08101f] p-2 shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
+        <main className="grid min-h-[650px] min-w-0 grid-cols-[minmax(0,1fr)] flex-1 gap-4 xl:grid-cols-[230px_minmax(0,1fr)_300px]">
+          <FleetControlPanel
+            state={state}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={(node) => {
+              setSelectedNodeId(node.id)
+              setSelectedAgentId(node.agents[0]?.id ?? null)
+            }}
+          />
+          <section className="h-fit min-h-[420px] min-w-0 max-w-full self-start overflow-hidden rounded-2xl border border-white/10 bg-[#08101f] p-2 shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
             <Suspense
               fallback={
                 <div className="flex h-full items-center justify-center text-sm text-slate-500">
