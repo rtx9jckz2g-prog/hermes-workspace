@@ -104,7 +104,6 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     if (path.startsWith('/files')) return 2
     if (path.startsWith('/terminal')) return 3
     if (path.startsWith('/jobs')) return 4
-    if (path.startsWith('/fleet')) return 5
     if (path === '/swarm' || path.startsWith('/swarm2')) return 5
     if (path.startsWith('/echo-studio')) return 5
     if (path.startsWith('/memory')) return 6

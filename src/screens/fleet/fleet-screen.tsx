@@ -254,7 +254,7 @@ export function FleetScreen() {
   const query = useQuery({
     queryKey: ['fleet-office'],
     queryFn: fetchFleetSources,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     placeholderData: keepPreviousData,
   })
 

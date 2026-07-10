@@ -44,6 +44,13 @@ export const MOBILE_HAMBURGER_NAV_ITEMS = [
     match: (p: string) => p.startsWith('/dashboard'),
   },
   {
+    id: 'fleet',
+    label: 'AI Fleet',
+    icon: Building01Icon,
+    to: '/fleet',
+    match: (p: string) => p.startsWith('/fleet'),
+  },
+  {
     id: 'playground',
     label: 'HermesWorld',
     icon: Castle02Icon,
