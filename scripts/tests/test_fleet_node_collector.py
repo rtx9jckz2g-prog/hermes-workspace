@@ -62,6 +62,28 @@ class FleetNodeCollectorTest(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
             self.assertEqual(list(output_dir.glob("*.tmp")), [])
 
+    def test_write_snapshot_without_fchmod(self):
+        snapshot = {
+            "schemaVersion": 1,
+            "id": "ice",
+            "collectedAt": "2026-07-11T00:00:00Z",
+            "lastSeen": "2026-07-11T00:00:00Z",
+            "gatewayHealthy": True,
+            "metrics": {
+                "cpuPercent": 1,
+                "memoryPercent": 2,
+                "diskPercent": 3,
+            },
+        }
+        original = getattr(collector.os, "fchmod")
+        delattr(collector.os, "fchmod")
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                target = collector.write_snapshot(snapshot, Path(temporary) / "nodes")
+                self.assertEqual(json.loads(target.read_text()), snapshot)
+        finally:
+            setattr(collector.os, "fchmod", original)
+
     def test_percent_clamps_values(self):
         self.assertEqual(collector._percent(-5), 0.0)
         self.assertEqual(collector._percent(120), 100.0)

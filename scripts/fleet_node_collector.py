@@ -143,10 +143,15 @@ def write_snapshot(snapshot: dict[str, Any], output_dir: Path) -> Path:
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(output_dir, 0o700)
     target = output_dir / f"{snapshot['id']}.json"
-    fd, temporary = tempfile.mkstemp(prefix=f".{snapshot['id']}.", suffix=".tmp", dir=output_dir)
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{snapshot['id']}.", suffix=".tmp", dir=output_dir
+    )
     try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        handle = os.fdopen(fd, "w", encoding="utf-8")
+        fd = -1
+        with handle:
             json.dump(snapshot, handle, ensure_ascii=True, separators=(",", ":"))
             handle.write("\n")
             handle.flush()
@@ -154,6 +159,8 @@ def write_snapshot(snapshot: dict[str, Any], output_dir: Path) -> Path:
         os.replace(temporary, target)
         os.chmod(target, 0o600)
     except BaseException:
+        if fd >= 0:
+            os.close(fd)
         try:
             os.unlink(temporary)
         except FileNotFoundError:
