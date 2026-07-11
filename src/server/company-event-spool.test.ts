@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   CompanyEventSpool,
   InvalidCompanyEventError,
+  checksumCompanyEvent,
   signCompanyEvent,
   validateCompanyEvent,
 } from './company-event-spool'
@@ -15,9 +16,14 @@ import type {
 
 const roots: Array<string> = []
 
+type TransitionUnsigned = Extract<
+  UnsignedCompanyEventV1,
+  { eventType: 'task.transitioned' }
+>
+
 function unsigned(
-  overrides: Partial<UnsignedCompanyEventV1> = {},
-): UnsignedCompanyEventV1 {
+  overrides: Partial<TransitionUnsigned> = {},
+): TransitionUnsigned {
   return {
     schemaVersion: 1,
     eventId: 'evt-0001',
@@ -31,7 +37,12 @@ function unsigned(
     taskId: 'worker-1',
     runId: 'run-1',
     occurredAt: '2026-07-11T01:00:00.000Z',
-    payload: { from: 'working', to: 'review_requested' },
+    payload: {
+      from: 'working',
+      to: 'review_requested',
+      revision: 0,
+      reason: null,
+    },
     ...overrides,
   }
 }
@@ -55,17 +66,33 @@ describe('company event validation', () => {
     expect(event.checksum).toMatch(/^[a-f0-9]{64}$/)
   })
 
-  it('rejects secret-like payload keys at any depth', () => {
-    const event = signCompanyEvent(
-      unsigned({ payload: { safe: { api_token: 'must-not-enter-board' } } }),
-    )
-    expect(() => validateCompanyEvent(event)).toThrow('Secret-like field')
+  it('rejects non-allowlisted payload keys at any depth', () => {
+    const valid = signCompanyEvent(unsigned())
+    const { checksum: _checksum, ...unsignedMalformed } = {
+      ...valid,
+      payload: {
+        ...valid.payload,
+        safe: { api_token: 'must-not-enter-board' },
+      } as unknown as TransitionUnsigned['payload'],
+    }
+    const malformed = {
+      ...unsignedMalformed,
+      checksum: checksumCompanyEvent(
+        unsignedMalformed as unknown as UnsignedCompanyEventV1,
+      ),
+    }
+    expect(() => validateCompanyEvent(malformed)).toThrow('Secret-like field')
   })
 
   it('rejects checksum tampering', () => {
     const event: CompanyEventEnvelopeV1 = {
       ...signCompanyEvent(unsigned()),
-      payload: { from: 'working', to: 'done' },
+      payload: {
+        from: 'working',
+        to: 'done',
+        revision: 0,
+        reason: null,
+      },
     }
     expect(() => validateCompanyEvent(event)).toThrow('checksum mismatch')
   })
@@ -100,7 +127,14 @@ describe('company event spool', () => {
     const store = spool()
     store.enqueue(signCompanyEvent(unsigned()))
     const conflict = signCompanyEvent(
-      unsigned({ payload: { from: 'working', to: 'blocked' } }),
+      unsigned({
+        payload: {
+          from: 'working',
+          to: 'blocked',
+          revision: 0,
+          reason: 'dependency unavailable',
+        },
+      }),
     )
     expect(() => store.enqueue(conflict)).toThrow(InvalidCompanyEventError)
   })

@@ -64,6 +64,38 @@ describe('company board read projection', () => {
     })
   })
 
+  it('projects an active Mini lease without enabling writes', () => {
+    const state = buildCompanyBoardState(
+      fleet(),
+      'mac-studio',
+      Date.parse('2026-07-11T01:00:01.000Z'),
+      {
+        tasks: [],
+        recentEvents: [],
+        hostControl: {
+          schemaVersion: 1,
+          lastEpoch: 2,
+          lease: {
+            schemaVersion: 1,
+            holderId: 'mini',
+            epoch: 2,
+            issuedAt: '2026-07-11T01:00:00.000Z',
+            lastRenewedAt: '2026-07-11T01:00:00.000Z',
+            expiresAt: '2026-07-11T01:00:30.000Z',
+          },
+        },
+      },
+    )
+
+    expect(state.host).toMatchObject({
+      activeHostId: 'mini',
+      mode: 'failover_primary',
+      leaseEpoch: 2,
+      failoverReady: false,
+    })
+    expect(state.writeEnabled).toBe(false)
+  })
+
   it('marks uncategorized Fleet agents as needing PM onboarding', () => {
     const source = fleet()
     source.nodes[0].agents.push({

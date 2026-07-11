@@ -3,7 +3,14 @@ import { createFileRoute } from '@tanstack/react-router'
 import { json } from '@tanstack/react-start'
 import { buildCompanyBoardState } from '../../lib/company-board-view'
 import { isAuthenticated } from '../../server/auth-middleware'
+import { getCompanyBoardPaths } from '../../server/company-board-paths'
+import {
+  readCompanyEvents,
+  readCompanyTasks,
+} from '../../server/company-board-store'
+import { CompanyHostControlStore } from '../../server/company-host-control-store'
 import { getClaudeRoot } from '../../server/claude-paths'
+import { getStateDir } from '../../server/workspace-state-dir'
 import { buildFleetState } from './fleet-state'
 import type { FleetNodeId } from '../../lib/fleet-types'
 
@@ -16,9 +23,7 @@ function snapshotDirectory(): string {
 
 function activeHostId(): FleetNodeId {
   const configured = process.env.COMPANY_BOARD_HOST_ID?.trim()
-  return configured === 'mac-studio' || configured === 'ice'
-    ? configured
-    : 'mini'
+  return configured === 'mac-studio' ? configured : 'mini'
 }
 
 export const Route = createFileRoute('/api/company-board-state')({
@@ -28,8 +33,26 @@ export const Route = createFileRoute('/api/company-board-state')({
         if (!isAuthenticated(request)) {
           return json({ error: 'Unauthorized' }, { status: 401 })
         }
-        const fleet = buildFleetState(snapshotDirectory())
-        return Response.json(buildCompanyBoardState(fleet, activeHostId()))
+        try {
+          const fleet = buildFleetState(snapshotDirectory())
+          const workspaceStateDir = getStateDir()
+          const paths = getCompanyBoardPaths(workspaceStateDir)
+          const hostControl = new CompanyHostControlStore(
+            paths.hostControl,
+          ).read()
+          return Response.json(
+            buildCompanyBoardState(fleet, activeHostId(), Date.now(), {
+              tasks: readCompanyTasks(workspaceStateDir),
+              recentEvents: readCompanyEvents(workspaceStateDir, 100),
+              hostControl,
+            }),
+          )
+        } catch {
+          return json(
+            { error: 'Company Board state unavailable' },
+            { status: 503 },
+          )
+        }
       },
     },
   },

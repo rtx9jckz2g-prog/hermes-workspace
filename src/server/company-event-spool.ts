@@ -100,6 +100,132 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function assertExactKeys(
+  payload: Record<string, unknown>,
+  allowed: Array<string>,
+): void {
+  const expected = new Set(allowed)
+  if (
+    Object.keys(payload).length !== expected.size ||
+    Object.keys(payload).some((key) => !expected.has(key))
+  ) {
+    throw new InvalidCompanyEventError(
+      `Invalid payload fields; expected only: ${allowed.join(', ')}`,
+    )
+  }
+}
+
+function assertShortString(
+  value: unknown,
+  field: string,
+  maxLength = 256,
+): asserts value is string {
+  if (
+    typeof value !== 'string' ||
+    value.length < 1 ||
+    value.length > maxLength ||
+    [...value].some((character) => character.charCodeAt(0) < 32)
+  ) {
+    throw new InvalidCompanyEventError(`${field} must be a bounded safe string`)
+  }
+}
+
+function assertIsoTimestamp(value: unknown, field: string): void {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) {
+    throw new InvalidCompanyEventError(`${field} must be an ISO timestamp`)
+  }
+}
+
+function assertPayload(
+  eventType: string,
+  payload: Record<string, unknown>,
+): void {
+  const exact = (keys: Array<string>) => assertExactKeys(payload, keys)
+  const integer = (value: unknown, field: string) => {
+    if (!Number.isSafeInteger(value) || (value as number) < 0)
+      throw new InvalidCompanyEventError(
+        `${field} must be a non-negative integer`,
+      )
+  }
+  const node = (value: unknown, field: string) => {
+    if (typeof value !== 'string' || !TEAM_IDS.has(value))
+      throw new InvalidCompanyEventError(`${field} must be a known node`)
+  }
+
+  switch (eventType) {
+    case 'worker.registered':
+      exact(['workerId', 'role', 'runtime', 'model'])
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      assertShortString(payload.role, 'payload.role', 32)
+      assertShortString(payload.runtime, 'payload.runtime', 96)
+      assertShortString(payload.model, 'payload.model', 128)
+      return
+    case 'worker.heartbeat':
+      exact(['workerId', 'status', 'lastSeen'])
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      assertShortString(payload.status, 'payload.status', 32)
+      assertIsoTimestamp(payload.lastSeen, 'payload.lastSeen')
+      return
+    case 'task.created':
+      exact(['level', 'parentTaskId', 'title'])
+      assertShortString(payload.level, 'payload.level', 16)
+      if (payload.parentTaskId !== null)
+        assertIdentifier(payload.parentTaskId, 'payload.parentTaskId')
+      assertShortString(payload.title, 'payload.title', 160)
+      return
+    case 'task.assigned':
+      exact(['workerId', 'executionNodeId'])
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      node(payload.executionNodeId, 'payload.executionNodeId')
+      return
+    case 'task.transitioned':
+      exact(['from', 'to', 'revision', 'reason'])
+      assertShortString(payload.from, 'payload.from', 32)
+      assertShortString(payload.to, 'payload.to', 32)
+      integer(payload.revision, 'payload.revision')
+      if (payload.reason !== null)
+        assertShortString(payload.reason, 'payload.reason', 500)
+      return
+    case 'review.requested':
+    case 'review.approved':
+      exact(['stage', 'revision'])
+      if (payload.stage !== 'pm' && payload.stage !== 'mini')
+        throw new InvalidCompanyEventError('payload.stage must be pm or mini')
+      integer(payload.revision, 'payload.revision')
+      return
+    case 'review.rejected':
+      exact(['stage', 'revision', 'reason'])
+      if (payload.stage !== 'pm' && payload.stage !== 'mini')
+        throw new InvalidCompanyEventError('payload.stage must be pm or mini')
+      integer(payload.revision, 'payload.revision')
+      assertShortString(payload.reason, 'payload.reason', 500)
+      return
+    case 'handoff.created':
+      exact(['fromNodeId', 'toNodeId', 'artifactRefs'])
+      node(payload.fromNodeId, 'payload.fromNodeId')
+      node(payload.toNodeId, 'payload.toNodeId')
+      if (
+        !Array.isArray(payload.artifactRefs) ||
+        payload.artifactRefs.length > 20
+      )
+        throw new InvalidCompanyEventError('payload.artifactRefs is invalid')
+      payload.artifactRefs.forEach((ref) =>
+        assertShortString(ref, 'payload.artifactRefs[]', 256),
+      )
+      return
+    case 'host.changed':
+      exact(['fromHostId', 'toHostId', 'epoch', 'reason'])
+      if (payload.fromHostId !== null)
+        node(payload.fromHostId, 'payload.fromHostId')
+      node(payload.toHostId, 'payload.toHostId')
+      integer(payload.epoch, 'payload.epoch')
+      assertShortString(payload.reason, 'payload.reason', 256)
+      return
+    default:
+      throw new InvalidCompanyEventError('Unknown company event type')
+  }
+}
+
 export function validateCompanyEvent(input: unknown): CompanyEventEnvelopeV1 {
   if (!isRecord(input)) {
     throw new InvalidCompanyEventError('Company event must be an object')
@@ -146,6 +272,7 @@ export function validateCompanyEvent(input: unknown): CompanyEventEnvelopeV1 {
     throw new InvalidCompanyEventError('payload must be an object')
   }
   assertSafePayload(event.payload as JsonValue)
+  assertPayload(event.eventType, event.payload)
   if (
     Buffer.byteLength(JSON.stringify(event.payload), 'utf8') > MAX_PAYLOAD_BYTES
   ) {

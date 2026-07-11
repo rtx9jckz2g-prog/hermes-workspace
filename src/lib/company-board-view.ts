@@ -1,11 +1,14 @@
+import { isLeaseActive } from './company-host-lease'
 import { COMPANY_TEAMS, DEFAULT_COMPANY_WORKERS } from './company-board-state'
 import type {
   CompanyBoardState,
+  CompanyEventEnvelopeV1,
   CompanyTask,
   CompanyWorker,
   CompanyWorkerRole,
   CompanyWorkerStatus,
 } from './company-board-types'
+import type { BoardHostControlState } from './company-host-lease'
 import type {
   FleetAgent,
   FleetAgentActivity,
@@ -126,12 +129,25 @@ function projectTasks(fleet: FleetState, now: string): Array<CompanyTask> {
   })
 }
 
+export type CompanyBoardRuntimeProjection = {
+  tasks?: Array<CompanyTask>
+  recentEvents?: Array<CompanyEventEnvelopeV1>
+  hostControl?: BoardHostControlState
+}
+
 export function buildCompanyBoardState(
   fleet: FleetState,
-  activeHostId: FleetNodeId,
+  configuredHostId: FleetNodeId,
   now = Date.now(),
+  runtime: CompanyBoardRuntimeProjection = {},
 ): CompanyBoardState {
   const generatedAt = new Date(now).toISOString()
+  const lease = runtime.hostControl?.lease ?? null
+  const leaseActive = isLeaseActive(lease, now)
+  const activeHostId = leaseActive ? lease.holderId : configuredHostId
+  const projectedFleetTasks = projectTasks(fleet, generatedAt)
+  const durableTasks = runtime.tasks ?? []
+  const durableIds = new Set(durableTasks.map((task) => task.id))
   return {
     schemaVersion: 1,
     generatedAt,
@@ -140,16 +156,25 @@ export function buildCompanyBoardState(
       activeHostId,
       preferredHostId: 'mac-studio',
       standbyHostId: 'mini',
-      mode: 'read_only',
-      leaseEpoch: null,
-      leaseExpiresAt: null,
+      mode: leaseActive
+        ? lease.holderId === 'mac-studio'
+          ? 'primary'
+          : 'failover_primary'
+        : 'read_only',
+      leaseEpoch: leaseActive ? lease.epoch : null,
+      leaseExpiresAt: leaseActive ? lease.expiresAt : null,
       failoverReady: false,
       pendingSyncEvents: 0,
-      note: 'Observer only; host lease and write failover are not enabled yet.',
+      note: leaseActive
+        ? 'Lease is visible, but remote writes remain disabled until authentication and witness partition gates pass.'
+        : 'Observer only; no active authoritative host lease.',
     },
     teams: COMPANY_TEAMS,
     workers: projectWorkers(fleet),
-    tasks: projectTasks(fleet, generatedAt),
-    recentEvents: [],
+    tasks: [
+      ...durableTasks,
+      ...projectedFleetTasks.filter((task) => !durableIds.has(task.id)),
+    ],
+    recentEvents: runtime.recentEvents ?? [],
   }
 }

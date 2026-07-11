@@ -105,36 +105,89 @@ export type JsonValue =
   | Array<JsonValue>
   | { [key: string]: JsonValue }
 
-export type CompanyEventType =
-  | 'worker.registered'
-  | 'worker.heartbeat'
-  | 'task.created'
-  | 'task.assigned'
-  | 'task.transitioned'
-  | 'review.requested'
-  | 'review.rejected'
-  | 'review.approved'
-  | 'handoff.created'
-  | 'host.changed'
+export type CompanyEventPayloadMap = {
+  'worker.registered': {
+    workerId: string
+    role: CompanyWorkerRole
+    runtime: string
+    model: string
+  }
+  'worker.heartbeat': {
+    workerId: string
+    status: CompanyWorkerStatus
+    lastSeen: string
+  }
+  'task.created': {
+    level: CompanyTaskLevel
+    parentTaskId: string | null
+    title: string
+  }
+  'task.assigned': {
+    workerId: string
+    executionNodeId: FleetNodeId
+  }
+  'task.transitioned': {
+    from: CompanyTaskStatus
+    to: CompanyTaskStatus
+    revision: number
+    reason: string | null
+  }
+  'review.requested': {
+    stage: 'pm' | 'mini'
+    revision: number
+  }
+  'review.rejected': {
+    stage: 'pm' | 'mini'
+    revision: number
+    reason: string
+  }
+  'review.approved': {
+    stage: 'pm' | 'mini'
+    revision: number
+  }
+  'handoff.created': {
+    fromNodeId: FleetNodeId
+    toNodeId: FleetNodeId
+    artifactRefs: Array<string>
+  }
+  'host.changed': {
+    fromHostId: FleetNodeId | null
+    toHostId: FleetNodeId
+    epoch: number
+    reason: string
+  }
+}
 
-export type CompanyEventEnvelopeV1 = {
+export type CompanyEventType = keyof CompanyEventPayloadMap
+
+type CompanyEventEnvelopeBase = {
   schemaVersion: 1
   eventId: string
   companyId: 'minisoft-ai'
   sequence: number
   hostEpoch: number
-  eventType: CompanyEventType
   actorId: string
   teamId: CompanyTeamId
   nodeId: FleetNodeId
   taskId: string | null
   runId: string | null
   occurredAt: string
-  payload: { [key: string]: JsonValue }
-  checksum: string
 }
 
-export type UnsignedCompanyEventV1 = Omit<CompanyEventEnvelopeV1, 'checksum'>
+export type CompanyEventEnvelopeV1 = {
+  [K in CompanyEventType]: CompanyEventEnvelopeBase & {
+    eventType: K
+    payload: CompanyEventPayloadMap[K]
+    checksum: string
+  }
+}[CompanyEventType]
+
+export type UnsignedCompanyEventV1 = {
+  [K in CompanyEventType]: CompanyEventEnvelopeBase & {
+    eventType: K
+    payload: CompanyEventPayloadMap[K]
+  }
+}[CompanyEventType]
 
 export type CompanyHostMode =
   | 'read_only'
