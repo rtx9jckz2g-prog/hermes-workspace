@@ -1,0 +1,245 @@
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import type {
+  CompanyEventEnvelopeV1,
+  JsonValue,
+  UnsignedCompanyEventV1,
+} from '../lib/company-board-types'
+
+const IDENTIFIER = /^[A-Za-z0-9._:-]{1,128}$/
+const MAX_PAYLOAD_BYTES = 16 * 1024
+const FORBIDDEN_KEY =
+  /(^|_)(authorization|cookie|password|passwd|secret|token|api_?key|connection_?string|private_?key)($|_)/i
+
+const EVENT_TYPES = new Set<CompanyEventEnvelopeV1['eventType']>([
+  'worker.registered',
+  'worker.heartbeat',
+  'task.created',
+  'task.assigned',
+  'task.transitioned',
+  'review.requested',
+  'review.rejected',
+  'review.approved',
+  'handoff.created',
+  'host.changed',
+])
+const TEAM_IDS = new Set(['mini', 'mac-studio', 'ice'])
+
+export class InvalidCompanyEventError extends Error {}
+
+function canonicalize(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) return value.map(canonicalize)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, child]) => [key, canonicalize(child)]),
+    )
+  }
+  return value
+}
+
+export function canonicalJson(value: JsonValue): string {
+  return JSON.stringify(canonicalize(value))
+}
+
+function unsignedAsJson(event: UnsignedCompanyEventV1): JsonValue {
+  return event as unknown as JsonValue
+}
+
+export function checksumCompanyEvent(event: UnsignedCompanyEventV1): string {
+  return createHash('sha256')
+    .update(canonicalJson(unsignedAsJson(event)))
+    .digest('hex')
+}
+
+export function signCompanyEvent(
+  event: UnsignedCompanyEventV1,
+): CompanyEventEnvelopeV1 {
+  return { ...event, checksum: checksumCompanyEvent(event) }
+}
+
+function assertSafePayload(value: JsonValue, path = 'payload'): void {
+  if (Array.isArray(value)) {
+    value.forEach((child, index) =>
+      assertSafePayload(child, `${path}[${index}]`),
+    )
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  for (const [key, child] of Object.entries(value)) {
+    if (FORBIDDEN_KEY.test(key)) {
+      throw new InvalidCompanyEventError(
+        `Secret-like field is not allowed in company events: ${path}.${key}`,
+      )
+    }
+    assertSafePayload(child, `${path}.${key}`)
+  }
+}
+
+function assertIdentifier(
+  value: unknown,
+  field: string,
+): asserts value is string {
+  if (typeof value !== 'string' || !IDENTIFIER.test(value)) {
+    throw new InvalidCompanyEventError(`${field} is not a valid identifier`)
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function validateCompanyEvent(input: unknown): CompanyEventEnvelopeV1 {
+  if (!isRecord(input)) {
+    throw new InvalidCompanyEventError('Company event must be an object')
+  }
+  const event = input as Partial<CompanyEventEnvelopeV1>
+  if (event.schemaVersion !== 1 || event.companyId !== 'minisoft-ai') {
+    throw new InvalidCompanyEventError('Unsupported company event schema')
+  }
+  assertIdentifier(event.eventId, 'eventId')
+  assertIdentifier(event.actorId, 'actorId')
+  if (event.taskId !== null) assertIdentifier(event.taskId, 'taskId')
+  if (event.runId !== null) assertIdentifier(event.runId, 'runId')
+  if (
+    typeof event.teamId !== 'string' ||
+    typeof event.nodeId !== 'string' ||
+    !TEAM_IDS.has(event.teamId) ||
+    !TEAM_IDS.has(event.nodeId)
+  ) {
+    throw new InvalidCompanyEventError('Unknown team or node identity')
+  }
+  if (
+    typeof event.eventType !== 'string' ||
+    !EVENT_TYPES.has(event.eventType)
+  ) {
+    throw new InvalidCompanyEventError('Unknown company event type')
+  }
+  if (!Number.isSafeInteger(event.sequence) || (event.sequence ?? -1) < 0) {
+    throw new InvalidCompanyEventError(
+      'sequence must be a non-negative integer',
+    )
+  }
+  if (!Number.isSafeInteger(event.hostEpoch) || (event.hostEpoch ?? -1) < 0) {
+    throw new InvalidCompanyEventError(
+      'hostEpoch must be a non-negative integer',
+    )
+  }
+  if (
+    typeof event.occurredAt !== 'string' ||
+    !Number.isFinite(Date.parse(event.occurredAt))
+  ) {
+    throw new InvalidCompanyEventError('occurredAt must be an ISO timestamp')
+  }
+  if (!isRecord(event.payload)) {
+    throw new InvalidCompanyEventError('payload must be an object')
+  }
+  assertSafePayload(event.payload as JsonValue)
+  if (
+    Buffer.byteLength(JSON.stringify(event.payload), 'utf8') > MAX_PAYLOAD_BYTES
+  ) {
+    throw new InvalidCompanyEventError('Company event payload is too large')
+  }
+  if (typeof event.checksum !== 'string') {
+    throw new InvalidCompanyEventError('Company event checksum is required')
+  }
+  const { checksum, ...unsigned } = event as CompanyEventEnvelopeV1
+  if (checksum !== checksumCompanyEvent(unsigned)) {
+    throw new InvalidCompanyEventError('Company event checksum mismatch')
+  }
+  return event as CompanyEventEnvelopeV1
+}
+
+function eventFileName(event: CompanyEventEnvelopeV1): string {
+  return `${event.sequence.toString().padStart(16, '0')}-${event.eventId}.json`
+}
+
+export class CompanyEventSpool {
+  private readonly pendingDirectory: string
+
+  constructor(rootDirectory: string) {
+    this.pendingDirectory = join(rootDirectory, 'pending')
+    mkdirSync(this.pendingDirectory, { recursive: true, mode: 0o700 })
+    chmodSync(this.pendingDirectory, 0o700)
+  }
+
+  enqueue(event: CompanyEventEnvelopeV1): string {
+    validateCompanyEvent(event)
+    const existing = this.findByEventId(event.eventId)
+    if (existing) {
+      const current = validateCompanyEvent(
+        JSON.parse(readFileSync(existing, 'utf8')) as CompanyEventEnvelopeV1,
+      )
+      if (current.checksum !== event.checksum) {
+        throw new InvalidCompanyEventError(
+          `Conflicting replay for eventId ${event.eventId}`,
+        )
+      }
+      return existing
+    }
+
+    const target = join(this.pendingDirectory, eventFileName(event))
+    const temporary = join(
+      this.pendingDirectory,
+      `.${event.eventId}.${randomUUID()}.tmp`,
+    )
+    try {
+      writeFileSync(
+        temporary,
+        `${canonicalJson(event as unknown as JsonValue)}\n`,
+        {
+          encoding: 'utf8',
+          flag: 'wx',
+          mode: 0o600,
+        },
+      )
+      renameSync(temporary, target)
+      chmodSync(target, 0o600)
+      return target
+    } catch (error) {
+      rmSync(temporary, { force: true })
+      throw error
+    }
+  }
+
+  listPending(): Array<CompanyEventEnvelopeV1> {
+    return readdirSync(this.pendingDirectory)
+      .filter((name) => name.endsWith('.json'))
+      .sort()
+      .map((name) =>
+        validateCompanyEvent(
+          JSON.parse(
+            readFileSync(join(this.pendingDirectory, name), 'utf8'),
+          ) as CompanyEventEnvelopeV1,
+        ),
+      )
+  }
+
+  acknowledge(eventId: string): boolean {
+    assertIdentifier(eventId, 'eventId')
+    const existing = this.findByEventId(eventId)
+    if (!existing) return false
+    rmSync(existing)
+    return true
+  }
+
+  private findByEventId(eventId: string): string | null {
+    if (!existsSync(this.pendingDirectory)) return null
+    const suffix = `-${eventId}.json`
+    const name = readdirSync(this.pendingDirectory).find((entry) =>
+      entry.endsWith(suffix),
+    )
+    return name ? join(this.pendingDirectory, name) : null
+  }
+}

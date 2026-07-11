@@ -103,6 +103,7 @@ import { Route as ApiConnectionSettingsRouteImport } from './routes/api/connecti
 import { Route as ApiConfigPatchRouteImport } from './routes/api/config-patch'
 import { Route as ApiConductorStopRouteImport } from './routes/api/conductor-stop'
 import { Route as ApiConductorSpawnRouteImport } from './routes/api/conductor-spawn'
+import { Route as ApiCompanyBoardStateRouteImport } from './routes/api/company-board-state'
 import { Route as ApiCommandsRouteImport } from './routes/api/commands'
 import { Route as ApiClaudeUpdateRouteImport } from './routes/api/claude-update'
 import { Route as ApiClaudeTasksAssigneesRouteImport } from './routes/api/claude-tasks-assignees'
@@ -643,6 +644,11 @@ const ApiConductorSpawnRoute = ApiConductorSpawnRouteImport.update({
   path: '/api/conductor-spawn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompanyBoardStateRoute = ApiCompanyBoardStateRouteImport.update({
+  id: '/api/company-board-state',
+  path: '/api/company-board-state',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCommandsRoute = ApiCommandsRouteImport.update({
   id: '/api/commands',
   path: '/api/commands',
@@ -1028,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/api/claude-tasks-assignees': typeof ApiClaudeTasksAssigneesRoute
   '/api/claude-update': typeof ApiClaudeUpdateRoute
   '/api/commands': typeof ApiCommandsRoute
+  '/api/company-board-state': typeof ApiCompanyBoardStateRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1191,6 +1198,7 @@ export interface FileRoutesByTo {
   '/api/claude-tasks-assignees': typeof ApiClaudeTasksAssigneesRoute
   '/api/claude-update': typeof ApiClaudeUpdateRoute
   '/api/commands': typeof ApiCommandsRoute
+  '/api/company-board-state': typeof ApiCompanyBoardStateRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1356,6 +1364,7 @@ export interface FileRoutesById {
   '/api/claude-tasks-assignees': typeof ApiClaudeTasksAssigneesRoute
   '/api/claude-update': typeof ApiClaudeUpdateRoute
   '/api/commands': typeof ApiCommandsRoute
+  '/api/company-board-state': typeof ApiCompanyBoardStateRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1522,6 +1531,7 @@ export interface FileRouteTypes {
     | '/api/claude-tasks-assignees'
     | '/api/claude-update'
     | '/api/commands'
+    | '/api/company-board-state'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -1685,6 +1695,7 @@ export interface FileRouteTypes {
     | '/api/claude-tasks-assignees'
     | '/api/claude-update'
     | '/api/commands'
+    | '/api/company-board-state'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -1849,6 +1860,7 @@ export interface FileRouteTypes {
     | '/api/claude-tasks-assignees'
     | '/api/claude-update'
     | '/api/commands'
+    | '/api/company-board-state'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -2014,6 +2026,7 @@ export interface RootRouteChildren {
   ApiClaudeTasksAssigneesRoute: typeof ApiClaudeTasksAssigneesRoute
   ApiClaudeUpdateRoute: typeof ApiClaudeUpdateRoute
   ApiCommandsRoute: typeof ApiCommandsRoute
+  ApiCompanyBoardStateRoute: typeof ApiCompanyBoardStateRoute
   ApiConductorSpawnRoute: typeof ApiConductorSpawnRoute
   ApiConductorStopRoute: typeof ApiConductorStopRoute
   ApiConfigPatchRoute: typeof ApiConfigPatchRoute
@@ -2771,6 +2784,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiConductorSpawnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/company-board-state': {
+      id: '/api/company-board-state'
+      path: '/api/company-board-state'
+      fullPath: '/api/company-board-state'
+      preLoaderRoute: typeof ApiCompanyBoardStateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/commands': {
       id: '/api/commands'
       path: '/api/commands'
@@ -3499,6 +3519,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiClaudeTasksAssigneesRoute: ApiClaudeTasksAssigneesRoute,
   ApiClaudeUpdateRoute: ApiClaudeUpdateRoute,
   ApiCommandsRoute: ApiCommandsRoute,
+  ApiCompanyBoardStateRoute: ApiCompanyBoardStateRoute,
   ApiConductorSpawnRoute: ApiConductorSpawnRoute,
   ApiConductorStopRoute: ApiConductorStopRoute,
   ApiConfigPatchRoute: ApiConfigPatchRoute,

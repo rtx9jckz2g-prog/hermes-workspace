@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import { FLEET_NODE_MANIFEST } from './fleet-state'
+import { buildCompanyBoardState } from './company-board-view'
+import type { FleetState } from './fleet-types'
+
+function fleet(): FleetState {
+  const now = '2026-07-11T01:00:00.000Z'
+  return {
+    generatedAt: now,
+    snapshotDirectory: '/private/fleet/nodes',
+    nodes: FLEET_NODE_MANIFEST.map((node) => ({
+      ...node,
+      presence: 'online',
+      lastSeen: now,
+      agents: node.agents.map((agent) => ({
+        ...agent,
+        activity: 'idle',
+        lastSeen: now,
+      })),
+    })),
+    tasks: [
+      {
+        id: 'task-1',
+        title: 'Build event reducer',
+        status: 'in_progress',
+        assignee: 'codex-mac',
+        createdBy: 'mini',
+        nodeId: 'mac-studio',
+        updatedAt: now,
+      },
+    ],
+    lineage: [],
+  }
+}
+
+describe('company board read projection', () => {
+  it('projects all teams, workers and existing Fleet tasks without enabling writes', () => {
+    const state = buildCompanyBoardState(
+      fleet(),
+      'mini',
+      Date.parse('2026-07-11T01:00:00Z'),
+    )
+    expect(state.teams.map((team) => team.id)).toEqual([
+      'mini',
+      'mac-studio',
+      'ice',
+    ])
+    expect(state.workers.find((worker) => worker.id === 'ice')?.runtime).toBe(
+      'OpenClaw',
+    )
+    expect(state.tasks[0]).toMatchObject({
+      id: 'task-1',
+      rootTaskId: 'task-1',
+      level: 'worker',
+      status: 'working',
+      executionNodeId: 'mac-studio',
+    })
+    expect(state.writeEnabled).toBe(false)
+    expect(state.host).toMatchObject({
+      activeHostId: 'mini',
+      preferredHostId: 'mac-studio',
+      mode: 'read_only',
+      failoverReady: false,
+    })
+  })
+
+  it('marks uncategorized Fleet agents as needing PM onboarding', () => {
+    const source = fleet()
+    source.nodes[0].agents.push({
+      id: 'new-researcher',
+      label: 'New Researcher',
+      role: 'Research worker',
+      runtime: 'OpenCode CLI',
+      model: 'gpt-5.6-sol',
+      provider: 'openai-codex',
+      nodeId: 'mini',
+      activity: 'idle',
+      currentTaskId: null,
+      capabilities: ['research'],
+      lastSeen: source.generatedAt,
+    })
+    const worker = buildCompanyBoardState(source, 'mini').workers.find(
+      (item) => item.id === 'new-researcher',
+    )
+    expect(worker).toMatchObject({
+      teamId: 'mini',
+      role: 'researcher',
+      status: 'needs_onboarding',
+      managerWorkerId: 'mini',
+    })
+  })
+})

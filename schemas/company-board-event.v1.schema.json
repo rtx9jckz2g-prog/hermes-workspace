@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minisoft.local/schemas/company-board-event.v1.schema.json",
+  "title": "Company AI Board event envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "companyId",
+    "sequence",
+    "hostEpoch",
+    "eventType",
+    "actorId",
+    "teamId",
+    "nodeId",
+    "taskId",
+    "runId",
+    "occurredAt",
+    "payload",
+    "checksum"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "eventId": { "$ref": "#/$defs/identifier" },
+    "companyId": { "const": "minisoft-ai" },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "hostEpoch": { "type": "integer", "minimum": 0 },
+    "eventType": {
+      "enum": [
+        "worker.registered",
+        "worker.heartbeat",
+        "task.created",
+        "task.assigned",
+        "task.transitioned",
+        "review.requested",
+        "review.rejected",
+        "review.approved",
+        "handoff.created",
+        "host.changed"
+      ]
+    },
+    "actorId": { "$ref": "#/$defs/identifier" },
+    "teamId": { "$ref": "#/$defs/nodeId" },
+    "nodeId": { "$ref": "#/$defs/nodeId" },
+    "taskId": {
+      "anyOf": [{ "$ref": "#/$defs/identifier" }, { "type": "null" }]
+    },
+    "runId": {
+      "anyOf": [{ "$ref": "#/$defs/identifier" }, { "type": "null" }]
+    },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "description": "Secret-safe bounded JSON. Runtime validation rejects credential-like keys.",
+      "maxProperties": 64
+    },
+    "checksum": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "nodeId": { "enum": ["mini", "mac-studio", "ice"] }
+  }
+}
