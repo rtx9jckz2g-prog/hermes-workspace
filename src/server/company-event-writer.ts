@@ -24,7 +24,6 @@ import type {
 } from '../lib/company-board-types'
 import type { FleetNodeId } from '../lib/fleet-types'
 import type { BoardHostId } from '../lib/company-host-lease'
-import type { CompanyHostControlStore } from './company-host-control-store'
 
 export type CompanyEventDraft = {
   [K in CompanyEventType]: {
@@ -75,6 +74,14 @@ function readSequenceState(path: string): SequenceState {
   return parsed as SequenceState
 }
 
+export type CompanyHostAuthority = {
+  assertAuthority: (
+    hostId: BoardHostId,
+    epoch: number,
+    nowMs: number,
+  ) => unknown
+}
+
 export class CompanyEventWriter {
   private readonly paths
   private readonly spool: CompanyEventSpool
@@ -82,7 +89,7 @@ export class CompanyEventWriter {
 
   constructor(
     workspaceStateDir: string,
-    private readonly hostStore: CompanyHostControlStore,
+    private readonly hostStore: CompanyHostAuthority,
     private readonly hostId: BoardHostId,
     private readonly hostEpoch: number,
   ) {
