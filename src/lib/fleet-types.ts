@@ -87,8 +87,10 @@ export type FleetState = {
 export type FleetNodeSnapshot = Partial<
   Omit<FleetNode, 'id' | 'source' | 'presence'>
 > & {
+  schemaVersion: 1
   id: FleetNodeId
-  lastSeen?: string | null
+  collectedAt: string
+  lastSeen: string
   agents?: Array<Partial<FleetAgent> & Pick<FleetAgent, 'id' | 'label'>>
 }
 

@@ -20,6 +20,69 @@ function snapshotDirectory(): string {
   )
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isIsoDate(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+export function isFleetNodeSnapshot(
+  value: unknown,
+  nodeId: FleetNodeId,
+): value is FleetNodeSnapshot {
+  if (!isRecord(value)) return false
+  if (
+    value.schemaVersion !== 1 ||
+    value.id !== nodeId ||
+    !isIsoDate(value.collectedAt) ||
+    !isIsoDate(value.lastSeen)
+  ) {
+    return false
+  }
+  if (
+    value.gatewayHealthy !== undefined &&
+    value.gatewayHealthy !== null &&
+    typeof value.gatewayHealthy !== 'boolean'
+  ) {
+    return false
+  }
+  if (value.metrics !== undefined) {
+    if (!isRecord(value.metrics)) return false
+    for (const key of ['cpuPercent', 'memoryPercent', 'diskPercent']) {
+      const metric = value.metrics[key]
+      if (
+        metric !== undefined &&
+        metric !== null &&
+        (typeof metric !== 'number' ||
+          !Number.isFinite(metric) ||
+          metric < 0 ||
+          metric > 100)
+      ) {
+        return false
+      }
+    }
+  }
+  if (value.agents !== undefined) {
+    if (!Array.isArray(value.agents) || value.agents.length > 32) return false
+    for (const agent of value.agents) {
+      if (
+        !isRecord(agent) ||
+        typeof agent.id !== 'string' ||
+        agent.id.length < 1 ||
+        agent.id.length > 64 ||
+        typeof agent.label !== 'string' ||
+        agent.label.length < 1 ||
+        agent.label.length > 80
+      ) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
 function readSnapshot(
   directory: string,
   nodeId: FleetNodeId,
@@ -28,8 +91,8 @@ function readSnapshot(
   if (!existsSync(file)) return null
   try {
     if (statSync(file).size > SNAPSHOT_LIMIT_BYTES) return null
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as FleetNodeSnapshot
-    return parsed.id === nodeId ? parsed : null
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    return isFleetNodeSnapshot(parsed, nodeId) ? parsed : null
   } catch {
     return null
   }
