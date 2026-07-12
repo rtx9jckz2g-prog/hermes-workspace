@@ -75,11 +75,12 @@ function readSequenceState(path: string): SequenceState {
 }
 
 export type CompanyHostAuthority = {
-  assertAuthority: (
+  withAuthority: <T>(
     hostId: BoardHostId,
     epoch: number,
     nowMs: number,
-  ) => unknown
+    operation: () => T,
+  ) => T
 }
 
 export class CompanyEventWriter {
@@ -99,46 +100,52 @@ export class CompanyEventWriter {
   }
 
   append(draft: CompanyEventDraft, nowMs = Date.now()): CompanyEventEnvelopeV1 {
-    this.hostStore.assertAuthority(this.hostId, this.hostEpoch, nowMs)
-    mkdirSync(this.paths.root, { recursive: true, mode: 0o700 })
+    return this.hostStore.withAuthority(
+      this.hostId,
+      this.hostEpoch,
+      nowMs,
+      () => {
+        mkdirSync(this.paths.root, { recursive: true, mode: 0o700 })
 
-    try {
-      mkdirSync(this.sequenceLockPath, { mode: 0o700 })
-    } catch {
-      throw new CompanySequenceStoreError(
-        'Company event sequence writer is already active',
-      )
-    }
+        try {
+          mkdirSync(this.sequenceLockPath, { mode: 0o700 })
+        } catch {
+          throw new CompanySequenceStoreError(
+            'Company event sequence writer is already active',
+          )
+        }
 
-    try {
-      const sequence = this.reserveSequence()
-      const unsigned = {
-        schemaVersion: 1,
-        eventId: `${this.hostId}:${this.hostEpoch}:${sequence}`,
-        companyId: 'minisoft-ai',
-        sequence,
-        hostEpoch: this.hostEpoch,
-        eventType: draft.eventType,
-        actorId: draft.actorId,
-        teamId: draft.teamId,
-        nodeId: draft.nodeId,
-        taskId: draft.taskId,
-        runId: draft.runId,
-        occurredAt: draft.occurredAt ?? new Date(nowMs).toISOString(),
-        payload: draft.payload,
-      } as UnsignedCompanyEventV1
-      const event = signCompanyEvent(unsigned)
-      this.spool.enqueue(event)
-      appendFileSync(
-        this.paths.eventHistory,
-        `${canonicalJson(event as never)}\n`,
-        { encoding: 'utf8', mode: 0o600 },
-      )
-      chmodSync(this.paths.eventHistory, 0o600)
-      return event
-    } finally {
-      rmSync(this.sequenceLockPath, { recursive: true, force: true })
-    }
+        try {
+          const sequence = this.reserveSequence()
+          const unsigned = {
+            schemaVersion: 1,
+            eventId: `${this.hostId}:${this.hostEpoch}:${sequence}`,
+            companyId: 'minisoft-ai',
+            sequence,
+            hostEpoch: this.hostEpoch,
+            eventType: draft.eventType,
+            actorId: draft.actorId,
+            teamId: draft.teamId,
+            nodeId: draft.nodeId,
+            taskId: draft.taskId,
+            runId: draft.runId,
+            occurredAt: draft.occurredAt ?? new Date(nowMs).toISOString(),
+            payload: draft.payload,
+          } as UnsignedCompanyEventV1
+          const event = signCompanyEvent(unsigned)
+          this.spool.enqueue(event)
+          appendFileSync(
+            this.paths.eventHistory,
+            `${canonicalJson(event as never)}\n`,
+            { encoding: 'utf8', mode: 0o600 },
+          )
+          chmodSync(this.paths.eventHistory, 0o600)
+          return event
+        } finally {
+          rmSync(this.sequenceLockPath, { recursive: true, force: true })
+        }
+      },
+    )
   }
 
   private reserveSequence(): number {

@@ -69,7 +69,26 @@ describe('CompanyHostControlStore', () => {
     expect(failedBack.lease).toMatchObject({ holderId: 'mac-studio', epoch: 3 })
   })
 
-  it('fails closed when the store file is corrupt', () => {
+  it('serializes promotion behind an authorized event commit', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-host-authority-race-'))
+    const store = new CompanyHostControlStore(join(root, 'host-control.json'))
+    store.claim('mac-studio', 1_000, 5_000)
+
+    const result = store.withAuthority('mac-studio', 1, 1_100, () => {
+      expect(() => store.claim('mini', 6_001, 5_000)).toThrow(
+        HostControlStoreBusyError,
+      )
+      return 'committed'
+    })
+
+    expect(result).toBe('committed')
+    expect(store.claim('mini', 6_001, 5_000).lease).toMatchObject({
+      holderId: 'mini',
+      epoch: 2,
+    })
+  })
+
+  it('fails closed when persisted state is corrupt', () => {
     const path = fixturePath()
     writeFileSync(path, '{not-json', { mode: 0o600 })
     const store = new CompanyHostControlStore(path)

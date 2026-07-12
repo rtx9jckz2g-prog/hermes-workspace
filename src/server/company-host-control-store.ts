@@ -119,19 +119,22 @@ export class CompanyHostControlStore {
     return assertHostWriteAuthority(this.read(), hostId, epoch, nowMs)
   }
 
+  withAuthority<T>(
+    hostId: BoardHostId,
+    epoch: number,
+    nowMs: number,
+    operation: () => T,
+  ): T {
+    return this.withLock(() => {
+      assertHostWriteAuthority(this.read(), hostId, epoch, nowMs)
+      return operation()
+    })
+  }
+
   private mutate(
     update: (current: BoardHostControlState) => BoardHostControlState,
   ): BoardHostControlState {
-    mkdirSync(dirname(this.statePath), { recursive: true, mode: 0o700 })
-    try {
-      mkdirSync(this.lockPath, { mode: 0o700 })
-    } catch {
-      throw new HostControlStoreBusyError(
-        'Host control store lock is already held; refusing concurrent mutation',
-      )
-    }
-
-    try {
+    return this.withLock(() => {
       const next = validateHostControlState(update(this.read()))
       const temporaryPath = `${this.statePath}.${randomUUID()}.tmp`
       try {
@@ -147,6 +150,21 @@ export class CompanyHostControlStore {
         rmSync(temporaryPath, { force: true })
       }
       return next
+    })
+  }
+
+  private withLock<T>(operation: () => T): T {
+    mkdirSync(dirname(this.statePath), { recursive: true, mode: 0o700 })
+    try {
+      mkdirSync(this.lockPath, { mode: 0o700 })
+    } catch {
+      throw new HostControlStoreBusyError(
+        'Host control store lock is already held; refusing concurrent mutation',
+      )
+    }
+
+    try {
+      return operation()
     } finally {
       rmSync(this.lockPath, { recursive: true, force: true })
     }

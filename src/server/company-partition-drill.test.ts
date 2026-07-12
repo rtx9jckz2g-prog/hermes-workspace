@@ -19,13 +19,18 @@ class PartitionableWitness implements CompanyHostAuthority {
 
   constructor(private readonly store: CompanyHostControlStore) {}
 
-  assertAuthority(hostId: BoardHostId, epoch: number, nowMs: number) {
+  withAuthority<T>(
+    hostId: BoardHostId,
+    epoch: number,
+    nowMs: number,
+    operation: () => T,
+  ): T {
     if (!this.connected) {
       throw new WitnessUnavailableError(
         'Authoritative Mini witness is unreachable; write denied',
       )
     }
-    return this.store.assertAuthority(hostId, epoch, nowMs)
+    return this.store.withAuthority(hostId, epoch, nowMs, operation)
   }
 }
 
