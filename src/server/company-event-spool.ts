@@ -136,8 +136,8 @@ function assertIsoTimestamp(value: unknown, field: string): void {
   }
 }
 
-function assertPayload(
-  eventType: string,
+export function assertCompanyEventPayload(
+  eventType: CompanyEventType,
   payload: Record<string, unknown>,
 ): void {
   const exact = (keys: Array<string>) => assertExactKeys(payload, keys)
@@ -272,7 +272,10 @@ export function validateCompanyEvent(input: unknown): CompanyEventEnvelopeV1 {
     throw new InvalidCompanyEventError('payload must be an object')
   }
   assertSafePayload(event.payload as JsonValue)
-  assertPayload(event.eventType, event.payload)
+  assertCompanyEventPayload(
+    event.eventType,
+    event.payload as Record<string, unknown>,
+  )
   if (
     Buffer.byteLength(JSON.stringify(event.payload), 'utf8') > MAX_PAYLOAD_BYTES
   ) {
