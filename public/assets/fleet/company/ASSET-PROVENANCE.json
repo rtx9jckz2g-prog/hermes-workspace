@@ -26,6 +26,14 @@
     "directions": ["up", "left", "down", "right"],
     "walkFrames": 9
   },
+  "exportContract": {
+    "cell": [64, 64],
+    "atlas": "LPC four-direction rows; 13 columns per row",
+    "anchor": [0.5, 0.82],
+    "zOrder": "feet-y sorting; runtime UI above sprites",
+    "collision": "32x16 feet box; QA previews have no collision",
+    "rendering": "nearest-neighbor, round pixels, no antialiasing"
+  },
   "assets": [
     {
       "path": "public/assets/fleet/company/mini-pm-lpc.png",

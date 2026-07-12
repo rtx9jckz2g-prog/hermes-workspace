@@ -11,6 +11,7 @@ type FleetGameProps = {
   state: FleetState
   selectedAgentId: string | null
   onSelectAgent: (agentId: string) => void
+  reducedMotion?: boolean
 }
 
 type AgentVisual = {
@@ -95,9 +96,7 @@ function agentTexture(agent: FleetAgent): AgentVisual['texture'] {
 
 function targetFor(agent: FleetAgent, index: number): { x: number; y: number } {
   if (
-    agent.activity === 'idle' ||
-    agent.activity === 'walking' ||
-    agent.activity === 'resting'
+    agent.activity === 'walking'
   ) {
     const courtyard: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
       mini: [
@@ -123,16 +122,19 @@ export default function FleetGame({
   state,
   selectedAgentId,
   onSelectAgent,
+  reducedMotion = false,
 }: FleetGameProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const gameRef = useRef<Phaser.Game | null>(null)
   const stateRef = useRef(state)
   const selectionRef = useRef(selectedAgentId)
   const onSelectRef = useRef(onSelectAgent)
+  const reducedMotionRef = useRef(reducedMotion)
 
   stateRef.current = state
   selectionRef.current = selectedAgentId
   onSelectRef.current = onSelectAgent
+  reducedMotionRef.current = reducedMotion
 
   useEffect(() => {
     let cancelled = false
@@ -181,11 +183,7 @@ export default function FleetGame({
           this.createLpcAnimations('lpc-sara')
           this.createMiniTexture()
           this.syncState(this.fleet)
-          this.time.addEvent({
-            delay: 4800,
-            loop: true,
-            callback: () => this.patrolIdleAgents(),
-          })
+
         }
 
         updateFleet(next: FleetState) {
@@ -311,7 +309,14 @@ export default function FleetGame({
             this.text(24, y + 61, suffix, '#8fa1a4', 10)
           })
 
-          this.text(24, 616, 'Local APIs    LIVE', '#67d6a0', 10)
+          const local = this.fleet.nodes.find((node) => node.id === 'mini')
+          this.text(
+            24,
+            616,
+            `Local node    ${local?.presence.toUpperCase() ?? 'UNKNOWN'}`,
+            local?.presence === 'online' ? '#67d6a0' : '#9ba4aa',
+            10,
+          )
           const remoteOnline = this.fleet.nodes
             .slice(1)
             .filter((node) => node.presence === 'online').length
@@ -520,6 +525,8 @@ export default function FleetGame({
           visual.sprite.setAngle(0)
           if ('stop' in visual.sprite) visual.sprite.stop()
 
+          if (reducedMotionRef.current) return
+
           if (
             visual.texture !== 'mini-robot' &&
             visual.activity === 'walking' &&
@@ -570,19 +577,6 @@ export default function FleetGame({
           }
         }
 
-        private patrolIdleAgents() {
-          for (const visual of this.agentVisuals.values()) {
-            if (visual.activity !== 'idle') continue
-            this.tweens.add({
-              targets: visual.container,
-              x: visual.container.x + PhaserRuntime.Math.Between(-12, 12),
-              y: visual.container.y + PhaserRuntime.Math.Between(-6, 6),
-              duration: 900,
-              yoyo: true,
-              ease: 'Sine.easeInOut',
-            })
-          }
-        }
 
         private drawLineage(next: FleetState) {
           this.lineageGraphics?.destroy()
@@ -649,6 +643,8 @@ export default function FleetGame({
   return (
     <div
       ref={hostRef}
+      role="img"
+      aria-label="Company AI Office scene. Worker positions and activity cues reflect the latest registry, task, and heartbeat state."
       className="min-h-[420px] w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#101c26]"
     />
   )
