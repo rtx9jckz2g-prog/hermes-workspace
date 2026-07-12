@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "assetSet": "company-ai-board-pm-sprite-pilot",
+  "status": "pilot-not-production-approved",
+  "generator": {
+    "path": "scripts/build_company_worker_sprites.py",
+    "sha256": "de0b893aa80e3b44fb724e1cbf54a90a0b02675fbbd640ff1ee8433fe7b38851",
+    "command": "python3 scripts/build_company_worker_sprites.py"
+  },
+  "tool": {
+    "name": "Pixel Art Studio vendored subset",
+    "upstream": "https://github.com/Gamezxz/pixel-art-studio",
+    "commit": "b0f060b660a98fac93414c38d69a712afc4e2dc3",
+    "license": "MIT"
+  },
+  "artwork": {
+    "origin": "Original deterministic Minisoft Company AI Board pixel artwork",
+    "copiedUpstreamExamples": false,
+    "proprietaryReferencePixelsCopied": false,
+    "aiImageGenerationUsed": false,
+    "referencePolicy": "LPC-compatible scale/grid only; no copied third-party character pixels"
+  },
+  "layout": {
+    "cell": [64, 64],
+    "sheet": [832, 1344],
+    "directions": ["up", "left", "down", "right"],
+    "walkFrames": 9
+  },
+  "assets": [
+    {
+      "path": "public/assets/fleet/company/mini-pm-lpc.png",
+      "sha256": "ddf8d3c31deb221cbb228215e5b459abf36fa2def2fdd782af2b171c6d08d208"
+    },
+    {
+      "path": "public/assets/fleet/company/mac-studio-pm-lpc.png",
+      "sha256": "fc0e5146a6892f1dc110eff1ea3bacf5257ecb7e4569f4f235eb722461e23354"
+    },
+    {
+      "path": "public/assets/fleet/company/ice-pm-lpc.png",
+      "sha256": "35247d7550b3ec2cd64b3e3f97f17dcd24cf0fd171852911d765fc2327fc77fe"
+    },
+    {
+      "path": "public/assets/fleet/company/company-pm-sprites-qa.png",
+      "sha256": "c3775feb8191fa071efa803cc04ce1d33d920e52e35b0d415286fff54104d29e"
+    },
+    {
+      "path": "public/assets/fleet/company/mini-pm-walk-down.gif",
+      "sha256": "3695ab89d1dee654078339dd2cf4838406367bb0e0e7c355584243100f6fa2bb"
+    },
+    {
+      "path": "public/assets/fleet/company/mac-studio-pm-walk-down.gif",
+      "sha256": "ab5b1ac14a16c87099fd79c4ba7cf412e055fb4b0c61e3d9153111b551eb99f5"
+    },
+    {
+      "path": "public/assets/fleet/company/ice-pm-walk-down.gif",
+      "sha256": "55d85faa62d829e920f795fdd2b9ef890b3d89849e11ad81b304f29d5e23f1ad"
+    },
+    {
+      "path": "public/assets/fleet/company/mini-pm-lpc.json",
+      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+    },
+    {
+      "path": "public/assets/fleet/company/mac-studio-pm-lpc.json",
+      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+    },
+    {
+      "path": "public/assets/fleet/company/ice-pm-lpc.json",
+      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+    }
+  ],
+  "qa": {
+    "deterministicRebuildCompared": true,
+    "technicalQa": "passed",
+    "sceneIntegration": "pending",
+    "userVisualApproval": "pending"
+  }
+}

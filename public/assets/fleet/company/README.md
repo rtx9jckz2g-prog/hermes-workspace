@@ -22,5 +22,6 @@ The PM sprite artwork and build script are original to the Company AI Board. The
 - `ice-pm-lpc.png` — Ice PM purple page-phone variant
 - matching `.json` metadata and walk-down GIFs
 - `company-pm-sprites-qa.png` — four-direction QA contact sheet
+- `ASSET-PROVENANCE.json` — machine-readable generator/tool/reference policy, approved current file hashes and QA/approval state
 
 Each sheet is 832×1344 with 64×64 LPC-compatible cells. Only the walk rows are populated in this pilot. Do not replace production characters until scene-level visual QA and user approval pass.
