@@ -210,4 +210,144 @@ describe('CompanyEventWriter', () => {
     ).toThrow(InvalidCompanyWorkerIntentError)
     expect(intents.pending()).toEqual([])
   })
+
+  it('records the five-role workflow and Mini final gate without duplicate replay', () => {
+    const { root, paths, hostStore } = fixture()
+    const intentSpool = new CompanyWorkerIntentSpool(
+      join(root, 'five-role-intents'),
+    )
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    const base = {
+      schemaVersion: 1 as const,
+      companyId: 'minisoft-ai' as const,
+      teamId: 'mini' as const,
+      nodeId: 'mini' as const,
+      taskId: 'MINI-TEAM-004-LIVE-DEMO',
+      runId: 'run-five-role-001',
+      occurredAt: '2026-07-12T16:45:00.000Z',
+    }
+    const unsigned: Array<UnsignedCompanyWorkerIntentV1> = [
+      {
+        ...base,
+        intentId: 'demo-builder-review-request',
+        workerId: 'builder-mini',
+        actorId: 'builder-mini',
+        eventType: 'task.transitioned',
+        payload: {
+          from: 'working',
+          to: 'review_requested',
+          revision: 0,
+          reason: null,
+        },
+      },
+      {
+        ...base,
+        intentId: 'demo-reviewer-rework',
+        workerId: 'reviewer-mini',
+        actorId: 'reviewer-mini',
+        eventType: 'review.rejected',
+        payload: {
+          stage: 'pm',
+          revision: 1,
+          reason: 'Require crash-safe idempotency evidence',
+        },
+      },
+      {
+        ...base,
+        intentId: 'demo-research-evidence',
+        workerId: 'researcher-mini',
+        actorId: 'researcher-mini',
+        eventType: 'handoff.created',
+        payload: {
+          fromNodeId: 'mini',
+          toNodeId: 'mini',
+          artifactRefs: ['evidence:primary-source-assessment'],
+        },
+      },
+      {
+        ...base,
+        intentId: 'demo-builder-revision',
+        workerId: 'builder-mini',
+        actorId: 'builder-mini',
+        eventType: 'task.transitioned',
+        payload: {
+          from: 'rework',
+          to: 'review_requested',
+          revision: 1,
+          reason: null,
+        },
+      },
+      {
+        ...base,
+        intentId: 'demo-reviewer-approve',
+        workerId: 'reviewer-mini',
+        actorId: 'reviewer-mini',
+        eventType: 'review.approved',
+        payload: { stage: 'pm', revision: 1 },
+      },
+      {
+        ...base,
+        intentId: 'demo-qa-evidence',
+        workerId: 'qa-mini',
+        actorId: 'qa-mini',
+        eventType: 'handoff.created',
+        payload: {
+          fromNodeId: 'mini',
+          toNodeId: 'mini',
+          artifactRefs: ['test:13-of-13'],
+        },
+      },
+      {
+        ...base,
+        intentId: 'demo-km-lineage',
+        workerId: 'km-mini',
+        actorId: 'km-mini',
+        eventType: 'handoff.created',
+        payload: {
+          fromNodeId: 'mini',
+          toNodeId: 'mini',
+          artifactRefs: ['kanban:MINI-TEAM-004'],
+        },
+      },
+    ]
+    const intents = unsigned.map(signCompanyWorkerIntent)
+    intents.forEach((intent, index) => {
+      intentSpool.enqueue(intent)
+      expect(
+        writer.ingestWorkerIntent(intent, intentSpool, 1_100 + index),
+      ).toMatchObject({ sequence: index + 1, actorId: intent.actorId })
+    })
+    expect(
+      writer.append(
+        {
+          eventType: 'review.approved',
+          actorId: 'mini',
+          teamId: 'mini',
+          nodeId: 'mini',
+          taskId: base.taskId,
+          runId: base.runId,
+          occurredAt: '2026-07-12T16:46:00.000Z',
+          payload: { stage: 'mini', revision: 1 },
+        },
+        1_200,
+      ),
+    ).toMatchObject({ sequence: 8, actorId: 'mini' })
+
+    expect(intentSpool.pending()).toEqual([])
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      8,
+    )
+    expect(
+      readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
+    ).toHaveLength(8)
+
+    intentSpool.enqueue(intents[1])
+    expect(
+      writer.ingestWorkerIntent(intents[1], intentSpool, 1_300),
+    ).toMatchObject({ sequence: 2, eventId: 'mac-studio:1:2' })
+    expect(intentSpool.pending()).toEqual([])
+    expect(
+      readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
+    ).toHaveLength(8)
+  })
 })
