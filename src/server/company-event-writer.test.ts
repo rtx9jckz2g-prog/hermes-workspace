@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -13,10 +14,17 @@ import { HostWriteFencedError } from '../lib/company-host-lease'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { CompanyEventSpool } from './company-event-spool'
 import {
+  CompanyWorkerIntentConflictError,
+  CompanyWorkerIntentSpool,
+  InvalidCompanyWorkerIntentError,
+  signCompanyWorkerIntent,
+} from './company-worker-event-intent'
+import {
   CompanyEventWriter,
   CompanySequenceStoreError,
 } from './company-event-writer'
 import { CompanyHostControlStore } from './company-host-control-store'
+import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'company-event-writer-'))
@@ -42,6 +50,24 @@ function transitionDraft() {
       reason: null,
     },
   }
+}
+
+function workerIntent(overrides: Partial<UnsignedCompanyWorkerIntentV1> = {}) {
+  return signCompanyWorkerIntent({
+    schemaVersion: 1,
+    intentId: 'intent-reviewer-001',
+    companyId: 'minisoft-ai',
+    workerId: 'reviewer-mini',
+    actorId: 'reviewer-mini',
+    teamId: 'mini',
+    nodeId: 'mini',
+    taskId: 'MINI-TEAM-004-WORKER-INTENT',
+    runId: 'Company-Board',
+    occurredAt: '2026-07-12T02:17:00.000Z',
+    eventType: 'task.transitioned',
+    payload: { from: 'pm_review', to: 'rework', revision: 1, reason: null },
+    ...overrides,
+  } as UnsignedCompanyWorkerIntentV1)
 }
 
 describe('CompanyEventWriter', () => {
@@ -108,5 +134,80 @@ describe('CompanyEventWriter', () => {
     expect(() => writer.append(transitionDraft(), 1_100)).toThrow(
       CompanySequenceStoreError,
     )
+  })
+
+  it('replays a crash after authoritative intent commit without duplication', () => {
+    const { root, paths, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const intent = workerIntent()
+    intents.enqueue(intent)
+    mkdirSync(paths.eventHistory, { recursive: true })
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    expect(() => writer.ingestWorkerIntent(intent, intents, 1_100)).toThrow()
+    expect(intents.pending()).toEqual([intent])
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      1,
+    )
+
+    rmSync(paths.eventHistory, { recursive: true })
+    const replayed = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+    ).ingestWorkerIntent(intent, intents, 1_200)
+    expect(replayed).toMatchObject({ sequence: 1, eventId: 'mac-studio:1:1' })
+    expect(intents.pending()).toEqual([])
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      1,
+    )
+    expect(
+      readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
+    ).toHaveLength(1)
+  })
+
+  it('rejects conflicting source replays and stale writer epochs', () => {
+    const { root, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const first = workerIntent()
+    intents.enqueue(first)
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    writer.ingestWorkerIntent(first, intents, 1_100)
+    const conflict = workerIntent({
+      payload: {
+        from: 'pm_review',
+        to: 'rework',
+        revision: 1,
+        reason: 'changed',
+      },
+    })
+    expect(() => writer.ingestWorkerIntent(conflict, intents, 1_200)).toThrow(
+      CompanyWorkerIntentConflictError,
+    )
+    hostStore.claim('mini', 6_001, 5_000)
+    expect(() => writer.ingestWorkerIntent(first, intents, 6_100)).toThrow(
+      HostWriteFencedError,
+    )
+  })
+
+  it('fails closed before authority or ACK for unknown and uncertified workers', () => {
+    const { root, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    expect(() =>
+      writer.ingestWorkerIntent(
+        { ...workerIntent(), workerId: 'unknown', actorId: 'unknown' },
+        intents,
+        1_100,
+      ),
+    ).toThrow(InvalidCompanyWorkerIntentError)
+    expect(() =>
+      writer.ingestWorkerIntent(
+        { ...workerIntent(), workerId: 'mini', actorId: 'mini' },
+        intents,
+        1_100,
+      ),
+    ).toThrow(InvalidCompanyWorkerIntentError)
+    expect(intents.pending()).toEqual([])
   })
 })

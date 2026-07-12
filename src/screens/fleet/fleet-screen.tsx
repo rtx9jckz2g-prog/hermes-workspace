@@ -19,19 +19,32 @@ async function fetchJson<T>(url: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-async function fetchFleetSources(): Promise<{
+async function fetchOptionalJson<T>(url: string, fallback: T): Promise<T> {
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3_000),
+    })
+    if (!response.ok) return fallback
+    return (await response.json()) as T
+  } catch {
+    return fallback
+  }
+}
+
+export async function fetchFleetSources(): Promise<{
   base: FleetState
   swarm: SwarmHealthSource
   tasks: TaskSource
   metrics: MetricsSource
   board: CompanyBoardState
 }> {
-  const [base, swarm, tasks, metrics, board] = await Promise.all([
+  const [base, board, swarm, tasks, metrics] = await Promise.all([
     fetchJson<FleetState>('/api/fleet-state'),
-    fetchJson<SwarmHealthSource>('/api/swarm-health'),
-    fetchJson<TaskSource>('/api/claude-tasks?include_done=true'),
-    fetchJson<MetricsSource>('/api/system-metrics'),
     fetchJson<CompanyBoardState>('/api/company-board-state'),
+    fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
+    fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
+    fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
   ])
   return { base, swarm, tasks, metrics, board }
 }
