@@ -103,6 +103,7 @@ import { Route as ApiConnectionSettingsRouteImport } from './routes/api/connecti
 import { Route as ApiConfigPatchRouteImport } from './routes/api/config-patch'
 import { Route as ApiConductorStopRouteImport } from './routes/api/conductor-stop'
 import { Route as ApiConductorSpawnRouteImport } from './routes/api/conductor-spawn'
+import { Route as ApiCompanyBoardWitnessRouteImport } from './routes/api/company-board-witness'
 import { Route as ApiCompanyBoardStateRouteImport } from './routes/api/company-board-state'
 import { Route as ApiCompanyBoardRouteRouteImport } from './routes/api/company-board-route'
 import { Route as ApiCommandsRouteImport } from './routes/api/commands'
@@ -645,6 +646,11 @@ const ApiConductorSpawnRoute = ApiConductorSpawnRouteImport.update({
   path: '/api/conductor-spawn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompanyBoardWitnessRoute = ApiCompanyBoardWitnessRouteImport.update({
+  id: '/api/company-board-witness',
+  path: '/api/company-board-witness',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCompanyBoardStateRoute = ApiCompanyBoardStateRouteImport.update({
   id: '/api/company-board-state',
   path: '/api/company-board-state',
@@ -1042,6 +1048,7 @@ export interface FileRoutesByFullPath {
   '/api/commands': typeof ApiCommandsRoute
   '/api/company-board-route': typeof ApiCompanyBoardRouteRoute
   '/api/company-board-state': typeof ApiCompanyBoardStateRoute
+  '/api/company-board-witness': typeof ApiCompanyBoardWitnessRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1207,6 +1214,7 @@ export interface FileRoutesByTo {
   '/api/commands': typeof ApiCommandsRoute
   '/api/company-board-route': typeof ApiCompanyBoardRouteRoute
   '/api/company-board-state': typeof ApiCompanyBoardStateRoute
+  '/api/company-board-witness': typeof ApiCompanyBoardWitnessRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1374,6 +1382,7 @@ export interface FileRoutesById {
   '/api/commands': typeof ApiCommandsRoute
   '/api/company-board-route': typeof ApiCompanyBoardRouteRoute
   '/api/company-board-state': typeof ApiCompanyBoardStateRoute
+  '/api/company-board-witness': typeof ApiCompanyBoardWitnessRoute
   '/api/conductor-spawn': typeof ApiConductorSpawnRoute
   '/api/conductor-stop': typeof ApiConductorStopRoute
   '/api/config-patch': typeof ApiConfigPatchRoute
@@ -1542,6 +1551,7 @@ export interface FileRouteTypes {
     | '/api/commands'
     | '/api/company-board-route'
     | '/api/company-board-state'
+    | '/api/company-board-witness'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -1707,6 +1717,7 @@ export interface FileRouteTypes {
     | '/api/commands'
     | '/api/company-board-route'
     | '/api/company-board-state'
+    | '/api/company-board-witness'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -1873,6 +1884,7 @@ export interface FileRouteTypes {
     | '/api/commands'
     | '/api/company-board-route'
     | '/api/company-board-state'
+    | '/api/company-board-witness'
     | '/api/conductor-spawn'
     | '/api/conductor-stop'
     | '/api/config-patch'
@@ -2040,6 +2052,7 @@ export interface RootRouteChildren {
   ApiCommandsRoute: typeof ApiCommandsRoute
   ApiCompanyBoardRouteRoute: typeof ApiCompanyBoardRouteRoute
   ApiCompanyBoardStateRoute: typeof ApiCompanyBoardStateRoute
+  ApiCompanyBoardWitnessRoute: typeof ApiCompanyBoardWitnessRoute
   ApiConductorSpawnRoute: typeof ApiConductorSpawnRoute
   ApiConductorStopRoute: typeof ApiConductorStopRoute
   ApiConfigPatchRoute: typeof ApiConfigPatchRoute
@@ -2797,6 +2810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiConductorSpawnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/company-board-witness': {
+      id: '/api/company-board-witness'
+      path: '/api/company-board-witness'
+      fullPath: '/api/company-board-witness'
+      preLoaderRoute: typeof ApiCompanyBoardWitnessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/company-board-state': {
       id: '/api/company-board-state'
       path: '/api/company-board-state'
@@ -3541,6 +3561,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCommandsRoute: ApiCommandsRoute,
   ApiCompanyBoardRouteRoute: ApiCompanyBoardRouteRoute,
   ApiCompanyBoardStateRoute: ApiCompanyBoardStateRoute,
+  ApiCompanyBoardWitnessRoute: ApiCompanyBoardWitnessRoute,
   ApiConductorSpawnRoute: ApiConductorSpawnRoute,
   ApiConductorStopRoute: ApiConductorStopRoute,
   ApiConfigPatchRoute: ApiConfigPatchRoute,
