@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   chmodSync,
   existsSync,
@@ -7,9 +7,10 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
 import {
   InvalidCompanyEventError,
@@ -25,6 +26,7 @@ import type {
 const IDENTIFIER = /^[A-Za-z0-9._:-]{1,128}$/
 const CHECKSUM = /^[a-f0-9]{64}$/
 const MAX_INTENT_BYTES = 24 * 1024
+const INTENT_KEY_BYTES = 32
 const WORKER_EVENT_TYPES = new Set<WorkerEventType>([
   'worker.heartbeat',
   'task.created',
@@ -68,6 +70,36 @@ export type CompanyWorkerIntentV1 = UnsignedCompanyWorkerIntentV1 & {
 export class InvalidCompanyWorkerIntentError extends Error {}
 export class CompanyWorkerIntentConflictError extends Error {}
 
+export function createCompanyWorkerIntentKey(path: string): Buffer {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const key = randomBytes(INTENT_KEY_BYTES)
+  writeFileSync(path, key, { flag: 'wx', mode: 0o600 })
+  chmodSync(path, 0o600)
+  return key
+}
+
+export function readCompanyWorkerIntentKey(path: string): Buffer {
+  let key: Buffer
+  try {
+    const mode = statSync(path).mode & 0o777
+    if (mode !== 0o600) {
+      throw new InvalidCompanyWorkerIntentError(
+        'Worker intent key must have mode 0600',
+      )
+    }
+    key = readFileSync(path)
+  } catch (error) {
+    if (error instanceof InvalidCompanyWorkerIntentError) throw error
+    throw new InvalidCompanyWorkerIntentError(
+      `Worker intent key is unavailable: ${String(error)}`,
+    )
+  }
+  if (key.length !== INTENT_KEY_BYTES) {
+    throw new InvalidCompanyWorkerIntentError('Worker intent key is corrupt')
+  }
+  return key
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -87,17 +119,24 @@ function unsignedJson(intent: UnsignedCompanyWorkerIntentV1): JsonValue {
 
 export function checksumCompanyWorkerIntent(
   intent: UnsignedCompanyWorkerIntentV1,
+  key: Buffer,
 ): string {
-  return createHash('sha256')
+  if (!Buffer.isBuffer(key) || key.length !== INTENT_KEY_BYTES) {
+    throw new InvalidCompanyWorkerIntentError(
+      'Worker intent HMAC key is missing or corrupt',
+    )
+  }
+  return createHmac('sha256', key)
     .update(canonicalJson(unsignedJson(intent)))
     .digest('hex')
 }
 
 export function signCompanyWorkerIntent(
   intent: UnsignedCompanyWorkerIntentV1,
+  key: Buffer,
 ): CompanyWorkerIntentV1 {
   validateUnsignedWorkerIntent(intent)
-  return { ...intent, checksum: checksumCompanyWorkerIntent(intent) }
+  return { ...intent, checksum: checksumCompanyWorkerIntent(intent, key) }
 }
 
 function validateUnsignedWorkerIntent(
@@ -167,6 +206,11 @@ function validateUnsignedWorkerIntent(
   if (!isRecord(input.payload)) {
     throw new InvalidCompanyWorkerIntentError('payload must be an object')
   }
+  if (input.eventType !== 'worker.heartbeat' && input.taskId === null) {
+    throw new InvalidCompanyWorkerIntentError(
+      `${String(input.eventType)} requires taskId`,
+    )
+  }
   try {
     assertCompanyEventPayload(input.eventType as WorkerEventType, input.payload)
   } catch (error) {
@@ -174,6 +218,22 @@ function validateUnsignedWorkerIntent(
       throw new InvalidCompanyWorkerIntentError(error.message)
     }
     throw error
+  }
+  if (
+    input.eventType === 'worker.heartbeat' &&
+    (input.payload as { workerId?: unknown }).workerId !== input.actorId
+  ) {
+    throw new InvalidCompanyWorkerIntentError(
+      'Heartbeat workerId must match actor',
+    )
+  }
+  if (
+    input.eventType === 'handoff.created' &&
+    (input.payload as { fromNodeId?: unknown }).fromNodeId !== input.nodeId
+  ) {
+    throw new InvalidCompanyWorkerIntentError(
+      'Handoff source node must match authenticated worker node',
+    )
   }
   const worker = DEFAULT_COMPANY_WORKERS.find(
     (candidate) => candidate.id === input.workerId,
@@ -188,6 +248,43 @@ function validateUnsignedWorkerIntent(
       'Worker is unknown, uncertified, or not ready',
     )
   }
+  const stage = (input.payload as { stage?: unknown }).stage
+  const roleAuthorized = Boolean(
+    worker.role === 'senior-pm' ||
+      input.eventType === 'worker.heartbeat' ||
+      (worker.role === 'developer' &&
+        ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
+      (worker.role === 'reviewer' &&
+        ['review.requested', 'review.rejected', 'review.approved'].includes(
+          input.eventType,
+        ) &&
+        stage === 'pm') ||
+      (['qa', 'researcher', 'ops'].includes(worker.role) &&
+        input.eventType === 'handoff.created'),
+  )
+  if (!roleAuthorized) {
+    throw new InvalidCompanyWorkerIntentError(
+      `${worker.id} is not authorized for ${String(input.eventType)}`,
+    )
+  }
+  if (input.eventType === 'task.assigned') {
+    const assigned = DEFAULT_COMPANY_WORKERS.find(
+      (candidate) =>
+        candidate.id === (input.payload as { workerId?: unknown }).workerId,
+    )
+    if (
+      !assigned ||
+      assigned.teamId !== worker.teamId ||
+      assigned.executionNodeId !==
+        (input.payload as { executionNodeId?: unknown }).executionNodeId ||
+      assigned.onboardingCertifiedAt === null ||
+      assigned.status !== 'ready'
+    ) {
+      throw new InvalidCompanyWorkerIntentError(
+        'Assigned worker must be certified, ready, and on the same team',
+      )
+    }
+  }
   if (Buffer.byteLength(JSON.stringify(input), 'utf8') > MAX_INTENT_BYTES) {
     throw new InvalidCompanyWorkerIntentError('Worker intent is too large')
   }
@@ -195,6 +292,7 @@ function validateUnsignedWorkerIntent(
 
 export function validateCompanyWorkerIntent(
   input: unknown,
+  key?: Buffer,
 ): CompanyWorkerIntentV1 {
   if (!isRecord(input) || typeof input.checksum !== 'string') {
     throw new InvalidCompanyWorkerIntentError(
@@ -203,9 +301,15 @@ export function validateCompanyWorkerIntent(
   }
   const { checksum, ...unsigned } = input
   validateUnsignedWorkerIntent(unsigned)
+  if (!Buffer.isBuffer(key) || key.length !== INTENT_KEY_BYTES) {
+    throw new InvalidCompanyWorkerIntentError(
+      'Worker intent HMAC key is missing or corrupt',
+    )
+  }
+  const expected = checksumCompanyWorkerIntent(unsigned, key)
   if (
     !CHECKSUM.test(checksum) ||
-    checksumCompanyWorkerIntent(unsigned) !== checksum
+    !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(checksum, 'hex'))
   ) {
     throw new InvalidCompanyWorkerIntentError('Worker intent checksum mismatch')
   }
@@ -216,19 +320,24 @@ export class CompanyWorkerIntentSpool {
   private readonly pendingDirectory: string
   private readonly acknowledgedDirectory: string
 
-  constructor(rootDirectory: string) {
+  constructor(rootDirectory: string, private readonly key: Buffer) {
     this.pendingDirectory = join(rootDirectory, 'pending')
     this.acknowledgedDirectory = join(rootDirectory, 'acknowledged')
     mkdirSync(this.pendingDirectory, { recursive: true, mode: 0o700 })
     mkdirSync(this.acknowledgedDirectory, { recursive: true, mode: 0o700 })
   }
 
+  validate(input: unknown): CompanyWorkerIntentV1 {
+    return validateCompanyWorkerIntent(input, this.key)
+  }
+
   enqueue(intent: CompanyWorkerIntentV1): CompanyWorkerIntentV1 {
-    validateCompanyWorkerIntent(intent)
+    validateCompanyWorkerIntent(intent, this.key)
     const path = join(this.pendingDirectory, `${intent.intentId}.json`)
     if (existsSync(path)) {
       const existing = validateCompanyWorkerIntent(
         JSON.parse(readFileSync(path, 'utf8')),
+        this.key,
       )
       if (existing.checksum !== intent.checksum) {
         throw new CompanyWorkerIntentConflictError(
@@ -259,6 +368,7 @@ export class CompanyWorkerIntentSpool {
       .map((name) =>
         validateCompanyWorkerIntent(
           JSON.parse(readFileSync(join(this.pendingDirectory, name), 'utf8')),
+          this.key,
         ),
       )
   }

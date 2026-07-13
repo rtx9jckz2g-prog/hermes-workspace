@@ -12,6 +12,7 @@ import {
 import { join } from 'node:path'
 import type {
   CompanyEventEnvelopeV1,
+  CompanyEventType,
   JsonValue,
   UnsignedCompanyEventV1,
 } from '../lib/company-board-types'

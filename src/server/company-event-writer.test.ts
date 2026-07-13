@@ -7,7 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir  } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HostWriteFencedError } from '../lib/company-host-lease'
@@ -25,6 +25,8 @@ import {
 } from './company-event-writer'
 import { CompanyHostControlStore } from './company-host-control-store'
 import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
+
+const TEST_KEY = Buffer.alloc(32, 7)
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'company-event-writer-'))
@@ -57,17 +59,22 @@ function workerIntent(overrides: Partial<UnsignedCompanyWorkerIntentV1> = {}) {
     schemaVersion: 1,
     intentId: 'intent-reviewer-001',
     companyId: 'minisoft-ai',
-    workerId: 'reviewer-mini',
-    actorId: 'reviewer-mini',
+    workerId: 'mini',
+    actorId: 'mini',
     teamId: 'mini',
     nodeId: 'mini',
     taskId: 'MINI-TEAM-004-WORKER-INTENT',
     runId: 'Company-Board',
     occurredAt: '2026-07-12T02:17:00.000Z',
-    eventType: 'task.transitioned',
-    payload: { from: 'pm_review', to: 'rework', revision: 1, reason: null },
+    eventType: 'task.created',
+    payload: {
+      level: 'worker',
+      parentTaskId: null,
+      source: 'recurring',
+      title: 'Crash-safe task',
+    },
     ...overrides,
-  } as UnsignedCompanyWorkerIntentV1)
+  } as UnsignedCompanyWorkerIntentV1, TEST_KEY)
 }
 
 describe('CompanyEventWriter', () => {
@@ -138,10 +145,10 @@ describe('CompanyEventWriter', () => {
 
   it('replays a crash after authoritative intent commit without duplication', () => {
     const { root, paths, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
     const intent = workerIntent()
     intents.enqueue(intent)
-    mkdirSync(paths.eventHistory, { recursive: true })
+    mkdirSync(paths.taskStore, { recursive: true })
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     expect(() => writer.ingestWorkerIntent(intent, intents, 1_100)).toThrow()
     expect(intents.pending()).toEqual([intent])
@@ -149,7 +156,7 @@ describe('CompanyEventWriter', () => {
       1,
     )
 
-    rmSync(paths.eventHistory, { recursive: true })
+    rmSync(paths.taskStore, { recursive: true })
     const replayed = new CompanyEventWriter(
       root,
       hostStore,
@@ -168,17 +175,17 @@ describe('CompanyEventWriter', () => {
 
   it('rejects conflicting source replays and stale writer epochs', () => {
     const { root, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
     const first = workerIntent()
     intents.enqueue(first)
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     writer.ingestWorkerIntent(first, intents, 1_100)
     const conflict = workerIntent({
       payload: {
-        from: 'pm_review',
-        to: 'rework',
-        revision: 1,
-        reason: 'changed',
+        level: 'worker',
+        parentTaskId: null,
+        source: 'recurring',
+        title: 'Changed valid content',
       },
     })
     expect(() => writer.ingestWorkerIntent(conflict, intents, 1_200)).toThrow(
@@ -192,7 +199,7 @@ describe('CompanyEventWriter', () => {
 
   it('fails closed before authority or ACK for unknown and uncertified workers', () => {
     const { root, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'))
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     expect(() =>
       writer.ingestWorkerIntent(
@@ -203,7 +210,7 @@ describe('CompanyEventWriter', () => {
     ).toThrow(InvalidCompanyWorkerIntentError)
     expect(() =>
       writer.ingestWorkerIntent(
-        { ...workerIntent(), workerId: 'mini', actorId: 'mini' },
+        { ...workerIntent(), workerId: 'mac-pm', actorId: 'mac-pm' },
         intents,
         1_100,
       ),
@@ -211,10 +218,129 @@ describe('CompanyEventWriter', () => {
     expect(intents.pending()).toEqual([])
   })
 
+  it('validates candidate task semantics before reserving sequence or history', () => {
+    const { root, paths, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const invalid = signCompanyWorkerIntent(
+      {
+        schemaVersion: 1,
+        intentId: 'intent-orphan-transition',
+        companyId: 'minisoft-ai',
+        workerId: 'builder-mini',
+        actorId: 'builder-mini',
+        teamId: 'mini',
+        nodeId: 'mini',
+        taskId: 'missing-task',
+        runId: 'run-1',
+        occurredAt: '2026-07-12T02:17:00.000Z',
+        eventType: 'task.transitioned',
+        payload: { from: 'working', to: 'review_requested', revision: 0, reason: null },
+      },
+      TEST_KEY,
+    )
+    intents.enqueue(invalid)
+
+    expect(() =>
+      new CompanyEventWriter(root, hostStore, 'mac-studio', 1).ingestPendingWorkerIntents(
+        intents,
+        () => undefined,
+        1_100,
+      ),
+    ).toThrow('does not exist')
+    expect(existsSync(paths.sequenceState)).toBe(false)
+    expect(existsSync(paths.eventHistory)).toBe(false)
+    expect(intents.pending()).toEqual([invalid])
+  })
+
+  it('ACKs only after task projection is durable and recovers callback failure idempotently', () => {
+    const { root, paths, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intent = workerIntent()
+    intents.enqueue(intent)
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+
+    expect(() =>
+      writer.ingestPendingWorkerIntents(
+        intents,
+        () => {
+          throw new Error('task store unavailable')
+        },
+        1_100,
+      ),
+    ).toThrow('task store unavailable')
+    expect(intents.pending()).toEqual([intent])
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(1)
+
+    let projectedTaskIds: Array<string> = []
+    const replayed = writer.ingestPendingWorkerIntents(
+      intents,
+      (_events, tasks) => {
+        projectedTaskIds = tasks.map((task) => task.id)
+      },
+      1_200,
+    )
+    expect(replayed).toHaveLength(1)
+    expect(projectedTaskIds).toEqual([intent.taskId])
+    expect(intents.pending()).toEqual([])
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(1)
+  })
+
+  it('rejects a live lock and recovers a stale dead lock from the same machine', () => {
+    const { root, paths, hostStore } = fixture()
+    const lockPath = `${paths.sequenceState}.lock`
+    mkdirSync(lockPath, { recursive: true })
+    writeFileSync(
+      join(lockPath, 'owner.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        machineHost: hostname(),
+        writerHostId: 'mac-studio',
+        pid: process.pid,
+        hostEpoch: 1,
+        createdAtMs: 0,
+      }),
+    )
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    expect(() => writer.append(transitionDraft(), 1_100)).toThrow(
+      'already active',
+    )
+
+    writeFileSync(
+      join(lockPath, 'owner.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        machineHost: hostname(),
+        writerHostId: 'mac-studio',
+        pid: 999_999_999,
+        hostEpoch: 1,
+        createdAtMs: 59_000,
+      }),
+    )
+    hostStore.renew('mac-studio', 1, 2_000, 100_000)
+    expect(() => writer.append(transitionDraft(), 60_001)).toThrow(
+      'already active',
+    )
+
+    writeFileSync(
+      join(lockPath, 'owner.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        machineHost: hostname(),
+        writerHostId: 'mac-studio',
+        pid: 999_999_999,
+        hostEpoch: 1,
+        createdAtMs: 0,
+      }),
+    )
+    expect(writer.append(transitionDraft(), 60_001)).toMatchObject({ sequence: 1 })
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
   it('records the five-role workflow and Mini final gate without duplicate replay', () => {
     const { root, paths, hostStore } = fixture()
     const intentSpool = new CompanyWorkerIntentSpool(
       join(root, 'five-role-intents'),
+      TEST_KEY,
     )
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     const base = {
@@ -226,19 +352,68 @@ describe('CompanyEventWriter', () => {
       runId: 'run-five-role-001',
       occurredAt: '2026-07-12T16:45:00.000Z',
     }
+    const transition = (
+      intentId: string,
+      from: 'queued' | 'claimed' | 'planning' | 'working' | 'rework',
+      to: 'claimed' | 'planning' | 'working' | 'review_requested',
+      revision: number,
+    ): UnsignedCompanyWorkerIntentV1 => ({
+      ...base,
+      intentId,
+      workerId: 'builder-mini',
+      actorId: 'builder-mini',
+      eventType: 'task.transitioned',
+      payload: { from, to, revision, reason: null },
+    })
+    const handoff = (
+      intentId: string,
+      workerId: 'researcher-mini' | 'qa-mini' | 'km-mini',
+      artifactRef: string,
+    ): UnsignedCompanyWorkerIntentV1 => ({
+      ...base,
+      intentId,
+      workerId,
+      actorId: workerId,
+      eventType: 'handoff.created',
+      payload: {
+        fromNodeId: 'mini',
+        toNodeId: 'mini',
+        artifactRefs: [artifactRef],
+      },
+    })
     const unsigned: Array<UnsignedCompanyWorkerIntentV1> = [
       {
         ...base,
-        intentId: 'demo-builder-review-request',
-        workerId: 'builder-mini',
-        actorId: 'builder-mini',
-        eventType: 'task.transitioned',
+        intentId: 'demo-create',
+        workerId: 'mini',
+        actorId: 'mini',
+        eventType: 'task.created',
         payload: {
-          from: 'working',
-          to: 'review_requested',
-          revision: 0,
-          reason: null,
+          level: 'worker',
+          parentTaskId: null,
+          source: 'recurring',
+          title: 'Phase 0 safety',
         },
+      },
+      {
+        ...base,
+        intentId: 'demo-assign',
+        workerId: 'mini',
+        actorId: 'mini',
+        eventType: 'task.assigned',
+        payload: { workerId: 'builder-mini', executionNodeId: 'mini' },
+      },
+      transition('demo-claim', 'queued', 'claimed', 0),
+      transition('demo-plan', 'claimed', 'planning', 0),
+      transition('demo-work', 'planning', 'working', 0),
+      transition('demo-builder-review-request', 'working', 'review_requested', 0),
+      {
+        ...base,
+        intentId: 'demo-review-requested',
+        workerId: 'reviewer-mini',
+        actorId: 'reviewer-mini',
+        eventType: 'review.requested',
+        payload: { stage: 'pm', revision: 0 },
       },
       {
         ...base,
@@ -252,30 +427,16 @@ describe('CompanyEventWriter', () => {
           reason: 'Require crash-safe idempotency evidence',
         },
       },
+      handoff('demo-research-evidence', 'researcher-mini', 'evidence:primary-source'),
+      transition('demo-builder-revision-work', 'rework', 'working', 1),
+      transition('demo-builder-revision-review', 'working', 'review_requested', 1),
       {
         ...base,
-        intentId: 'demo-research-evidence',
-        workerId: 'researcher-mini',
-        actorId: 'researcher-mini',
-        eventType: 'handoff.created',
-        payload: {
-          fromNodeId: 'mini',
-          toNodeId: 'mini',
-          artifactRefs: ['evidence:primary-source-assessment'],
-        },
-      },
-      {
-        ...base,
-        intentId: 'demo-builder-revision',
-        workerId: 'builder-mini',
-        actorId: 'builder-mini',
-        eventType: 'task.transitioned',
-        payload: {
-          from: 'rework',
-          to: 'review_requested',
-          revision: 1,
-          reason: null,
-        },
+        intentId: 'demo-review-requested-2',
+        workerId: 'reviewer-mini',
+        actorId: 'reviewer-mini',
+        eventType: 'review.requested',
+        payload: { stage: 'pm', revision: 1 },
       },
       {
         ...base,
@@ -285,69 +446,37 @@ describe('CompanyEventWriter', () => {
         eventType: 'review.approved',
         payload: { stage: 'pm', revision: 1 },
       },
+      handoff('demo-qa-evidence', 'qa-mini', 'test:phase-0'),
+      handoff('demo-km-lineage', 'km-mini', 'kanban:MINI-TEAM-004'),
       {
         ...base,
-        intentId: 'demo-qa-evidence',
-        workerId: 'qa-mini',
-        actorId: 'qa-mini',
-        eventType: 'handoff.created',
-        payload: {
-          fromNodeId: 'mini',
-          toNodeId: 'mini',
-          artifactRefs: ['test:13-of-13'],
-        },
-      },
-      {
-        ...base,
-        intentId: 'demo-km-lineage',
-        workerId: 'km-mini',
-        actorId: 'km-mini',
-        eventType: 'handoff.created',
-        payload: {
-          fromNodeId: 'mini',
-          toNodeId: 'mini',
-          artifactRefs: ['kanban:MINI-TEAM-004'],
-        },
+        intentId: 'demo-mini-final',
+        workerId: 'mini',
+        actorId: 'mini',
+        eventType: 'review.approved',
+        payload: { stage: 'mini', revision: 1 },
       },
     ]
-    const intents = unsigned.map(signCompanyWorkerIntent)
+    const intents = unsigned.map((intent) =>
+      signCompanyWorkerIntent(intent, TEST_KEY),
+    )
     intents.forEach((intent, index) => {
       intentSpool.enqueue(intent)
       expect(
         writer.ingestWorkerIntent(intent, intentSpool, 1_100 + index),
       ).toMatchObject({ sequence: index + 1, actorId: intent.actorId })
     })
-    expect(
-      writer.append(
-        {
-          eventType: 'review.approved',
-          actorId: 'mini',
-          teamId: 'mini',
-          nodeId: 'mini',
-          taskId: base.taskId,
-          runId: base.runId,
-          occurredAt: '2026-07-12T16:46:00.000Z',
-          payload: { stage: 'mini', revision: 1 },
-        },
-        1_200,
-      ),
-    ).toMatchObject({ sequence: 8, actorId: 'mini' })
 
     expect(intentSpool.pending()).toEqual([])
-    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
-      8,
-    )
-    expect(
-      readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
-    ).toHaveLength(8)
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(16)
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(16)
 
-    intentSpool.enqueue(intents[1])
-    expect(
-      writer.ingestWorkerIntent(intents[1], intentSpool, 1_300),
-    ).toMatchObject({ sequence: 2, eventId: 'mac-studio:1:2' })
+    intentSpool.enqueue(intents[7])
+    expect(writer.ingestWorkerIntent(intents[7], intentSpool, 1_300)).toMatchObject({
+      sequence: 8,
+      eventId: 'mac-studio:1:8',
+    })
     expect(intentSpool.pending()).toEqual([])
-    expect(
-      readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
-    ).toHaveLength(8)
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(16)
   })
 })

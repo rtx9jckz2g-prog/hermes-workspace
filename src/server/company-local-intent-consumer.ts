@@ -1,13 +1,15 @@
 import { getCompanyBoardPaths } from './company-board-paths'
 import {
-  readAllCompanyEvents,
   readCompanyTasks,
   writeCompanyTasks,
 } from './company-board-store'
 import { CompanyEventWriter } from './company-event-writer'
 import { CompanyHostControlStore } from './company-host-control-store'
-import { projectCompanyTasks } from './company-task-projector'
-import { CompanyWorkerIntentSpool } from './company-worker-event-intent'
+
+import {
+  CompanyWorkerIntentSpool,
+  readCompanyWorkerIntentKey,
+} from './company-worker-event-intent'
 
 export type LocalIntentDrainResult = {
   ingested: number
@@ -26,7 +28,10 @@ export class CompanyLocalIntentConsumer {
     hostEpoch: number,
   ) {
     this.paths = getCompanyBoardPaths(workspaceStateDir)
-    this.intents = new CompanyWorkerIntentSpool(this.paths.workerIntentSpool)
+    this.intents = new CompanyWorkerIntentSpool(
+      this.paths.workerIntentSpool,
+      readCompanyWorkerIntentKey(this.paths.localIntentKey),
+    )
     this.host = new CompanyHostControlStore(this.paths.hostControl)
     this.writer = new CompanyEventWriter(
       workspaceStateDir,
@@ -39,10 +44,7 @@ export class CompanyLocalIntentConsumer {
   drain(nowMs = Date.now()): LocalIntentDrainResult {
     const events = this.writer.ingestPendingWorkerIntents(
       this.intents,
-      () => {
-        const tasks = projectCompanyTasks(
-          readAllCompanyEvents(this.workspaceStateDir),
-        )
+      (_events, tasks) => {
         writeCompanyTasks(this.workspaceStateDir, tasks)
       },
       nowMs,

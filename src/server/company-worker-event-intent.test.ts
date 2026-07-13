@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,10 +7,15 @@ import {
   CompanyWorkerIntentConflictError,
   CompanyWorkerIntentSpool,
   InvalidCompanyWorkerIntentError,
+  createCompanyWorkerIntentKey,
+  readCompanyWorkerIntentKey,
   signCompanyWorkerIntent,
   validateCompanyWorkerIntent,
 } from './company-worker-event-intent'
+import { canonicalJson } from './company-event-spool'
 import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
+
+const TEST_KEY = Buffer.alloc(32, 7)
 
 function transitionIntent(
   overrides: Partial<
@@ -20,8 +26,8 @@ function transitionIntent(
     schemaVersion: 1,
     intentId: 'intent-reviewer-001',
     companyId: 'minisoft-ai',
-    workerId: 'reviewer-mini',
-    actorId: 'reviewer-mini',
+    workerId: 'builder-mini',
+    actorId: 'builder-mini',
     teamId: 'mini',
     nodeId: 'mini',
     taskId: 'cert-reviewer-001',
@@ -39,17 +45,99 @@ function transitionIntent(
 }
 
 describe('CompanyWorkerIntentSpool', () => {
+  it('creates and reads a private per-installation HMAC key', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-worker-key-'))
+    const path = join(root, 'local-intent.key')
+
+    const created = createCompanyWorkerIntentKey(path)
+
+    expect(created).toHaveLength(32)
+    expect(readCompanyWorkerIntentKey(path)).toEqual(created)
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+  })
+
+  it('authenticates intents with keyed HMAC-SHA256 and no unkeyed fallback', () => {
+    const unsigned = transitionIntent()
+    const signed = signCompanyWorkerIntent(unsigned, TEST_KEY)
+    const expected = createHmac('sha256', TEST_KEY)
+      .update(canonicalJson(unsigned as never))
+      .digest('hex')
+
+    expect(signed.checksum).toBe(expected)
+    expect(validateCompanyWorkerIntent(signed, TEST_KEY)).toEqual(signed)
+    expect(() => validateCompanyWorkerIntent(signed)).toThrow(
+      InvalidCompanyWorkerIntentError,
+    )
+    expect(() =>
+      validateCompanyWorkerIntent(signed, Buffer.alloc(32, 8)),
+    ).toThrow(InvalidCompanyWorkerIntentError)
+  })
+
+  it('rejects task.created without a taskId before signing', () => {
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...transitionIntent(),
+          eventType: 'task.created',
+          taskId: null,
+          payload: {
+            level: 'worker',
+            parentTaskId: null,
+            source: 'recurring',
+            title: 'Poison task',
+          },
+        } as UnsignedCompanyWorkerIntentV1,
+        TEST_KEY,
+      ),
+    ).toThrow('task.created requires taskId')
+  })
+
+  it('binds heartbeat payload identity to the authenticated worker actor', () => {
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...transitionIntent(),
+          eventType: 'worker.heartbeat',
+          taskId: null,
+          payload: {
+            workerId: 'reviewer-mini',
+            status: 'working',
+            lastSeen: '2026-07-12T02:17:00.000Z',
+          },
+        } as UnsignedCompanyWorkerIntentV1,
+        TEST_KEY,
+      ),
+    ).toThrow('Heartbeat workerId must match actor')
+  })
+
+  it('denies Mini final approval to builder-mini', () => {
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...transitionIntent({
+            workerId: 'builder-mini',
+            actorId: 'builder-mini',
+          }),
+          eventType: 'review.approved',
+          payload: { stage: 'mini', revision: 1 },
+        } as UnsignedCompanyWorkerIntentV1,
+        TEST_KEY,
+      ),
+    ).toThrow('not authorized')
+  })
+
   it('does not fabricate worker activity when no intent was emitted', () => {
     const spool = new CompanyWorkerIntentSpool(
       mkdtempSync(join(tmpdir(), 'company-worker-intent-empty-')),
+      TEST_KEY,
     )
     expect(spool.pending()).toEqual([])
   })
 
   it('durably spools a certified worker intent with private permissions', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-'))
-    const spool = new CompanyWorkerIntentSpool(root)
-    const intent = signCompanyWorkerIntent(transitionIntent())
+    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const intent = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     expect(spool.enqueue(intent)).toEqual(intent)
     expect(spool.pending()).toEqual([intent])
     expect(
@@ -64,6 +152,7 @@ describe('CompanyWorkerIntentSpool', () => {
           workerId: 'not-registered',
           actorId: 'not-registered',
         }),
+        TEST_KEY,
       ),
     ).toThrow(InvalidCompanyWorkerIntentError)
 
@@ -78,21 +167,22 @@ describe('CompanyWorkerIntentSpool', () => {
             rawPrompt: 'must never enter durable state',
           } as never,
         }),
+        TEST_KEY,
       ),
     ).toThrow(InvalidCompanyWorkerIntentError)
   })
 
   it('rejects checksum tampering and conflicting reuse of an intent ID', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-conflict-'))
-    const spool = new CompanyWorkerIntentSpool(root)
-    const first = signCompanyWorkerIntent(transitionIntent())
+    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const first = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     spool.enqueue(first)
 
     const tampered = {
       ...first,
       payload: { ...first.payload, reason: 'different after signing' },
     }
-    expect(() => validateCompanyWorkerIntent(tampered)).toThrow(
+    expect(() => validateCompanyWorkerIntent(tampered, TEST_KEY)).toThrow(
       InvalidCompanyWorkerIntentError,
     )
 
@@ -105,6 +195,7 @@ describe('CompanyWorkerIntentSpool', () => {
           reason: 'different valid content',
         },
       }),
+      TEST_KEY,
     )
     expect(() => spool.enqueue(conflict)).toThrow(
       CompanyWorkerIntentConflictError,
@@ -113,8 +204,8 @@ describe('CompanyWorkerIntentSpool', () => {
 
   it('acknowledges an intent idempotently', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-ack-'))
-    const spool = new CompanyWorkerIntentSpool(root)
-    const intent = signCompanyWorkerIntent(transitionIntent())
+    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const intent = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     spool.enqueue(intent)
     spool.acknowledge(intent.intentId)
     spool.acknowledge(intent.intentId)

@@ -8,7 +8,7 @@
 pnpm company:consumer
 ```
 
-The consumer claims or renews a Mini-only local lease, drains pending intents in lexical lifecycle order, commits authoritative events, rebuilds `tasks.json` by replaying the complete event history, and ACKs intents idempotently. It refuses takeover while another host has an active lease. Remote dispatch and Board UI writes remain disabled.
+The consumer claims or renews a Mini-only local lease and drains pending intents in lexical lifecycle order. For every intent it authenticates and semantically projects the candidate event before reserving sequence state or appending history. It writes `tasks.json` from that validated candidate projection and only then ACKs the source intent. If task persistence fails after history commit, the pending intent is replayed idempotently on the next drain without allocating another event. Event history is loaded once per batch rather than rescanned for each intent. It refuses takeover while another host has an active lease. Remote dispatch and Board UI writes remain disabled.
 
 Run continuously with the installed `company-local-consumer-mini` Hermes cron watchdog; successful ticks are silent and failures alert the origin chat.
 
@@ -51,7 +51,10 @@ It deliberately does not emit `approved`, `done`, or a publish result. Those req
 
 ## Safety boundary
 
-- Intents are checksum-signed, allowlisted, idempotent and stored with mode `0600`.
+- Intents use HMAC-SHA256 with a 32-byte per-installation key at `local-intent.key`; the key and intent files are mode `0600`. Producers create the key, while consumers fail closed if it is absent, corrupt, or has unsafe permissions. There is no unkeyed checksum fallback.
+- Authenticated `actorId` must equal the registered worker. Team, execution node, certification, role, capability, task ownership, and review-stage authority are checked before durable commit. Team reviewers may decide the PM review stage; only Mini/Senior PM may decide the final Mini stage.
+- Invalid or unauthorized intents remain pending and cannot reserve a sequence, append history, update tasks, or be ACKed.
+- The sequence writer lock records machine host, Board host, PID, lease epoch, and creation time. Fresh/live, foreign-host, or newer-epoch locks fence writers; only a stale lock from a dead PID on the same machine/host and an equal-or-older epoch is recoverable.
 - The CLI only queues local intents. A lease-authorized writer must ingest them later.
 - Mini is the only Page Ops owner accepted by this adapter.
 - Mac/Ice trading telemetry is not emitted from Mini. It must be produced on the owning node after onboarding.

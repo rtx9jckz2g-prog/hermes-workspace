@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs'
 import { getCompanyBoardPaths } from './company-board-paths'
 import {
   CompanyWorkerIntentSpool,
+  createCompanyWorkerIntentKey,
+  readCompanyWorkerIntentKey,
   signCompanyWorkerIntent,
 } from './company-worker-event-intent'
 import type {
@@ -25,10 +28,14 @@ function assertLocalIdentifier(value: string, field: string): void {
 
 export class CompanyLocalTelemetry {
   private readonly spool: CompanyWorkerIntentSpool
+  private readonly key: Buffer
 
   constructor(workspaceStateDir: string) {
     const paths = getCompanyBoardPaths(workspaceStateDir)
-    this.spool = new CompanyWorkerIntentSpool(paths.workerIntentSpool)
+    this.key = existsSync(paths.localIntentKey)
+      ? readCompanyWorkerIntentKey(paths.localIntentKey)
+      : createCompanyWorkerIntentKey(paths.localIntentKey)
+    this.spool = new CompanyWorkerIntentSpool(paths.workerIntentSpool, this.key)
   }
 
   pending(): Array<CompanyWorkerIntentV1> {
@@ -177,6 +184,6 @@ export class CompanyLocalTelemetry {
       occurredAt: input.occurredAt,
       eventType,
       payload,
-    } as UnsignedCompanyWorkerIntentV1)
+    } as UnsignedCompanyWorkerIntentV1, this.key)
   }
 }

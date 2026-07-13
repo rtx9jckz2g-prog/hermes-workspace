@@ -8,28 +8,33 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { hostname } from 'node:os'
+import { join } from 'node:path'
+import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
 import { getCompanyBoardPaths } from './company-board-paths'
+import { readAllCompanyEvents, writeCompanyTasks } from './company-board-store'
 import {
   CompanyEventSpool,
   canonicalJson,
   signCompanyEvent,
   validateCompanyEvent,
 } from './company-event-spool'
-import {
-  CompanyWorkerIntentConflictError,
-  validateCompanyWorkerIntent,
-} from './company-worker-event-intent'
+import { projectCompanyTasks } from './company-task-projector'
+import { CompanyWorkerIntentConflictError } from './company-worker-event-intent'
+import type { FleetNodeId } from '../lib/fleet-types'
 import type {
   CompanyEventEnvelopeV1,
   CompanyEventPayloadMap,
   CompanyEventType,
+  CompanyTask,
   CompanyTeamId,
   UnsignedCompanyEventV1,
 } from '../lib/company-board-types'
-import type { CompanyWorkerIntentSpool ,
-  CompanyWorkerIntentV1} from './company-worker-event-intent'
-import type { FleetNodeId } from '../lib/fleet-types'
 import type { BoardHostId } from '../lib/company-host-lease'
+import type {
+  CompanyWorkerIntentSpool,
+  CompanyWorkerIntentV1,
+} from './company-worker-event-intent'
 
 export type CompanyEventDraft = {
   [K in CompanyEventType]: {
@@ -56,6 +61,17 @@ type SequenceState = {
   /** Authoritative source identity, persisted before projection or ACK. */
   sourceIntents: Record<string, SourceIntentRecord>
 }
+
+type SequenceLockOwner = {
+  schemaVersion: number
+  machineHost: string
+  writerHostId: BoardHostId
+  pid: number
+  hostEpoch: number
+  createdAtMs: number
+}
+
+const STALE_SEQUENCE_LOCK_MS = 30_000
 
 export class CompanySequenceStoreError extends Error {}
 
@@ -110,10 +126,18 @@ function readSequenceState(path: string): SequenceState {
       event: validateCompanyEvent((value as { event?: unknown }).event),
     }
   }
-  // Older state remains readable; newly written state always includes this map.
   return {
     ...(parsed as Omit<SequenceState, 'sourceIntents'>),
     sourceIntents,
+  }
+}
+
+function processIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
 
@@ -132,7 +156,7 @@ export class CompanyEventWriter {
   private readonly sequenceLockPath: string
 
   constructor(
-    workspaceStateDir: string,
+    private readonly workspaceStateDir: string,
     private readonly hostStore: CompanyHostAuthority,
     private readonly hostId: BoardHostId,
     private readonly hostEpoch: number,
@@ -150,44 +174,73 @@ export class CompanyEventWriter {
     })
   }
 
-  /**
-   * Ingest one signed worker intent. Source identity is committed with its
-   * event before projection; therefore a replay repairs projection instead of
-   * allocating a duplicate event. The source spool is ACKed only last.
-   */
   ingestWorkerIntent(
     input: unknown,
     intentSpool: CompanyWorkerIntentSpool,
     nowMs = Date.now(),
   ): CompanyEventEnvelopeV1 {
-    const intent = validateCompanyWorkerIntent(input)
-    return this.withWriterAuthority(nowMs, () =>
-      this.ingestWorkerIntentWithAuthority(intent, intentSpool, nowMs),
-    )
+    const intent = intentSpool.validate(input)
+    return this.withWriterAuthority(nowMs, () => {
+      const history = readAllCompanyEvents(this.workspaceStateDir)
+      const state = readSequenceState(this.paths.sequenceState)
+      const { event, nextState } = this.prepareIntent(intent, state, nowMs)
+      const candidateEvents = this.candidateHistory(history, event)
+      this.assertIntentAuthority(intent, projectCompanyTasks(history))
+      const tasks = projectCompanyTasks(candidateEvents)
+      if (nextState) this.writeSequenceState(nextState)
+      this.project(event, new Set(history.map((item) => item.eventId)))
+      writeCompanyTasks(this.workspaceStateDir, tasks)
+      intentSpool.acknowledge(intent.intentId)
+      return event
+    })
   }
 
   ingestPendingWorkerIntents(
     intentSpool: CompanyWorkerIntentSpool,
-    afterCommit: (events: Array<CompanyEventEnvelopeV1>) => void,
+    afterCommit: (
+      events: Array<CompanyEventEnvelopeV1>,
+      tasks: Array<CompanyTask>,
+    ) => void,
     nowMs = Date.now(),
   ): Array<CompanyEventEnvelopeV1> {
     return this.withWriterAuthority(nowMs, () => {
-      const events = intentSpool
-        .pending()
-        .map((intent) =>
-          this.ingestWorkerIntentWithAuthority(intent, intentSpool, nowMs),
-        )
-      afterCommit(events)
+      const intents = intentSpool.pending()
+      let history = readAllCompanyEvents(this.workspaceStateDir)
+      let state = readSequenceState(this.paths.sequenceState)
+      const recordedIds = new Set(history.map((event) => event.eventId))
+      const events: Array<CompanyEventEnvelopeV1> = []
+      let tasks = projectCompanyTasks(history)
+
+      for (const intent of intents) {
+        const prepared = this.prepareIntent(intent, state, nowMs)
+        this.assertIntentAuthority(intent, tasks)
+        const candidateEvents = this.candidateHistory(history, prepared.event)
+        const candidateTasks = projectCompanyTasks(candidateEvents)
+
+        if (prepared.nextState) {
+          this.writeSequenceState(prepared.nextState)
+          state = prepared.nextState
+        }
+        this.project(prepared.event, recordedIds)
+        recordedIds.add(prepared.event.eventId)
+        history = candidateEvents
+        tasks = candidateTasks
+        events.push(prepared.event)
+      }
+
+      // The callback must durably replace the task snapshot or throw. Pending
+      // intents remain replayable until it succeeds.
+      afterCommit(events, tasks)
+      intents.forEach((intent) => intentSpool.acknowledge(intent.intentId))
       return events
     })
   }
 
-  private ingestWorkerIntentWithAuthority(
+  private prepareIntent(
     intent: CompanyWorkerIntentV1,
-    intentSpool: CompanyWorkerIntentSpool,
+    state: SequenceState,
     nowMs: number,
-  ): CompanyEventEnvelopeV1 {
-    const state = readSequenceState(this.paths.sequenceState)
+  ): { event: CompanyEventEnvelopeV1; nextState: SequenceState | null } {
     if (Object.hasOwn(state.sourceIntents, intent.intentId)) {
       const recorded = state.sourceIntents[intent.intentId]
       if (recorded.checksum !== intent.checksum) {
@@ -195,9 +248,7 @@ export class CompanyEventWriter {
           'Worker intent ID already has different authoritative content',
         )
       }
-      this.project(recorded.event)
-      intentSpool.acknowledge(intent.intentId)
-      return recorded.event
+      return { event: recorded.event, nextState: null }
     }
     if (this.hostEpoch < state.lastHostEpoch) {
       throw new CompanySequenceStoreError(
@@ -205,23 +256,94 @@ export class CompanyEventWriter {
       )
     }
     const sequence = state.lastSequence + 1
-    const event = this.createEvent(
-      this.draftFromIntent(intent),
-      nowMs,
-      sequence,
-    )
-    this.writeSequenceState({
-      schemaVersion: 1,
-      lastSequence: sequence,
-      lastHostEpoch: this.hostEpoch,
-      sourceIntents: {
-        ...state.sourceIntents,
-        [intent.intentId]: { checksum: intent.checksum, event },
+    const event = this.createEvent(this.draftFromIntent(intent), nowMs, sequence)
+    return {
+      event,
+      nextState: {
+        schemaVersion: 1,
+        lastSequence: sequence,
+        lastHostEpoch: this.hostEpoch,
+        sourceIntents: {
+          ...state.sourceIntents,
+          [intent.intentId]: { checksum: intent.checksum, event },
+        },
       },
-    })
-    this.project(event)
-    intentSpool.acknowledge(intent.intentId)
-    return event
+    }
+  }
+
+  private candidateHistory(
+    history: Array<CompanyEventEnvelopeV1>,
+    event: CompanyEventEnvelopeV1,
+  ): Array<CompanyEventEnvelopeV1> {
+    const existing = history.find((item) => item.eventId === event.eventId)
+    if (existing) {
+      if (existing.checksum !== event.checksum) {
+        throw new CompanySequenceStoreError(
+          'Authoritative event ID conflicts with event history',
+        )
+      }
+      return history
+    }
+    return [...history, event]
+  }
+
+  private assertIntentAuthority(
+    intent: CompanyWorkerIntentV1,
+    tasks: Array<CompanyTask>,
+  ): void {
+    const worker = DEFAULT_COMPANY_WORKERS.find((item) => item.id === intent.workerId)
+    if (
+      !worker ||
+      worker.teamId !== intent.teamId ||
+      worker.executionNodeId !== intent.nodeId
+    ) {
+      throw new CompanySequenceStoreError(
+        'Worker intent team or execution node does not match worker authority',
+      )
+    }
+    if (intent.eventType === 'worker.heartbeat') return
+    if (intent.eventType === 'task.created') {
+      if (worker.role !== 'senior-pm') {
+        throw new CompanySequenceStoreError('Only Senior PM may create local tasks')
+      }
+      return
+    }
+    const task = tasks.find((item) => item.id === intent.taskId)
+    if (!task) return // The candidate projector emits the canonical missing-task error.
+    if (task.teamId !== worker.teamId) {
+      throw new CompanySequenceStoreError('Worker may not mutate another team task')
+    }
+    if (
+      worker.role === 'developer' &&
+      task.assignedWorkerId !== worker.id
+    ) {
+      throw new CompanySequenceStoreError(
+        'Developer may only mutate a task assigned to that worker',
+      )
+    }
+    if (
+      intent.eventType.startsWith('review.') &&
+      (intent.payload as { stage?: unknown }).stage === 'mini' &&
+      worker.role !== 'senior-pm'
+    ) {
+      throw new CompanySequenceStoreError(
+        'Mini final review requires Senior PM authority',
+      )
+    }
+    if (worker.role === 'reviewer' && intent.eventType.startsWith('review.')) {
+      const requiredCapabilities: Partial<Record<CompanyEventType, string>> = {
+        'review.requested': 'review',
+        'review.rejected': 'request-rework',
+        'review.approved': 'approve-team-review',
+      }
+      const requiredCapability = requiredCapabilities[intent.eventType]
+      if (
+        !requiredCapability ||
+        !worker.capabilities.includes(requiredCapability)
+      ) {
+        throw new CompanySequenceStoreError('Reviewer capability is missing')
+      }
+    }
   }
 
   private withWriterAuthority<T>(nowMs: number, operation: () => T): T {
@@ -231,19 +353,91 @@ export class CompanyEventWriter {
       nowMs,
       () => {
         mkdirSync(this.paths.root, { recursive: true, mode: 0o700 })
-        try {
-          mkdirSync(this.sequenceLockPath, { mode: 0o700 })
-        } catch {
-          throw new CompanySequenceStoreError(
-            'Company event sequence writer is already active',
-          )
-        }
+        this.acquireSequenceLock(nowMs)
         try {
           return operation()
         } finally {
           rmSync(this.sequenceLockPath, { recursive: true, force: true })
         }
       },
+    )
+  }
+
+  private acquireSequenceLock(nowMs: number): void {
+    const owner: SequenceLockOwner = {
+      schemaVersion: 1,
+      machineHost: hostname(),
+      writerHostId: this.hostId,
+      pid: process.pid,
+      hostEpoch: this.hostEpoch,
+      createdAtMs: nowMs,
+    }
+    try {
+      mkdirSync(this.sequenceLockPath, { mode: 0o700 })
+    } catch {
+      if (!this.recoverSequenceLock(nowMs)) {
+        throw new CompanySequenceStoreError(
+          'Company event sequence writer is already active',
+        )
+      }
+    }
+    try {
+      writeFileSync(
+        join(this.sequenceLockPath, 'owner.json'),
+        `${JSON.stringify(owner, null, 2)}\n`,
+        { encoding: 'utf8', flag: 'wx', mode: 0o600 },
+      )
+    } catch (error) {
+      rmSync(this.sequenceLockPath, { recursive: true, force: true })
+      throw new CompanySequenceStoreError(
+        `Unable to record Company sequence lock owner: ${String(error)}`,
+      )
+    }
+  }
+
+  private recoverSequenceLock(nowMs: number): boolean {
+    const recoveryPath = `${this.sequenceLockPath}.recovery`
+    try {
+      mkdirSync(recoveryPath, { mode: 0o700 })
+    } catch {
+      return false
+    }
+    try {
+      // Re-check while holding the recovery fence. This prevents two stale-lock
+      // recoverers from deleting one another's newly acquired writer lock.
+      if (!this.canRecoverSequenceLock(nowMs)) return false
+      rmSync(this.sequenceLockPath, { recursive: true, force: true })
+      try {
+        mkdirSync(this.sequenceLockPath, { mode: 0o700 })
+      } catch {
+        return false
+      }
+      return true
+    } finally {
+      rmSync(recoveryPath, { recursive: true, force: true })
+    }
+  }
+
+  private canRecoverSequenceLock(nowMs: number): boolean {
+    let owner: SequenceLockOwner
+    try {
+      owner = JSON.parse(
+        readFileSync(join(this.sequenceLockPath, 'owner.json'), 'utf8'),
+      ) as SequenceLockOwner
+    } catch {
+      return false
+    }
+    return (
+      owner.schemaVersion === 1 &&
+      owner.machineHost === hostname() &&
+      owner.writerHostId === this.hostId &&
+      Number.isSafeInteger(owner.pid) &&
+      owner.pid > 0 &&
+      Number.isSafeInteger(owner.hostEpoch) &&
+      owner.hostEpoch <= this.hostEpoch &&
+      Number.isFinite(owner.createdAtMs) &&
+      nowMs - owner.createdAtMs >= STALE_SEQUENCE_LOCK_MS &&
+      !processIsAlive(owner.pid)
     )
   }
 
@@ -282,31 +476,32 @@ export class CompanyEventWriter {
     } as UnsignedCompanyEventV1)
   }
 
-  private project(event: CompanyEventEnvelopeV1): void {
+  private project(
+    event: CompanyEventEnvelopeV1,
+    recordedIds?: Set<string>,
+  ): void {
     this.spool.enqueue(event)
-    const history = existsSync(this.paths.eventHistory)
-      ? readFileSync(this.paths.eventHistory, 'utf8')
-      : ''
-    const alreadyRecorded = history.split('\n').some((line) => {
-      if (!line) return false
-      try {
-        return (
-          (JSON.parse(line) as { eventId?: unknown }).eventId === event.eventId
-        )
-      } catch {
-        throw new CompanySequenceStoreError(
-          'Unable to read Company event history',
-        )
-      }
-    })
+    let alreadyRecorded = recordedIds?.has(event.eventId) ?? false
+    if (!recordedIds) {
+      const history = existsSync(this.paths.eventHistory)
+        ? readFileSync(this.paths.eventHistory, 'utf8')
+        : ''
+      alreadyRecorded = history.split('\n').some((line) => {
+        if (!line) return false
+        try {
+          return (JSON.parse(line) as { eventId?: unknown }).eventId === event.eventId
+        } catch {
+          throw new CompanySequenceStoreError(
+            'Unable to read Company event history',
+          )
+        }
+      })
+    }
     if (!alreadyRecorded) {
       appendFileSync(
         this.paths.eventHistory,
         `${canonicalJson(event as never)}\n`,
-        {
-          encoding: 'utf8',
-          mode: 0o600,
-        },
+        { encoding: 'utf8', mode: 0o600 },
       )
       chmodSync(this.paths.eventHistory, 0o600)
     }
