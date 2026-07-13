@@ -14,7 +14,14 @@ This directory contains the user-approved AI Fleet visual remake.
 - `source/office-master-r1.png` — high-resolution source master.
 - `source/character-cast-master-r1.png` — seven-role identity master.
 - `source/character-turnaround-r2.png` — approved 7×4 directional turnaround.
-- `source/mini-mascot-turnaround-r1.png` — dedicated Mini mascot turnaround.
+- `source/mini-mascot-turnaround-r1.png` — dedicated Mini mascot direction.
+- `source/mini-team-worker-actions-r1.png` — six unique Mini-team identities with idle, directional, and computer poses.
+- `source/mac-team-worker-actions-r1.png` — three unique Mac Studio worker action sets.
+- `source/ice-team-worker-actions-r1.png` — three unique Ice worker action sets.
+- `source/mini-reserve-actions-a-r1.png`, `source/mini-reserve-actions-b-r1.png` — twelve Mini reserve identities.
+- `source/mac-reserve-actions-a-r1.png`, `source/mac-reserve-actions-b-r1.png` — twelve Mac Studio reserve identities.
+- `source/ice-reserve-actions-a-r1.png`, `source/ice-reserve-actions-b-r1.png` — twelve Ice reserve identities.
+- `../reserve/CHARACTER-POOL.json` — 48-character capacity registry with 36 unassigned reserve identities and no-reuse allocation policy.
 - `fleet-office-chatgpt-bg.png` — deterministic runtime background.
 - `SCENE-PROVENANCE.json` — source/output checksums and runtime ownership.
 

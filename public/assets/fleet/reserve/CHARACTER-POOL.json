@@ -1,0 +1,3525 @@
+{
+  "schemaVersion": 1,
+  "status": "reserve-assets-ready-awaiting-user-review",
+  "capacity": 48,
+  "activeCharacterCount": 12,
+  "reserveCharacterCount": 36,
+  "availableReserveCount": 36,
+  "poseCountPerReserve": 6,
+  "activeWorkerIds": [
+    "mini",
+    "builder-mini",
+    "reviewer-mini",
+    "qa-mini",
+    "researcher-mini",
+    "km-mini",
+    "mac-pm",
+    "codex-mac",
+    "ollama-mac",
+    "ice",
+    "ice-page-ops",
+    "codex-ice"
+  ],
+  "allocationPolicy": {
+    "oneCharacterPerWorker": true,
+    "neverReuseAssignedCharacter": true,
+    "preserveAssignmentByWorkerId": true,
+    "teamPoolFirst": true,
+    "poolExhaustion": "show-art-pending; never silently reuse another character"
+  },
+  "extractionPolicy": "Pillow+OpenCV; RGBA 1:1; no resize/blur/smoothing/redraw during extraction; 6px transparent padding",
+  "sources": [
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sha256": "4e5ac76ae02ab3e728afdc03a580c223a92fb25ad2cb85c55fa84ed46d2c85fa",
+      "size": [
+        1254,
+        1254
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ]
+      ]
+    },
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sha256": "faece0cf51775af4d869c21033dca23d5f95a9745777fc0b5c1460093fff8b4b",
+      "size": [
+        1536,
+        1024
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ],
+        [
+          248,
+          248,
+          248
+        ]
+      ]
+    },
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sha256": "3b01ff87df931df5cf9e61d33e28ade2d18265700ff7b6544bf13c1d9de54ce2",
+      "size": [
+        1024,
+        1536
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ]
+      ]
+    },
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sha256": "cc30ef5b06b5a5691505decdb58cb73194c5c0705e0fafe5bf33b34690370be6",
+      "size": [
+        1254,
+        1254
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ],
+        [
+          248,
+          248,
+          248
+        ]
+      ]
+    },
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sha256": "0106937cede274ccd3d6fc90625d1b3f263d98584be1672a3588e188e0559df0",
+      "size": [
+        1536,
+        1024
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ]
+      ]
+    },
+    {
+      "path": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sha256": "e6ed88cf12eee8d1bf9921acd896a375bd89209cc9e02e53ea53f0c108982f8d",
+      "size": [
+        1536,
+        1024
+      ],
+      "detectedBackgroundColors": [
+        [
+          252,
+          252,
+          252
+        ]
+      ]
+    }
+  ],
+  "qa": {
+    "detectedExactly": 216,
+    "emptyAssets": 0,
+    "contactSheet": "public/assets/fleet/reserve/reserve-character-idle-contact-sheet.png",
+    "userVisualApproval": "pending"
+  },
+  "reserve": [
+    {
+      "characterId": "mini:atlas",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/atlas/idle.png",
+          "sha256": "7c3efcce0fd8fb0d69086362bc13a81f4c569ba977f5ea3d520cbaed7a0659bb",
+          "sourceBox": {
+            "x": 49,
+            "y": 31,
+            "width": 137,
+            "height": 184
+          },
+          "size": [
+            149,
+            196
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/atlas/front.png",
+          "sha256": "62d339dd7da6a23a66a1616c9d6b7366f059a6b38b4e1aa7a5bb62398104064d",
+          "sourceBox": {
+            "x": 69,
+            "y": 250,
+            "width": 92,
+            "height": 193
+          },
+          "size": [
+            104,
+            205
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/atlas/back.png",
+          "sha256": "ac54e175d2898afdf0d7bc207abb538f4df718c701f2a4ff28422c988e729651",
+          "sourceBox": {
+            "x": 70,
+            "y": 470,
+            "width": 85,
+            "height": 186
+          },
+          "size": [
+            97,
+            198
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/atlas/left.png",
+          "sha256": "886facaf2d15e7792b81d20d51b6afccf4777c4b27fd160c3b71b664b94c35a1",
+          "sourceBox": {
+            "x": 61,
+            "y": 675,
+            "width": 98,
+            "height": 173
+          },
+          "size": [
+            110,
+            185
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/atlas/right.png",
+          "sha256": "39cb3cc0797c65b709d2641f2d947a3551ee4cfd1ee14255c06df00659df4711",
+          "sourceBox": {
+            "x": 60,
+            "y": 869,
+            "width": 93,
+            "height": 173
+          },
+          "size": [
+            105,
+            185
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/atlas/computer.png",
+          "sha256": "8999e2698b9b3d74e0436d19c2eb564808e218efcf6a7370d28092ee6eb4ec31",
+          "sourceBox": {
+            "x": 31,
+            "y": 1060,
+            "width": 130,
+            "height": 173
+          },
+          "size": [
+            142,
+            185
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:mira",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/mira/idle.png",
+          "sha256": "9dea1a2430d05bf39695d91f22cd3942bc074cd4473e5468e39502d601ff6e63",
+          "sourceBox": {
+            "x": 237,
+            "y": 39,
+            "width": 156,
+            "height": 175
+          },
+          "size": [
+            168,
+            187
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/mira/front.png",
+          "sha256": "ca52841db995ce1de1c991d5b1f46a6f859af566eadd94cbc35cf2f349948aae",
+          "sourceBox": {
+            "x": 257,
+            "y": 253,
+            "width": 117,
+            "height": 190
+          },
+          "size": [
+            129,
+            202
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/mira/back.png",
+          "sha256": "fe76e245de1644f1eea9d765aa8c0d88518736491ef860be7eff31645691cddc",
+          "sourceBox": {
+            "x": 262,
+            "y": 469,
+            "width": 97,
+            "height": 186
+          },
+          "size": [
+            109,
+            198
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/mira/left.png",
+          "sha256": "4896042729eb476687a1969a44be9f7666dec6e12d9d0a9726c4d2629413db0c",
+          "sourceBox": {
+            "x": 254,
+            "y": 678,
+            "width": 117,
+            "height": 170
+          },
+          "size": [
+            129,
+            182
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/mira/right.png",
+          "sha256": "d658b1e2cc3c0126aa64844bed72e58dd661415cce76d543f8ac054b145eb095",
+          "sourceBox": {
+            "x": 255,
+            "y": 875,
+            "width": 111,
+            "height": 167
+          },
+          "size": [
+            123,
+            179
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/mira/computer.png",
+          "sha256": "f506cbb6e8884ca262a59021507342e6e1a9e196395c9c5cdbbc1ebcae5a95af",
+          "sourceBox": {
+            "x": 222,
+            "y": 1067,
+            "width": 155,
+            "height": 164
+          },
+          "size": [
+            167,
+            176
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:nox",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/nox/idle.png",
+          "sha256": "840bfd6c08c576a2cd6843ffd44b7c00304f25a462714b9ee2a16ef673029f58",
+          "sourceBox": {
+            "x": 459,
+            "y": 29,
+            "width": 128,
+            "height": 190
+          },
+          "size": [
+            140,
+            202
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/nox/front.png",
+          "sha256": "af2ac70a49d351957895a2a36a34e637261a2470f58c245e4137a46c2c8c28b4",
+          "sourceBox": {
+            "x": 460,
+            "y": 247,
+            "width": 108,
+            "height": 196
+          },
+          "size": [
+            120,
+            208
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/nox/back.png",
+          "sha256": "de845484dacface64d7566b00e358132a862346c27d3b74481599aff1fd2ba8d",
+          "sourceBox": {
+            "x": 469,
+            "y": 466,
+            "width": 88,
+            "height": 190
+          },
+          "size": [
+            100,
+            202
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/nox/left.png",
+          "sha256": "0b0debdd43e247eb523cd5235af1889c53db56febbb2b00a7b797cdf357daf82",
+          "sourceBox": {
+            "x": 470,
+            "y": 670,
+            "width": 94,
+            "height": 178
+          },
+          "size": [
+            106,
+            190
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/nox/right.png",
+          "sha256": "0ab395ebe17bd63ad4ba2e29d3b07ea6f5d97af2cf0a438573c3e263478d1c39",
+          "sourceBox": {
+            "x": 466,
+            "y": 866,
+            "width": 93,
+            "height": 176
+          },
+          "size": [
+            105,
+            188
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/nox/computer.png",
+          "sha256": "784f7613b600ed0d9069fd96a16fc1eb914c520ccd3f83ccfd1020c832efc744",
+          "sourceBox": {
+            "x": 427,
+            "y": 1057,
+            "width": 137,
+            "height": 174
+          },
+          "size": [
+            149,
+            186
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:piko",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/piko/idle.png",
+          "sha256": "eafd0195f945c3680c923e561109af50ee369e8e15967ac0d4f9ba18e9129f97",
+          "sourceBox": {
+            "x": 641,
+            "y": 57,
+            "width": 154,
+            "height": 157
+          },
+          "size": [
+            166,
+            169
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/piko/front.png",
+          "sha256": "d60a78bb9abeaea4c72060af1a71008e3eb445ab0b62a9a0782f594fb04262a2",
+          "sourceBox": {
+            "x": 662,
+            "y": 260,
+            "width": 103,
+            "height": 183
+          },
+          "size": [
+            115,
+            195
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/piko/back.png",
+          "sha256": "7fb837f18be60323f17df8d19992d46ba80d7a3b1a0b38f7f0b3fef930158186",
+          "sourceBox": {
+            "x": 681,
+            "y": 476,
+            "width": 86,
+            "height": 180
+          },
+          "size": [
+            98,
+            192
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/piko/left.png",
+          "sha256": "c2e1eb809b3c464f44ebf9cc0223f8b6ad32cbb90aac536c0fa69074e37a2eee",
+          "sourceBox": {
+            "x": 661,
+            "y": 680,
+            "width": 97,
+            "height": 168
+          },
+          "size": [
+            109,
+            180
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/piko/right.png",
+          "sha256": "caef32b2edf0948adcb1b1ea23e6dab05324fd0df95e5bced6dd4e162ecef19f",
+          "sourceBox": {
+            "x": 662,
+            "y": 874,
+            "width": 101,
+            "height": 167
+          },
+          "size": [
+            113,
+            179
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/piko/computer.png",
+          "sha256": "cbe23425eb597fcb161d81c19968118d4ade61e98e3015dbaaa363b2cbbbcdac",
+          "sourceBox": {
+            "x": 629,
+            "y": 1067,
+            "width": 138,
+            "height": 165
+          },
+          "size": [
+            150,
+            177
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:rowan",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/rowan/idle.png",
+          "sha256": "c72f1c943421637f7905c9d911897b35e3eb1987e5a6d68205dc42db70b0ace7",
+          "sourceBox": {
+            "x": 860,
+            "y": 42,
+            "width": 137,
+            "height": 174
+          },
+          "size": [
+            149,
+            186
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/rowan/front.png",
+          "sha256": "7b26eae881cba1e4b54c2f4e43a1dd866e214533280dddaf2054cc01a4f6aba6",
+          "sourceBox": {
+            "x": 880,
+            "y": 251,
+            "width": 110,
+            "height": 192
+          },
+          "size": [
+            122,
+            204
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/rowan/back.png",
+          "sha256": "744e48ebbb0261f0b8bbdf57b9423c8490f1e4ec67b4105c78d01b292eadd16c",
+          "sourceBox": {
+            "x": 889,
+            "y": 471,
+            "width": 84,
+            "height": 185
+          },
+          "size": [
+            96,
+            197
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/rowan/left.png",
+          "sha256": "2873174893d7bef1374d6ae4b1995d91960aa62ced53f04abaede09f78f81c15",
+          "sourceBox": {
+            "x": 877,
+            "y": 676,
+            "width": 90,
+            "height": 172
+          },
+          "size": [
+            102,
+            184
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/rowan/right.png",
+          "sha256": "25d3dae6356836670d6a68db0dc29266540ead573c485bfc40c17e39c79b405a",
+          "sourceBox": {
+            "x": 877,
+            "y": 871,
+            "width": 94,
+            "height": 170
+          },
+          "size": [
+            106,
+            182
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/rowan/computer.png",
+          "sha256": "0cc6f553864d8c8ac4c1143282060e02db3c53a049be37a032771944292081d8",
+          "sourceBox": {
+            "x": 821,
+            "y": 1060,
+            "width": 146,
+            "height": 173
+          },
+          "size": [
+            158,
+            185
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:sol",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/sol/idle.png",
+          "sha256": "d22f36e3dd416ca17a99dc6ba85cc82720c2a0e6936a412dbc1a0de6cfc916c2",
+          "sourceBox": {
+            "x": 1054,
+            "y": 31,
+            "width": 160,
+            "height": 184
+          },
+          "size": [
+            172,
+            196
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/sol/front.png",
+          "sha256": "4501b0446c01084ae936809fa3a56741efaffdc128467932cb7a5c843ce28c55",
+          "sourceBox": {
+            "x": 1084,
+            "y": 252,
+            "width": 91,
+            "height": 191
+          },
+          "size": [
+            103,
+            203
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/sol/back.png",
+          "sha256": "21384c7ec8b30869cc7261762e6ce6fdf970fb514a4ab74f1697296644ff8301",
+          "sourceBox": {
+            "x": 1090,
+            "y": 470,
+            "width": 90,
+            "height": 186
+          },
+          "size": [
+            102,
+            198
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/sol/left.png",
+          "sha256": "850e0139bc92d1a4b46189293b8042134e890f348babb5b78578b8fa627ab6dd",
+          "sourceBox": {
+            "x": 1081,
+            "y": 677,
+            "width": 87,
+            "height": 170
+          },
+          "size": [
+            99,
+            182
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/sol/right.png",
+          "sha256": "a303eb0251d514b031b7995c09e066a67b667c169fe65eb4285e72d0ad0c6105",
+          "sourceBox": {
+            "x": 1085,
+            "y": 871,
+            "width": 90,
+            "height": 170
+          },
+          "size": [
+            102,
+            182
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/sol/computer.png",
+          "sha256": "b3e0f868d79ae1741508c6918c75372dc98443fd4caf9177055ab18ba3d8211a",
+          "sourceBox": {
+            "x": 1033,
+            "y": 1060,
+            "width": 174,
+            "height": 173
+          },
+          "size": [
+            186,
+            185
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:kira",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/kira/idle.png",
+          "sha256": "9fc61fa5260c472de2aed2c7f770c99d26fcc730d4b59b1b74302961fc8a431b",
+          "sourceBox": {
+            "x": 46,
+            "y": 16,
+            "width": 223,
+            "height": 165
+          },
+          "size": [
+            235,
+            177
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/kira/front.png",
+          "sha256": "2e57b295450f38753e582045376354f4d19ff6c870de993e3fe854a7671dd101",
+          "sourceBox": {
+            "x": 78,
+            "y": 200,
+            "width": 91,
+            "height": 141
+          },
+          "size": [
+            103,
+            153
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/kira/back.png",
+          "sha256": "c55805a0ac4a789dea28983e5883356674e28dcb5dd248422761defbe3b096f0",
+          "sourceBox": {
+            "x": 76,
+            "y": 352,
+            "width": 84,
+            "height": 141
+          },
+          "size": [
+            96,
+            153
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/kira/left.png",
+          "sha256": "c54a46804efb9e8d1d2c58619b616007652b49cb8e779794822189cac7f3bb01",
+          "sourceBox": {
+            "x": 66,
+            "y": 503,
+            "width": 91,
+            "height": 137
+          },
+          "size": [
+            103,
+            149
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/kira/right.png",
+          "sha256": "9b345b553dab1c401f1209c637e22368d4d007ec74eb38d1ce77464ee7bdf73e",
+          "sourceBox": {
+            "x": 71,
+            "y": 652,
+            "width": 85,
+            "height": 127
+          },
+          "size": [
+            97,
+            139
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/kira/computer.png",
+          "sha256": "2a6a247bded5fc9ca414888daedce53832173d8f9f2e19af90b29a05fe5751e7",
+          "sourceBox": {
+            "x": 39,
+            "y": 798,
+            "width": 145,
+            "height": 158
+          },
+          "size": [
+            157,
+            170
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:taro",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/taro/idle.png",
+          "sha256": "b176a4f9630e6e67da9b76327ee50d5ed2998d09c6f273733359abfd9547dbf8",
+          "sourceBox": {
+            "x": 318,
+            "y": 13,
+            "width": 151,
+            "height": 168
+          },
+          "size": [
+            163,
+            180
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/taro/front.png",
+          "sha256": "3030a82ea28f380285aaa3ebdaf5d8c083a7632d8b437ec2068a296380deab99",
+          "sourceBox": {
+            "x": 349,
+            "y": 192,
+            "width": 89,
+            "height": 149
+          },
+          "size": [
+            101,
+            161
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/taro/back.png",
+          "sha256": "2a7393ab104f834e35299d264232c1db66e9c1c39d78b9bdb320f11821d5d534",
+          "sourceBox": {
+            "x": 350,
+            "y": 350,
+            "width": 83,
+            "height": 143
+          },
+          "size": [
+            95,
+            155
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/taro/left.png",
+          "sha256": "b5f6940d7e52bdefe4bd730abeb6c44b9dd493a64384bf36e19e35af0462c90b",
+          "sourceBox": {
+            "x": 342,
+            "y": 499,
+            "width": 116,
+            "height": 141
+          },
+          "size": [
+            128,
+            153
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/taro/right.png",
+          "sha256": "8675a8838c47732d05ad621f8cd6bb6b74898c11f2e4c53786da19b91f10f6b5",
+          "sourceBox": {
+            "x": 332,
+            "y": 652,
+            "width": 102,
+            "height": 127
+          },
+          "size": [
+            114,
+            139
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/taro/computer.png",
+          "sha256": "ff6ef70ae467e1dfa9891f34a2c97fdeb96e5c80af5fc7fc3c0150a8438ec773",
+          "sourceBox": {
+            "x": 301,
+            "y": 800,
+            "width": 145,
+            "height": 156
+          },
+          "size": [
+            157,
+            168
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:luna",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/luna/idle.png",
+          "sha256": "abe747e0c53966b75c2dc53edef2fefb1b4f243791fdea286a2aaad3383a1f15",
+          "sourceBox": {
+            "x": 571,
+            "y": 16,
+            "width": 122,
+            "height": 164
+          },
+          "size": [
+            134,
+            176
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/luna/front.png",
+          "sha256": "66fef4466d8dd1d36dc7db7c82b7746f1e8fdabed80e33b44e34792aa9cbe772",
+          "sourceBox": {
+            "x": 601,
+            "y": 197,
+            "width": 78,
+            "height": 144
+          },
+          "size": [
+            90,
+            156
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/luna/back.png",
+          "sha256": "0576fcb033e7062ca6e7d47d7db5caf01cf9c19b7397e89265e69d1060dd1cb2",
+          "sourceBox": {
+            "x": 600,
+            "y": 353,
+            "width": 74,
+            "height": 140
+          },
+          "size": [
+            86,
+            152
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/luna/left.png",
+          "sha256": "bfd3cd9549beac684ecd64fdc3d91d96978d2794519b3ed7f77457171f95ac8e",
+          "sourceBox": {
+            "x": 580,
+            "y": 504,
+            "width": 103,
+            "height": 136
+          },
+          "size": [
+            115,
+            148
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/luna/right.png",
+          "sha256": "47e13f119a0f71d77b9720da79f869c594873b689810bd5df0b61f6d93a93c5d",
+          "sourceBox": {
+            "x": 589,
+            "y": 653,
+            "width": 92,
+            "height": 126
+          },
+          "size": [
+            104,
+            138
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/luna/computer.png",
+          "sha256": "1097393130956fea249a60582e019100ee8d77e891db37b3cb4122f2b17adebe",
+          "sourceBox": {
+            "x": 553,
+            "y": 801,
+            "width": 136,
+            "height": 156
+          },
+          "size": [
+            148,
+            168
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:mei",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/mei/idle.png",
+          "sha256": "30f08610cd5a3e3a1a5dead74e636796bd21cd5e3f2b6538506cbddf28f80ce2",
+          "sourceBox": {
+            "x": 816,
+            "y": 19,
+            "width": 151,
+            "height": 162
+          },
+          "size": [
+            163,
+            174
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/mei/front.png",
+          "sha256": "8b82f13976835ca4bd7698037cd5fc9e379d9c2a916c5d72726995d88feaaa74",
+          "sourceBox": {
+            "x": 834,
+            "y": 198,
+            "width": 103,
+            "height": 143
+          },
+          "size": [
+            115,
+            155
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/mei/back.png",
+          "sha256": "e0c646e1f58ccf557ebac6996dd44bec235a506d17284b3f68647f193852baeb",
+          "sourceBox": {
+            "x": 836,
+            "y": 356,
+            "width": 94,
+            "height": 137
+          },
+          "size": [
+            106,
+            149
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/mei/left.png",
+          "sha256": "0396b4e25f4876b8297347e36fe4c355726d6da3cd21e94e3ee93c9bdc36874b",
+          "sourceBox": {
+            "x": 832,
+            "y": 505,
+            "width": 112,
+            "height": 135
+          },
+          "size": [
+            124,
+            147
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/mei/right.png",
+          "sha256": "e92b980ba2d392172c0623bfc04b27f742ff16c5b84167c3a1f73d1788269162",
+          "sourceBox": {
+            "x": 828,
+            "y": 653,
+            "width": 102,
+            "height": 126
+          },
+          "size": [
+            114,
+            138
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/mei/computer.png",
+          "sha256": "187cc60a479435a4ba14cb4670b4240ac3f29f72ed1c83dbd2a706f2876f3dce",
+          "sourceBox": {
+            "x": 791,
+            "y": 803,
+            "width": 152,
+            "height": 154
+          },
+          "size": [
+            164,
+            166
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:theo",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/theo/idle.png",
+          "sha256": "b895c61e56c0663fa8f9085c41b6a5ffe2d11a285e8bad7feba6cd2f339060f5",
+          "sourceBox": {
+            "x": 1070,
+            "y": 13,
+            "width": 116,
+            "height": 168
+          },
+          "size": [
+            128,
+            180
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/theo/front.png",
+          "sha256": "894f74a6d43c037d9595af7d4fa3952e07f18790c6039d8b494196644b9c77f6",
+          "sourceBox": {
+            "x": 1089,
+            "y": 193,
+            "width": 91,
+            "height": 148
+          },
+          "size": [
+            103,
+            160
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/theo/back.png",
+          "sha256": "afe7af70448eb73e51dfbdc90ea11d23d12bc7f687ae9abe2035a10fa28d3ac8",
+          "sourceBox": {
+            "x": 1096,
+            "y": 350,
+            "width": 83,
+            "height": 143
+          },
+          "size": [
+            95,
+            155
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/theo/left.png",
+          "sha256": "e09b196add00d9fdd72e1a552d97287f9b1629ca8e4cd4e85059600b431722e3",
+          "sourceBox": {
+            "x": 1079,
+            "y": 499,
+            "width": 107,
+            "height": 141
+          },
+          "size": [
+            119,
+            153
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/theo/right.png",
+          "sha256": "3b1b85ed93597d4f62380492dbbf7604bf4289c046c297e6b1374fe7afe165e7",
+          "sourceBox": {
+            "x": 1091,
+            "y": 649,
+            "width": 96,
+            "height": 131
+          },
+          "size": [
+            108,
+            143
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/theo/computer.png",
+          "sha256": "19936ade15a0bd037300e8c1ecf99ed5f1ab49dfa16659aee01702d1d90e493c",
+          "sourceBox": {
+            "x": 1045,
+            "y": 794,
+            "width": 141,
+            "height": 163
+          },
+          "size": [
+            153,
+            175
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mini:sora",
+      "team": "mini",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mini/sora/idle.png",
+          "sha256": "2848a6d239e5ea09c504540ec20a548b4b60e0032c3970f56214bb29e0e5d140",
+          "sourceBox": {
+            "x": 1303,
+            "y": 9,
+            "width": 167,
+            "height": 172
+          },
+          "size": [
+            179,
+            184
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mini/sora/front.png",
+          "sha256": "ae3d102f2e9819db3cec26a6d8beb555df2ab6006652262da891613c933ec157",
+          "sourceBox": {
+            "x": 1347,
+            "y": 195,
+            "width": 107,
+            "height": 146
+          },
+          "size": [
+            119,
+            158
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mini/sora/back.png",
+          "sha256": "684ed81bae714ad5973787cb35f781193de29b2b701b60f0786de7171c3976cf",
+          "sourceBox": {
+            "x": 1350,
+            "y": 353,
+            "width": 92,
+            "height": 140
+          },
+          "size": [
+            104,
+            152
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mini/sora/left.png",
+          "sha256": "829e90bec7f621290180800cbb12598c1a4995fccbeb706b16b616bb1c7cb7c7",
+          "sourceBox": {
+            "x": 1323,
+            "y": 502,
+            "width": 112,
+            "height": 138
+          },
+          "size": [
+            124,
+            150
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mini/sora/right.png",
+          "sha256": "31838f6c28243f8a556a50b9b6c9276f4bc92b93444a4a1b2dcff6f1f3da218f",
+          "sourceBox": {
+            "x": 1347,
+            "y": 656,
+            "width": 95,
+            "height": 123
+          },
+          "size": [
+            107,
+            135
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mini/sora/computer.png",
+          "sha256": "674d8269b043a81aef074bbb4d4f49ea3a1b4a18d54fa2c8495babb87eb9f137",
+          "sourceBox": {
+            "x": 1296,
+            "y": 798,
+            "width": 153,
+            "height": 160
+          },
+          "size": [
+            165,
+            172
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:ada",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/idle.png",
+          "sha256": "5c5900e14eae1e84543cf8eb906c465a387e36a215f8c1456e619a64efcb10be",
+          "sourceBox": {
+            "x": 34,
+            "y": 89,
+            "width": 132,
+            "height": 173
+          },
+          "size": [
+            144,
+            185
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/front.png",
+          "sha256": "725bee1b7ba3526e8b3cb446ad5dd701dd0ae889675c86028f1563bfa7b42d05",
+          "sourceBox": {
+            "x": 37,
+            "y": 330,
+            "width": 99,
+            "height": 209
+          },
+          "size": [
+            111,
+            221
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/back.png",
+          "sha256": "b34c838126d6e94bc7d192de6c425e45b9cec64a473eb84ccea980a31b61f9fa",
+          "sourceBox": {
+            "x": 54,
+            "y": 598,
+            "width": 85,
+            "height": 197
+          },
+          "size": [
+            97,
+            209
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/left.png",
+          "sha256": "7d5c70bbfe60788eb8bea9e3440b78652b55ef9a6546f0ef8d99a0c57de5e993",
+          "sourceBox": {
+            "x": 45,
+            "y": 839,
+            "width": 89,
+            "height": 185
+          },
+          "size": [
+            101,
+            197
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/right.png",
+          "sha256": "2b2ab6366bd1bbf007355be62468bae533ad3c2286726870937d5396169b75eb",
+          "sourceBox": {
+            "x": 47,
+            "y": 1064,
+            "width": 83,
+            "height": 182
+          },
+          "size": [
+            95,
+            194
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/ada/computer.png",
+          "sha256": "9e827e8994becb7f55cfc1ee1492e7e0991d4cb7a03739b2b69b94777cc78414",
+          "sourceBox": {
+            "x": 34,
+            "y": 1309,
+            "width": 143,
+            "height": 155
+          },
+          "size": [
+            155,
+            167
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:bram",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/idle.png",
+          "sha256": "3f4f7f6b03fdf9df0908fb06efacbafef52e8ee3806d67ddf8d513bd1bd80b0e",
+          "sourceBox": {
+            "x": 201,
+            "y": 70,
+            "width": 126,
+            "height": 193
+          },
+          "size": [
+            138,
+            205
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/front.png",
+          "sha256": "63ba0b8a56022c3b309ae5ffea4c5ce1c7f7e95773b4bd71d6b53d99388cc147",
+          "sourceBox": {
+            "x": 206,
+            "y": 314,
+            "width": 105,
+            "height": 228
+          },
+          "size": [
+            117,
+            240
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/back.png",
+          "sha256": "78dce29d8953aa670c9b91ab73bf75e0b4ec61d51b3e1847775032ce8c494659",
+          "sourceBox": {
+            "x": 223,
+            "y": 584,
+            "width": 96,
+            "height": 212
+          },
+          "size": [
+            108,
+            224
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/left.png",
+          "sha256": "833f0020dc6d0c279ca6f3bb1604ccc26ef8a89c8f7a47905a6cb4ebe38d97b2",
+          "sourceBox": {
+            "x": 209,
+            "y": 834,
+            "width": 100,
+            "height": 191
+          },
+          "size": [
+            112,
+            203
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/right.png",
+          "sha256": "7c5e0e3a35df21a3326c254eba9ae34155f1296022ac61dc755e30aff8502a7c",
+          "sourceBox": {
+            "x": 214,
+            "y": 1064,
+            "width": 96,
+            "height": 185
+          },
+          "size": [
+            108,
+            197
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/bram/computer.png",
+          "sha256": "449a8ab70c77e68babf9cc60540bc75c950ed9f03e8a04e45fe317bbe14d963e",
+          "sourceBox": {
+            "x": 203,
+            "y": 1306,
+            "width": 145,
+            "height": 161
+          },
+          "size": [
+            157,
+            173
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:cleo",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/idle.png",
+          "sha256": "071fce1625c06cae741fbe0d9365ea66bcec1fe8251f6c5747bf61267d52c0f6",
+          "sourceBox": {
+            "x": 367,
+            "y": 82,
+            "width": 128,
+            "height": 180
+          },
+          "size": [
+            140,
+            192
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/front.png",
+          "sha256": "3b23eb61de725a55847893ae4c0722a6386df3153816c436a1e3e6efcd1c6d86",
+          "sourceBox": {
+            "x": 376,
+            "y": 333,
+            "width": 102,
+            "height": 209
+          },
+          "size": [
+            114,
+            221
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/back.png",
+          "sha256": "a455d09ce2ec60411868e8932a0aee3f3d8022ad7a10bbe7d9cc0a1ddec1df99",
+          "sourceBox": {
+            "x": 391,
+            "y": 599,
+            "width": 95,
+            "height": 197
+          },
+          "size": [
+            107,
+            209
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/left.png",
+          "sha256": "2a16da832338cb3fef68b22f333c008f633aa739c2c149fdc2bad901b697777f",
+          "sourceBox": {
+            "x": 376,
+            "y": 850,
+            "width": 98,
+            "height": 175
+          },
+          "size": [
+            110,
+            187
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/right.png",
+          "sha256": "35aa8c0164757f20858a12f3f6b2b5a4079e690c63fa4c3d6ae461740b2538f4",
+          "sourceBox": {
+            "x": 394,
+            "y": 1076,
+            "width": 91,
+            "height": 172
+          },
+          "size": [
+            103,
+            184
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/cleo/computer.png",
+          "sha256": "fb0def9d5a75796365a1c52d5a1db1ae60c794127314d9dc291791bf7ad46cb3",
+          "sourceBox": {
+            "x": 368,
+            "y": 1314,
+            "width": 134,
+            "height": 149
+          },
+          "size": [
+            146,
+            161
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:dax",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/idle.png",
+          "sha256": "31fb54ec0d8073d3d5b57b53dd88e24a48f7b9590a2b0e5425d31375bcbc0a7a",
+          "sourceBox": {
+            "x": 539,
+            "y": 90,
+            "width": 120,
+            "height": 172
+          },
+          "size": [
+            132,
+            184
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/front.png",
+          "sha256": "72264dcfb58df0ed7f99aeb8669f0c9540b65dee10c9a9c7adc86fa4bf3e09ad",
+          "sourceBox": {
+            "x": 543,
+            "y": 322,
+            "width": 101,
+            "height": 218
+          },
+          "size": [
+            113,
+            230
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/back.png",
+          "sha256": "7fa03e809d0b7d9f8651174cf649bcf03ae9f3de600be6723cd688d92e48a258",
+          "sourceBox": {
+            "x": 561,
+            "y": 585,
+            "width": 80,
+            "height": 211
+          },
+          "size": [
+            92,
+            223
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/left.png",
+          "sha256": "28abb8c3fc18afa269f3374d758b5fb8f8e73f261533ea9dc60b0efff07ea0a0",
+          "sourceBox": {
+            "x": 547,
+            "y": 843,
+            "width": 100,
+            "height": 182
+          },
+          "size": [
+            112,
+            194
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/right.png",
+          "sha256": "df4675db820d73ed854afaaa92fdba166aa83c20a40e83175d444e9a16397780",
+          "sourceBox": {
+            "x": 552,
+            "y": 1070,
+            "width": 97,
+            "height": 179
+          },
+          "size": [
+            109,
+            191
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/dax/computer.png",
+          "sha256": "0db4e34b7e64c4e48121fef190b833150eec28d4cddb31c252ba3a846f5a2c9b",
+          "sourceBox": {
+            "x": 531,
+            "y": 1311,
+            "width": 132,
+            "height": 153
+          },
+          "size": [
+            144,
+            165
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:emi",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/idle.png",
+          "sha256": "8d1b0151f48fb1af64c417fa25ac5089d10f06fdb1a5ccd9bf85ae42af405d33",
+          "sourceBox": {
+            "x": 696,
+            "y": 98,
+            "width": 123,
+            "height": 169
+          },
+          "size": [
+            135,
+            181
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/front.png",
+          "sha256": "b65420b580e6140a69ac6fc3b85f892a66dfcc2b4b4c2ca865304ffa9bfa975b",
+          "sourceBox": {
+            "x": 697,
+            "y": 338,
+            "width": 111,
+            "height": 202
+          },
+          "size": [
+            123,
+            214
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/back.png",
+          "sha256": "d598d705635e4b10b85c6a8394757eb5d48e42966f81b60902feb538ec5df52c",
+          "sourceBox": {
+            "x": 731,
+            "y": 603,
+            "width": 74,
+            "height": 193
+          },
+          "size": [
+            86,
+            205
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/left.png",
+          "sha256": "8e98e6661794b4296f6a88cb5d9d59876e75cbf7188257c825d2660c3ec5054d",
+          "sourceBox": {
+            "x": 695,
+            "y": 851,
+            "width": 110,
+            "height": 174
+          },
+          "size": [
+            122,
+            186
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/right.png",
+          "sha256": "7474e1b48bf451c32dfb7af05465f4d00abae6ce7ca0785ac487e979298b677e",
+          "sourceBox": {
+            "x": 721,
+            "y": 1079,
+            "width": 104,
+            "height": 170
+          },
+          "size": [
+            116,
+            182
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/emi/computer.png",
+          "sha256": "c92278ffe413bb46cf5e425c2ed74da6481199627dd8a3f72bccbb7c5620f2cd",
+          "sourceBox": {
+            "x": 689,
+            "y": 1316,
+            "width": 147,
+            "height": 151
+          },
+          "size": [
+            159,
+            163
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:finn",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/idle.png",
+          "sha256": "39a6435b5e80b8ac298fb645cb76ea480fdb448c0fdd850627b5911ff86ec896",
+          "sourceBox": {
+            "x": 861,
+            "y": 90,
+            "width": 134,
+            "height": 173
+          },
+          "size": [
+            146,
+            185
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/front.png",
+          "sha256": "59f0c4b4a8b8770fc09ec3f4252c4e6a60745d47287224111eef4c7ebd885893",
+          "sourceBox": {
+            "x": 865,
+            "y": 329,
+            "width": 109,
+            "height": 212
+          },
+          "size": [
+            121,
+            224
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/back.png",
+          "sha256": "b1f4708f81f37eeac07738daa8c0cc5e4f1d24dee4f2f54315b63e3dbadcca61",
+          "sourceBox": {
+            "x": 896,
+            "y": 593,
+            "width": 92,
+            "height": 203
+          },
+          "size": [
+            104,
+            215
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/left.png",
+          "sha256": "1167e79e1db4eade700aba838fe37ac5c89e1b4459ac777403f3bc420e04888f",
+          "sourceBox": {
+            "x": 877,
+            "y": 841,
+            "width": 98,
+            "height": 184
+          },
+          "size": [
+            110,
+            196
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/right.png",
+          "sha256": "c9fa8b9a433394061eef39c676f10d4665ea328a0c7ecb7a6410750e7fe9f5be",
+          "sourceBox": {
+            "x": 886,
+            "y": 1068,
+            "width": 88,
+            "height": 181
+          },
+          "size": [
+            100,
+            193
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/finn/computer.png",
+          "sha256": "184130a436fdc23d5906800d7ce8ca58fd9c6daf5addeb406ca66fd094a460f8",
+          "sourceBox": {
+            "x": 857,
+            "y": 1308,
+            "width": 147,
+            "height": 159
+          },
+          "size": [
+            159,
+            171
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:gia",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/idle.png",
+          "sha256": "038e2c5e591e290f2823fdba10548a6add631c6ff52774585e7f52ab9c8caeea",
+          "sourceBox": {
+            "x": 23,
+            "y": 25,
+            "width": 148,
+            "height": 173
+          },
+          "size": [
+            160,
+            185
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/front.png",
+          "sha256": "95041fc626e329eba284005743b0c86261df0d179cf017804ce78ed7e2f472cb",
+          "sourceBox": {
+            "x": 32,
+            "y": 224,
+            "width": 116,
+            "height": 189
+          },
+          "size": [
+            128,
+            201
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/back.png",
+          "sha256": "f12cab5835bfb92e4d92e0d6429346e9a6a946442bc7e8a9d1d4c1beddbeaaa7",
+          "sourceBox": {
+            "x": 59,
+            "y": 438,
+            "width": 102,
+            "height": 182
+          },
+          "size": [
+            114,
+            194
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/left.png",
+          "sha256": "e88f7156a27b3c577972528db1219ef52895347f4506c9278d65a3e574462edb",
+          "sourceBox": {
+            "x": 36,
+            "y": 634,
+            "width": 112,
+            "height": 186
+          },
+          "size": [
+            124,
+            198
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/right.png",
+          "sha256": "2e859f09f9b395847ce029a3a7875cb9345dccfb47ba78e078c455abc25cf8d3",
+          "sourceBox": {
+            "x": 32,
+            "y": 837,
+            "width": 104,
+            "height": 180
+          },
+          "size": [
+            116,
+            192
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/gia/computer.png",
+          "sha256": "4db952bd721719655500ead026dc66e607434eabd55ed0f172c13aa4354e7a4e",
+          "sourceBox": {
+            "x": 12,
+            "y": 1040,
+            "width": 144,
+            "height": 180
+          },
+          "size": [
+            156,
+            192
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:hiro",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/idle.png",
+          "sha256": "24415428f7cbdcd9f6173f9ac06c664c116e845a5e02e8c1dc24a6f89723af74",
+          "sourceBox": {
+            "x": 264,
+            "y": 27,
+            "width": 113,
+            "height": 168
+          },
+          "size": [
+            125,
+            180
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/front.png",
+          "sha256": "ca15d2ed9885d9e56a227de60b114a692e9945a1621f1c940af6aafda38916bf",
+          "sourceBox": {
+            "x": 248,
+            "y": 222,
+            "width": 105,
+            "height": 190
+          },
+          "size": [
+            117,
+            202
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/back.png",
+          "sha256": "fd0102e8a2e32e2d2e12ab98fd628b9b38223390a1bdddfb2190ab574a1e3785",
+          "sourceBox": {
+            "x": 269,
+            "y": 435,
+            "width": 100,
+            "height": 183
+          },
+          "size": [
+            112,
+            195
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/left.png",
+          "sha256": "23654d6df6206bdfa1e054f2624c70b8220783fbefb37233704faa5c1ecfaabc",
+          "sourceBox": {
+            "x": 249,
+            "y": 640,
+            "width": 101,
+            "height": 180
+          },
+          "size": [
+            113,
+            192
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/right.png",
+          "sha256": "a5639157a63519eab7cbd752abed6aa09bbc676e1d060a8cb3cbbfd035469591",
+          "sourceBox": {
+            "x": 248,
+            "y": 838,
+            "width": 104,
+            "height": 180
+          },
+          "size": [
+            116,
+            192
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/hiro/computer.png",
+          "sha256": "efdb2f29cc33e28f3dae162b705c5483f641ba9e74a9b350c7105a53255fe602",
+          "sourceBox": {
+            "x": 210,
+            "y": 1040,
+            "width": 149,
+            "height": 181
+          },
+          "size": [
+            161,
+            193
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:inez",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/idle.png",
+          "sha256": "8ef16ef526fa72648d00f1ec08b6185e664f27b883a0ddfdff411f35121bf34e",
+          "sourceBox": {
+            "x": 454,
+            "y": 39,
+            "width": 132,
+            "height": 154
+          },
+          "size": [
+            144,
+            166
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/front.png",
+          "sha256": "02c0d625ce07c3ce70067d39fd2407f765d6f0b58e278660f45c1959c23c447e",
+          "sourceBox": {
+            "x": 453,
+            "y": 237,
+            "width": 115,
+            "height": 177
+          },
+          "size": [
+            127,
+            189
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/back.png",
+          "sha256": "0eb16ab8b676abba40cc2ce6bce5b64a92c8400f7b70228daef16cee42f362d3",
+          "sourceBox": {
+            "x": 468,
+            "y": 448,
+            "width": 104,
+            "height": 171
+          },
+          "size": [
+            116,
+            183
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/left.png",
+          "sha256": "cc6bef916369d151c1b1a4a72cce6e0f4188f5b9ce47b1a47a93c54eb13d0585",
+          "sourceBox": {
+            "x": 449,
+            "y": 644,
+            "width": 98,
+            "height": 176
+          },
+          "size": [
+            110,
+            188
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/right.png",
+          "sha256": "5d0e36d40d2e5938f6472e3d6bf308ea469436a141472d01ab08fc29ce45d8a9",
+          "sourceBox": {
+            "x": 446,
+            "y": 846,
+            "width": 99,
+            "height": 173
+          },
+          "size": [
+            111,
+            185
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/inez/computer.png",
+          "sha256": "8f6a14340807b1cb613e627347c56ddd43c60fb241a436cf5328fb1b35fd8937",
+          "sourceBox": {
+            "x": 412,
+            "y": 1047,
+            "width": 142,
+            "height": 176
+          },
+          "size": [
+            154,
+            188
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:jules",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/idle.png",
+          "sha256": "b2ef9dc81994ba75b4ae93baf7afe4bccfebab0d031f4309b27ab214a083459d",
+          "sourceBox": {
+            "x": 665,
+            "y": 33,
+            "width": 114,
+            "height": 165
+          },
+          "size": [
+            126,
+            177
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/front.png",
+          "sha256": "6ac6b40de4e23f99214d54ceb7fedaf2c0469cfc937bc116e970c2f39dca8109",
+          "sourceBox": {
+            "x": 675,
+            "y": 233,
+            "width": 94,
+            "height": 181
+          },
+          "size": [
+            106,
+            193
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/back.png",
+          "sha256": "c0cf44596852c5e60f482769ed9f853427258f45ed05a50fe9520df3b44f4a70",
+          "sourceBox": {
+            "x": 688,
+            "y": 444,
+            "width": 79,
+            "height": 175
+          },
+          "size": [
+            91,
+            187
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/left.png",
+          "sha256": "28a29293f8fef2c63a1c463690705fa42f4d2660f9ce0fa4030592dd63953ada",
+          "sourceBox": {
+            "x": 661,
+            "y": 645,
+            "width": 104,
+            "height": 176
+          },
+          "size": [
+            116,
+            188
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/right.png",
+          "sha256": "aa6207002177cb3e82f6d962aeece034bcf9959944c7a5fa4c296946dc095db3",
+          "sourceBox": {
+            "x": 663,
+            "y": 844,
+            "width": 103,
+            "height": 176
+          },
+          "size": [
+            115,
+            188
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/jules/computer.png",
+          "sha256": "4009b882510cd21cdd40c8258c9ff3df7e3c7f049c7ab6d102652edda0371ae9",
+          "sourceBox": {
+            "x": 619,
+            "y": 1045,
+            "width": 152,
+            "height": 179
+          },
+          "size": [
+            164,
+            191
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:kai",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/idle.png",
+          "sha256": "46346c05952305d7cd014c1cc54be493ab9f8ed4b85d30cb56ebb1801ff00902",
+          "sourceBox": {
+            "x": 870,
+            "y": 24,
+            "width": 132,
+            "height": 175
+          },
+          "size": [
+            144,
+            187
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/front.png",
+          "sha256": "40c2acff8279f91bf63c014e95987191c993ac80247a75f004ab8b8f008661f0",
+          "sourceBox": {
+            "x": 859,
+            "y": 225,
+            "width": 124,
+            "height": 190
+          },
+          "size": [
+            136,
+            202
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/back.png",
+          "sha256": "062eff079ae889ef2e0128d27ce83e1cc19235151dfb6139994caf42d8876983",
+          "sourceBox": {
+            "x": 882,
+            "y": 437,
+            "width": 83,
+            "height": 184
+          },
+          "size": [
+            95,
+            196
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/left.png",
+          "sha256": "a1f57330e8126b8356e044844fce6b1d994295666f0dcfd4fe3e3eb5d2653dda",
+          "sourceBox": {
+            "x": 857,
+            "y": 640,
+            "width": 108,
+            "height": 182
+          },
+          "size": [
+            120,
+            194
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/right.png",
+          "sha256": "b936b723b3f8ddf18fc9bee13504c1af90c5b73473bf9f985468da8cf05aee80",
+          "sourceBox": {
+            "x": 858,
+            "y": 840,
+            "width": 107,
+            "height": 180
+          },
+          "size": [
+            119,
+            192
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/kai/computer.png",
+          "sha256": "52f14e0586c1e1e7c41fcb4ee8d4fb8960b81d3da33a21501e7a58693feb0c40",
+          "sourceBox": {
+            "x": 827,
+            "y": 1041,
+            "width": 145,
+            "height": 184
+          },
+          "size": [
+            157,
+            196
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "mac-studio:mara",
+      "team": "mac-studio",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/idle.png",
+          "sha256": "9804e153bc755000a856c7ca4bc72798cd4846c65f439550e030c840ca627af1",
+          "sourceBox": {
+            "x": 1064,
+            "y": 26,
+            "width": 145,
+            "height": 169
+          },
+          "size": [
+            157,
+            181
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/front.png",
+          "sha256": "8c80d1aa5a81ce3962a660b9b3224e30a8f68d3c81b059486276f0430cc215ec",
+          "sourceBox": {
+            "x": 1065,
+            "y": 223,
+            "width": 138,
+            "height": 192
+          },
+          "size": [
+            150,
+            204
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/back.png",
+          "sha256": "1b09418fbc4cd43a006c531d61c61e2701d92fd0d1a6b42766fc6a3b1c79075a",
+          "sourceBox": {
+            "x": 1083,
+            "y": 438,
+            "width": 98,
+            "height": 183
+          },
+          "size": [
+            110,
+            195
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/left.png",
+          "sha256": "5e1ad5fd4ade35128262b2f079b5e174eeae6ed5da3ce2799a8d1ae97748a95e",
+          "sourceBox": {
+            "x": 1060,
+            "y": 640,
+            "width": 130,
+            "height": 182
+          },
+          "size": [
+            142,
+            194
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/right.png",
+          "sha256": "28dcc2e30ddc1eeb3e215f490b96de622dd455a5237636f9fcd35f00730a1cc4",
+          "sourceBox": {
+            "x": 1060,
+            "y": 844,
+            "width": 134,
+            "height": 177
+          },
+          "size": [
+            146,
+            189
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/mac-studio/mara/computer.png",
+          "sha256": "4a4804259a2c24d89cc07fa90d7c484655fcf552214e02235fcd6b00de4d681e",
+          "sourceBox": {
+            "x": 1027,
+            "y": 1046,
+            "width": 174,
+            "height": 180
+          },
+          "size": [
+            186,
+            192
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:nova",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/nova/idle.png",
+          "sha256": "3a52839455539e2a9600792aaf7650c7850267b947cdd282d40952e1f7d92d35",
+          "sourceBox": {
+            "x": 62,
+            "y": 33,
+            "width": 151,
+            "height": 144
+          },
+          "size": [
+            163,
+            156
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/nova/front.png",
+          "sha256": "6c888ac8305fd0379d1b4ca90def78a06c72412032279a5ae698b71c02d7be49",
+          "sourceBox": {
+            "x": 81,
+            "y": 190,
+            "width": 118,
+            "height": 155
+          },
+          "size": [
+            130,
+            167
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/nova/back.png",
+          "sha256": "18e90f2766f8fa09d7323e3d674ce3d9670a8c33e5f931c21f3c00ea01a28bdb",
+          "sourceBox": {
+            "x": 85,
+            "y": 351,
+            "width": 101,
+            "height": 154
+          },
+          "size": [
+            113,
+            166
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/nova/left.png",
+          "sha256": "1792b7b7aab3c5017872c2f93200844d62677ee484526aaa061cc85ceb45df5d",
+          "sourceBox": {
+            "x": 70,
+            "y": 513,
+            "width": 117,
+            "height": 145
+          },
+          "size": [
+            129,
+            157
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/nova/right.png",
+          "sha256": "adf7fba8b53326fc7878aafb3d1069b8400a4427ce6a45f16a3471acc1f3d5d7",
+          "sourceBox": {
+            "x": 71,
+            "y": 664,
+            "width": 108,
+            "height": 142
+          },
+          "size": [
+            120,
+            154
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/nova/computer.png",
+          "sha256": "51385e0a0717b4546f619bd97538934a4de6ddeff956d49103ee0b21ff2e6db8",
+          "sourceBox": {
+            "x": 45,
+            "y": 813,
+            "width": 139,
+            "height": 174
+          },
+          "size": [
+            151,
+            186
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:orion",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/orion/idle.png",
+          "sha256": "2ff4579b5f37dd1bb3011e0450f10d9a6fa986677ada2d82da5ad582af5ae575",
+          "sourceBox": {
+            "x": 309,
+            "y": 29,
+            "width": 138,
+            "height": 148
+          },
+          "size": [
+            150,
+            160
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/orion/front.png",
+          "sha256": "0a35e0aa062cd882c5ce23716b9688c370e9f25b0e16018f076127a2336716b6",
+          "sourceBox": {
+            "x": 315,
+            "y": 189,
+            "width": 112,
+            "height": 156
+          },
+          "size": [
+            124,
+            168
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/orion/back.png",
+          "sha256": "8fcb38be7a8e81f5f14eba4b53a7dd486f0139bd12843d7eaa6f83be517f443f",
+          "sourceBox": {
+            "x": 332,
+            "y": 353,
+            "width": 99,
+            "height": 151
+          },
+          "size": [
+            111,
+            163
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/orion/left.png",
+          "sha256": "ef3a73f9b75f36017ef99e112782b0846ffe78a3122465eaa31d7c67e8510ace",
+          "sourceBox": {
+            "x": 314,
+            "y": 510,
+            "width": 104,
+            "height": 147
+          },
+          "size": [
+            116,
+            159
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/orion/right.png",
+          "sha256": "9c1c6ba7c0ac991cc2d0bed191423b1210f4a68720194b05a3487539d99398cc",
+          "sourceBox": {
+            "x": 327,
+            "y": 665,
+            "width": 95,
+            "height": 141
+          },
+          "size": [
+            107,
+            153
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/orion/computer.png",
+          "sha256": "053068733984484a5d33527a339564e823892a6d19131054cde4113966859f57",
+          "sourceBox": {
+            "x": 270,
+            "y": 811,
+            "width": 155,
+            "height": 175
+          },
+          "size": [
+            167,
+            187
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:petra",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/petra/idle.png",
+          "sha256": "c49418f932716ef2f36520a610228d088fa0075098081cf587cadda4a49000b9",
+          "sourceBox": {
+            "x": 546,
+            "y": 44,
+            "width": 125,
+            "height": 129
+          },
+          "size": [
+            137,
+            141
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/petra/front.png",
+          "sha256": "2dc14452e9be87e84529f1e29c21fe0be7a5ee7a04545cb77762d19a899d2c5a",
+          "sourceBox": {
+            "x": 571,
+            "y": 197,
+            "width": 89,
+            "height": 149
+          },
+          "size": [
+            101,
+            161
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/petra/back.png",
+          "sha256": "cbb65f70d7ffb12ba3ed5750c41193a979760e15416fff197b1b557ea68e98c1",
+          "sourceBox": {
+            "x": 575,
+            "y": 361,
+            "width": 87,
+            "height": 144
+          },
+          "size": [
+            99,
+            156
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/petra/left.png",
+          "sha256": "189baa3d82f6df834ff3e984b3a9bbc83131d47605007e4bee3ff6d28f0309db",
+          "sourceBox": {
+            "x": 566,
+            "y": 520,
+            "width": 87,
+            "height": 138
+          },
+          "size": [
+            99,
+            150
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/petra/right.png",
+          "sha256": "32df5f0a82d4ed98cab8a35b7b5f411517faa5fbc9c53071acccf47b6b1b5c3f",
+          "sourceBox": {
+            "x": 572,
+            "y": 672,
+            "width": 90,
+            "height": 134
+          },
+          "size": [
+            102,
+            146
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/petra/computer.png",
+          "sha256": "d280f684efb30255e78df611183e9f9896e97f4f9ba5de807f7383b0e7d92ff3",
+          "sourceBox": {
+            "x": 523,
+            "y": 819,
+            "width": 149,
+            "height": 171
+          },
+          "size": [
+            161,
+            183
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:quin",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/quin/idle.png",
+          "sha256": "046ed6b9179505e6907b164f813a7836ea84f997f02150824663148691c8ffce",
+          "sourceBox": {
+            "x": 793,
+            "y": 39,
+            "width": 164,
+            "height": 136
+          },
+          "size": [
+            176,
+            148
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/quin/front.png",
+          "sha256": "500ebabcbf2b922122ccdeba7ada31ff5fd83132d7e856366f8e30a8a269354f",
+          "sourceBox": {
+            "x": 817,
+            "y": 190,
+            "width": 103,
+            "height": 155
+          },
+          "size": [
+            115,
+            167
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/quin/back.png",
+          "sha256": "ef48f875e3a1dcd65767de3a657d44f1e7133d1099061830dedf900b71f5419f",
+          "sourceBox": {
+            "x": 835,
+            "y": 354,
+            "width": 92,
+            "height": 150
+          },
+          "size": [
+            104,
+            162
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/quin/left.png",
+          "sha256": "ceb5dbdfd907f2d3118bac0067c518f7977c963b52898bd23ff1ad99f2baec4d",
+          "sourceBox": {
+            "x": 819,
+            "y": 513,
+            "width": 102,
+            "height": 144
+          },
+          "size": [
+            114,
+            156
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/quin/right.png",
+          "sha256": "53ab0f0fa2bc53f33839aa3b6b68e39ae1818b901a2834a52b4be148ecb07d94",
+          "sourceBox": {
+            "x": 832,
+            "y": 668,
+            "width": 89,
+            "height": 138
+          },
+          "size": [
+            101,
+            150
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/quin/computer.png",
+          "sha256": "f727a6333e1e2f712a0d5f10ae91ac2d579e3bcd434dce2a40fddfb488311cc4",
+          "sourceBox": {
+            "x": 783,
+            "y": 814,
+            "width": 143,
+            "height": 175
+          },
+          "size": [
+            155,
+            187
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:rhea",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/rhea/idle.png",
+          "sha256": "bdde9e8a4bef7281c1094cb86591850507f7907c81dfc301726c91d9745e2781",
+          "sourceBox": {
+            "x": 1061,
+            "y": 32,
+            "width": 158,
+            "height": 144
+          },
+          "size": [
+            170,
+            156
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/rhea/front.png",
+          "sha256": "df5c53f10ef07fcfc59c6d4435c317f17d720335fea2778f5757c8912f3edb6a",
+          "sourceBox": {
+            "x": 1077,
+            "y": 190,
+            "width": 128,
+            "height": 155
+          },
+          "size": [
+            140,
+            167
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/rhea/back.png",
+          "sha256": "375565334835d4056e935b5d31b42642b6431a3b108c1b717df2d2b6ee9f412b",
+          "sourceBox": {
+            "x": 1079,
+            "y": 355,
+            "width": 118,
+            "height": 150
+          },
+          "size": [
+            130,
+            162
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/rhea/left.png",
+          "sha256": "4f0fab8b829c729ea45a20359998f64b46b5083e85230b9e90b64c895cb99de2",
+          "sourceBox": {
+            "x": 1080,
+            "y": 513,
+            "width": 107,
+            "height": 145
+          },
+          "size": [
+            119,
+            157
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/rhea/right.png",
+          "sha256": "b3487bdcb6d4cc0a1bd58736116f68c91032d1702dd75a328937baff491f0751",
+          "sourceBox": {
+            "x": 1083,
+            "y": 667,
+            "width": 103,
+            "height": 140
+          },
+          "size": [
+            115,
+            152
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/rhea/computer.png",
+          "sha256": "00b07e88385b4da445ec7bb2f8ccd2f149ad0e1c2cddc14b600dbed316a3c507",
+          "sourceBox": {
+            "x": 1033,
+            "y": 817,
+            "width": 170,
+            "height": 178
+          },
+          "size": [
+            182,
+            190
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:vex",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/vex/idle.png",
+          "sha256": "0a9b96a7a5dd772c2601f9b9d69e288d13bf2741ad9d3cd0a600c94150aea0fb",
+          "sourceBox": {
+            "x": 1319,
+            "y": 28,
+            "width": 131,
+            "height": 143
+          },
+          "size": [
+            143,
+            155
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/vex/front.png",
+          "sha256": "6e6f516b259e29dae0d1d77099e3d7a184dabfb6083c7715f5d5416457bd500c",
+          "sourceBox": {
+            "x": 1329,
+            "y": 185,
+            "width": 111,
+            "height": 159
+          },
+          "size": [
+            123,
+            171
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/vex/back.png",
+          "sha256": "053fc341173dc665c6d3a0e303fda088dfceb70fb454bcb9c0b6a23e65b2ec77",
+          "sourceBox": {
+            "x": 1321,
+            "y": 351,
+            "width": 107,
+            "height": 153
+          },
+          "size": [
+            119,
+            165
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/vex/left.png",
+          "sha256": "d509d2ee6764350f9ab1a3433e7ef3a63ae6cc1910a5708214a56c750b76db75",
+          "sourceBox": {
+            "x": 1327,
+            "y": 510,
+            "width": 110,
+            "height": 147
+          },
+          "size": [
+            122,
+            159
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/vex/right.png",
+          "sha256": "0af2032442a71e679d2e0f02b92675c2dd082f43b3b40bd9bf03ef18d9db66af",
+          "sourceBox": {
+            "x": 1322,
+            "y": 664,
+            "width": 106,
+            "height": 142
+          },
+          "size": [
+            118,
+            154
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/vex/computer.png",
+          "sha256": "dbd594245f324314ffdaf60a42271f4e14ed0009709cb6c57a16b210a4946691",
+          "sourceBox": {
+            "x": 1296,
+            "y": 809,
+            "width": 150,
+            "height": 186
+          },
+          "size": [
+            162,
+            198
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:yuki",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 0,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/yuki/idle.png",
+          "sha256": "b162efc51ebe40161f4a135c20e592738c312e9b20dabb376d4d3dc31148a495",
+          "sourceBox": {
+            "x": 87,
+            "y": 28,
+            "width": 124,
+            "height": 140
+          },
+          "size": [
+            136,
+            152
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/yuki/front.png",
+          "sha256": "bd75f731e0b889507c85a45226cc1265a330a4f1c572c2c61208f6e56fc76f02",
+          "sourceBox": {
+            "x": 84,
+            "y": 184,
+            "width": 100,
+            "height": 153
+          },
+          "size": [
+            112,
+            165
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/yuki/back.png",
+          "sha256": "4bf77861323384c2d2f530250fc2b1cda70a81a95f04a0f18b3762d4a41a24a9",
+          "sourceBox": {
+            "x": 83,
+            "y": 348,
+            "width": 90,
+            "height": 149
+          },
+          "size": [
+            102,
+            161
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/yuki/left.png",
+          "sha256": "6674462a957f774adedabc245ae07788d99fa8eaa090fbf32228f99eabfe16c2",
+          "sourceBox": {
+            "x": 81,
+            "y": 506,
+            "width": 94,
+            "height": 148
+          },
+          "size": [
+            106,
+            160
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/yuki/right.png",
+          "sha256": "f7d6bd3ad94eaaaf3883cb6a0425f95716563e2f67d634927f344f6a61a5b5f3",
+          "sourceBox": {
+            "x": 79,
+            "y": 661,
+            "width": 97,
+            "height": 147
+          },
+          "size": [
+            109,
+            159
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/yuki/computer.png",
+          "sha256": "fc5b41c4c6708bd341ef3eb176cf33995183d848ac85bb1f3a8e9667d7779e5c",
+          "sourceBox": {
+            "x": 36,
+            "y": 817,
+            "width": 163,
+            "height": 168
+          },
+          "size": [
+            175,
+            180
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:zane",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 1,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/zane/idle.png",
+          "sha256": "a812fbccc7c2ed53a63d687a7b81f60b39a0a1a74dee5eae5b825e5bb1318155",
+          "sourceBox": {
+            "x": 303,
+            "y": 14,
+            "width": 133,
+            "height": 153
+          },
+          "size": [
+            145,
+            165
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/zane/front.png",
+          "sha256": "31fafcf9efa3f5b3561d8530327720d36f601138bada2f6341374336808c6ea3",
+          "sourceBox": {
+            "x": 294,
+            "y": 181,
+            "width": 123,
+            "height": 157
+          },
+          "size": [
+            135,
+            169
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/zane/back.png",
+          "sha256": "fa6593d91cad7177a7898cd2adcec3a9d6ea7484c6bba1f6bc17b85349bf9abe",
+          "sourceBox": {
+            "x": 294,
+            "y": 346,
+            "width": 108,
+            "height": 151
+          },
+          "size": [
+            120,
+            163
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/zane/left.png",
+          "sha256": "f3d5bd901022eeff9df97a26909bf3455027bf4413744ca0da1988267742b0c7",
+          "sourceBox": {
+            "x": 292,
+            "y": 503,
+            "width": 115,
+            "height": 151
+          },
+          "size": [
+            127,
+            163
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/zane/right.png",
+          "sha256": "196d4944f076a0773e624129886ca7cef070ad7d9dc533e647f9f2b325fe79d9",
+          "sourceBox": {
+            "x": 288,
+            "y": 659,
+            "width": 106,
+            "height": 149
+          },
+          "size": [
+            118,
+            161
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/zane/computer.png",
+          "sha256": "8174bb43497ba5ef937bc03c22326842d446d095af786a6ec6f0c7f555e981d3",
+          "sourceBox": {
+            "x": 262,
+            "y": 813,
+            "width": 157,
+            "height": 169
+          },
+          "size": [
+            169,
+            181
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:aria",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 2,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/aria/idle.png",
+          "sha256": "3cfbc698d93e93ff97fba997353155b164633943b1fd598c1d91087be8765491",
+          "sourceBox": {
+            "x": 547,
+            "y": 32,
+            "width": 124,
+            "height": 136
+          },
+          "size": [
+            136,
+            148
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/aria/front.png",
+          "sha256": "1f980dcb8ef316bda769266d26cede02ff741e9bca433a12fa670058adb9967b",
+          "sourceBox": {
+            "x": 548,
+            "y": 183,
+            "width": 98,
+            "height": 155
+          },
+          "size": [
+            110,
+            167
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/aria/back.png",
+          "sha256": "56819640ec32349ece1d3d28603140cf60cd390d4ff18ca6341492e1b2b1d25e",
+          "sourceBox": {
+            "x": 538,
+            "y": 348,
+            "width": 100,
+            "height": 149
+          },
+          "size": [
+            112,
+            161
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/aria/left.png",
+          "sha256": "66ea10175b159b812ff4e1e755d176e1354e2702354574de2b3187ec32ecd13d",
+          "sourceBox": {
+            "x": 538,
+            "y": 508,
+            "width": 102,
+            "height": 147
+          },
+          "size": [
+            114,
+            159
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/aria/right.png",
+          "sha256": "c4ce03e0ad9da527cdf93c6fa07bcf57c143b1ca41501b30ed6973d2df37aab5",
+          "sourceBox": {
+            "x": 532,
+            "y": 663,
+            "width": 101,
+            "height": 145
+          },
+          "size": [
+            113,
+            157
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/aria/computer.png",
+          "sha256": "b5fbda1a34fb56c45120fcb09821aff2caff3b9380d17a1205b1061d870d0c51",
+          "sourceBox": {
+            "x": 499,
+            "y": 820,
+            "width": 155,
+            "height": 168
+          },
+          "size": [
+            167,
+            180
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:boris",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 3,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/boris/idle.png",
+          "sha256": "475b19839c2a4d71a9c12d38a904c6501bf022004c6bd06aedc7431fcfd74a83",
+          "sourceBox": {
+            "x": 778,
+            "y": 15,
+            "width": 157,
+            "height": 154
+          },
+          "size": [
+            169,
+            166
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/boris/front.png",
+          "sha256": "598ee0c6c4a3bc8f723314b6ebbd93d61d53ec378beee53e30d614dedd1eb495",
+          "sourceBox": {
+            "x": 783,
+            "y": 178,
+            "width": 122,
+            "height": 160
+          },
+          "size": [
+            134,
+            172
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/boris/back.png",
+          "sha256": "50da7f1f71b5fd290d08168a3b305577925657e3cf77dc5df3f67772b3af9545",
+          "sourceBox": {
+            "x": 793,
+            "y": 343,
+            "width": 107,
+            "height": 154
+          },
+          "size": [
+            119,
+            166
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/boris/left.png",
+          "sha256": "c41d2e0c4b60440a000ddde3c6e7a8cdd7759db67c55f5b040812aa1a117b7b8",
+          "sourceBox": {
+            "x": 787,
+            "y": 501,
+            "width": 108,
+            "height": 154
+          },
+          "size": [
+            120,
+            166
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/boris/right.png",
+          "sha256": "fa9c733a3d7a39f585a07f6585f5172dce3c815ee94cdf95da480493ff18f016",
+          "sourceBox": {
+            "x": 786,
+            "y": 657,
+            "width": 109,
+            "height": 152
+          },
+          "size": [
+            121,
+            164
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/boris/computer.png",
+          "sha256": "6c7f7426cc45b8c337e4f54d83ff573aac9afb9b774a22691a0bbcec117fd310",
+          "sourceBox": {
+            "x": 751,
+            "y": 811,
+            "width": 164,
+            "height": 175
+          },
+          "size": [
+            176,
+            187
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:ciel",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 4,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/ciel/idle.png",
+          "sha256": "dcb4371c66f4718d6d957191110c114b4ae8c4289ae15cd8b615f99cf7c679f7",
+          "sourceBox": {
+            "x": 1037,
+            "y": 21,
+            "width": 141,
+            "height": 147
+          },
+          "size": [
+            153,
+            159
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/ciel/front.png",
+          "sha256": "0e81fa9e73fc35b31a981d469f876387629dd1c39cea6e20e861d71a6028c45e",
+          "sourceBox": {
+            "x": 1043,
+            "y": 178,
+            "width": 106,
+            "height": 160
+          },
+          "size": [
+            118,
+            172
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/ciel/back.png",
+          "sha256": "02fd2a5fe8449d15987e81217335a58af6a90bf091dd2d1642a8da70cb079ef0",
+          "sourceBox": {
+            "x": 1047,
+            "y": 347,
+            "width": 101,
+            "height": 151
+          },
+          "size": [
+            113,
+            163
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/ciel/left.png",
+          "sha256": "fcbdaac477e0e9d23839508c4c4f3e71f3a69380ec8ba4170d4950cbb8470392",
+          "sourceBox": {
+            "x": 1047,
+            "y": 506,
+            "width": 102,
+            "height": 149
+          },
+          "size": [
+            114,
+            161
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/ciel/right.png",
+          "sha256": "136d5511f178f9e36aace5f6da13b44139384b7370912e4e53440fffa94f77e9",
+          "sourceBox": {
+            "x": 1052,
+            "y": 662,
+            "width": 98,
+            "height": 147
+          },
+          "size": [
+            110,
+            159
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/ciel/computer.png",
+          "sha256": "246f97783539abaf59bcd23b10aa1f3da3b313f620b05d53103fb5805b0140a8",
+          "sourceBox": {
+            "x": 995,
+            "y": 816,
+            "width": 164,
+            "height": 171
+          },
+          "size": [
+            176,
+            183
+          ]
+        }
+      }
+    },
+    {
+      "characterId": "ice:dima",
+      "team": "ice",
+      "status": "available",
+      "assignedWorkerId": null,
+      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "sourceColumn": 5,
+      "poses": {
+        "idle": {
+          "path": "public/assets/fleet/reserve/ice/dima/idle.png",
+          "sha256": "8b7235a3e66eedf165c6fbfdfd625d81ef9d11f5f94cd9064f68ecc70bcb530f",
+          "sourceBox": {
+            "x": 1294,
+            "y": 27,
+            "width": 164,
+            "height": 146
+          },
+          "size": [
+            176,
+            158
+          ]
+        },
+        "front": {
+          "path": "public/assets/fleet/reserve/ice/dima/front.png",
+          "sha256": "5f9a87d2ce4459fd333422343c8f7324f7aa8cfcacd31c7fe0a9e6ef33c29f9f",
+          "sourceBox": {
+            "x": 1318,
+            "y": 186,
+            "width": 102,
+            "height": 154
+          },
+          "size": [
+            114,
+            166
+          ]
+        },
+        "back": {
+          "path": "public/assets/fleet/reserve/ice/dima/back.png",
+          "sha256": "31123447b74211e215e4cad0576451c1bb054dd2abc0505d9a4e3970263f3f72",
+          "sourceBox": {
+            "x": 1319,
+            "y": 350,
+            "width": 95,
+            "height": 148
+          },
+          "size": [
+            107,
+            160
+          ]
+        },
+        "left": {
+          "path": "public/assets/fleet/reserve/ice/dima/left.png",
+          "sha256": "ba49d6014900fc2d1b39ae2f8301a2c016f15d8559660c3679cf2580d2dfa067",
+          "sourceBox": {
+            "x": 1317,
+            "y": 506,
+            "width": 106,
+            "height": 150
+          },
+          "size": [
+            118,
+            162
+          ]
+        },
+        "right": {
+          "path": "public/assets/fleet/reserve/ice/dima/right.png",
+          "sha256": "c32450487935853cf971e3527838c6bad9f943a87ef6f3ea2f4ce0ebb6fab831",
+          "sourceBox": {
+            "x": 1316,
+            "y": 661,
+            "width": 112,
+            "height": 149
+          },
+          "size": [
+            124,
+            161
+          ]
+        },
+        "computer": {
+          "path": "public/assets/fleet/reserve/ice/dima/computer.png",
+          "sha256": "a3e8381d5c0a6159dfee3da35d2ee0e3435b107719801369ae381552c03c7ad9",
+          "sourceBox": {
+            "x": 1268,
+            "y": 819,
+            "width": 168,
+            "height": 172
+          },
+          "size": [
+            180,
+            184
+          ]
+        }
+      }
+    }
+  ]
+}
