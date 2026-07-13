@@ -1,4 +1,10 @@
 import { useEffect, useRef } from 'react'
+import {
+  COMPANY_WORKER_TEXTURES,
+  companyWorkerTexture,
+  fallbackWorkerTexture,
+} from './company-worker-texture'
+import type { CompanyWorkerTexture } from './company-worker-texture'
 import type Phaser from 'phaser'
 import type {
   FleetAgent,
@@ -21,7 +27,7 @@ type AgentVisual = {
   dot: Phaser.GameObjects.Arc
   activity: FleetAgentActivity
   nodeId: FleetNodeId
-  texture: 'lpc-male' | 'lpc-sara' | 'mini-robot'
+  texture: CompanyWorkerTexture
 }
 
 const GAME_WIDTH = 1240
@@ -54,6 +60,7 @@ const POSITIONS: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
     { x: 335, y: 274 },
     { x: 425, y: 274 },
     { x: 274, y: 247 },
+    { x: 486, y: 247 },
   ],
   'mac-studio': [
     { x: 795, y: 205 },
@@ -70,28 +77,8 @@ const POSITIONS: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
   ],
 }
 
-function hash(value: string): number {
-  let result = 0
-  for (const char of value)
-    result = ((result << 5) - result + char.charCodeAt(0)) | 0
-  return Math.abs(result)
-}
-
 function displayName(value: string, max = 19): string {
   return value.length <= max ? value : `${value.slice(0, max - 1)}…`
-}
-
-function agentTexture(agent: FleetAgent): AgentVisual['texture'] {
-  const id = `${agent.id} ${agent.label}`.toLowerCase()
-  if (id.includes('mini') && !id.includes('mini2')) return 'mini-robot'
-  if (
-    id.includes('ice') ||
-    id.includes('coordinator') ||
-    hash(agent.id) % 3 === 0
-  ) {
-    return 'lpc-sara'
-  }
-  return 'lpc-male'
 }
 
 function targetFor(agent: FleetAgent, index: number): { x: number; y: number } {
@@ -175,12 +162,22 @@ export default function FleetGame({
               frameHeight: 64,
             },
           )
+          for (const texture of COMPANY_WORKER_TEXTURES) {
+            this.load.spritesheet(
+              texture,
+              `/assets/fleet/company/${texture}.png`,
+              { frameWidth: 64, frameHeight: 64 },
+            )
+          }
         }
 
         create() {
           this.add.image(0, 0, 'fleet-lpc-bg').setOrigin(0)
           this.createLpcAnimations('lpc-male')
           this.createLpcAnimations('lpc-sara')
+          COMPANY_WORKER_TEXTURES.forEach((texture) =>
+            this.createLpcAnimations(texture),
+          )
           this.createMiniTexture()
           this.syncState(this.fleet)
 
@@ -201,7 +198,9 @@ export default function FleetGame({
           this.drawUi()
         }
 
-        private createLpcAnimations(texture: 'lpc-male' | 'lpc-sara') {
+        private createLpcAnimations(
+          texture: Exclude<CompanyWorkerTexture, 'mini-robot'>,
+        ) {
           for (const [direction, row] of Object.entries(WALK_ROWS)) {
             const key = `${texture}-walk-${direction}`
             if (this.anims.exists(key)) continue
@@ -371,7 +370,7 @@ export default function FleetGame({
             true,
           )
 
-          const previewTexture = agentTexture(agent)
+          const previewTexture = this.resolveTexture(companyWorkerTexture(agent))
           const preview =
             previewTexture === 'mini-robot'
               ? this.add.image(1144, 108, 'mini-robot')
@@ -469,16 +468,12 @@ export default function FleetGame({
             return
           }
 
-          const texture = agentTexture(agent)
+          const texture = this.resolveTexture(companyWorkerTexture(agent))
           const sprite =
             texture === 'mini-robot'
               ? this.add.image(0, 0, texture)
               : this.add.sprite(0, 0, texture, WALK_ROWS.down * 13)
           sprite.setOrigin(0.5, 0.82)
-          if (texture !== 'mini-robot') {
-            const nodeTint = NODE_COLORS[agent.nodeId]
-            sprite.setTint(0xffffff, nodeTint, 0xffffff, nodeTint)
-          }
           const name = this.add
             .text(0, 27, displayName(agent.label, 14), {
               fontFamily: 'monospace',
@@ -517,6 +512,12 @@ export default function FleetGame({
           }
           this.agentVisuals.set(agent.id, visual)
           this.animateAgent(visual)
+        }
+
+        private resolveTexture(texture: CompanyWorkerTexture): CompanyWorkerTexture {
+          return this.textures.exists(texture)
+            ? texture
+            : fallbackWorkerTexture(texture)
         }
 
         private animateAgent(visual: AgentVisual) {
@@ -595,6 +596,7 @@ export default function FleetGame({
         }
       }
 
+      const compactViewport = window.matchMedia('(max-width: 639px)').matches
       const game = new PhaserRuntime.Game({
         type: PhaserRuntime.AUTO,
         parent: hostRef.current,
@@ -605,17 +607,29 @@ export default function FleetGame({
         antialias: false,
         render: { roundPixels: true },
         scale: {
-          mode: PhaserRuntime.Scale.FIT,
-          autoCenter: PhaserRuntime.Scale.CENTER_HORIZONTALLY,
+          mode: compactViewport
+            ? PhaserRuntime.Scale.NONE
+            : PhaserRuntime.Scale.FIT,
+          autoCenter: compactViewport
+            ? PhaserRuntime.Scale.NO_CENTER
+            : PhaserRuntime.Scale.CENTER_HORIZONTALLY,
           width: GAME_WIDTH,
           height: GAME_HEIGHT,
         },
         scene: FleetLpcScene,
       })
       game.canvas.style.setProperty('display', 'block')
-      game.canvas.style.setProperty('width', '100%', 'important')
+      game.canvas.style.setProperty(
+        'width',
+        compactViewport ? '744px' : '100%',
+        'important',
+      )
       game.canvas.style.setProperty('height', 'auto', 'important')
-      game.canvas.style.setProperty('max-width', '100%', 'important')
+      game.canvas.style.setProperty(
+        'max-width',
+        compactViewport ? 'none' : '100%',
+        'important',
+      )
       gameRef.current = game
     })
 
@@ -645,7 +659,7 @@ export default function FleetGame({
       ref={hostRef}
       role="img"
       aria-label="Company AI Office scene. Worker positions and activity cues reflect the latest registry, task, and heartbeat state."
-      className="min-h-[420px] w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#101c26]"
+      className="min-h-[420px] w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden rounded-xl bg-[#101c26] sm:overflow-hidden"
     />
   )
 }

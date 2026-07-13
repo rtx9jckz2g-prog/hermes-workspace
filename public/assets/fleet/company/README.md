@@ -1,9 +1,10 @@
-# Company AI Board PM sprites
+# Company AI Board worker sprites
 
 Generated deterministically by:
 
 ```bash
 python3 scripts/build_company_worker_sprites.py
+python3 scripts/validate_company_asset_manifest.py
 ```
 
 ## Upstream tool provenance
@@ -13,15 +14,26 @@ python3 scripts/build_company_worker_sprites.py
 - Tool license: MIT, copyright 2026 Gamezxz
 - Vendored subset and license: `scripts/vendor/pixel_art_studio/`
 
-The PM sprite artwork and build script are original to the Company AI Board. They use the vendored deterministic drawing primitives and LPC grid-layout adapter; no upstream example image or third-party LPC artwork is copied into these outputs.
+The worker artwork and build script are original to the Company AI Board. They use
+vendored deterministic drawing primitives and an LPC grid-layout adapter; no
+upstream example image or third-party LPC artwork is copied into these outputs.
 
 ## Outputs
 
-- `mini-pm-lpc.png` — Mini/Senior PM cream-cyan clipboard variant
-- `mac-studio-pm-lpc.png` — Mac PM green compute-tablet variant
-- `ice-pm-lpc.png` — Ice PM purple page-phone variant
-- matching `.json` metadata and walk-down GIFs
-- `company-pm-sprites-qa.png` — four-direction QA contact sheet
-- `ASSET-PROVENANCE.json` — machine-readable generator/tool/reference policy, approved current file hashes and QA/approval state
+- `<team>-<role>-lpc.png` plus matching `.json` atlas metadata for each of the
+  three teams and seven canonical roles.
+- `company-worker-sprites-qa.png` — enlarged down-facing contact sheet for
+  silhouette/prop QA.
+- `ASSET-PROVENANCE.json` — machine-readable generator/tool/reference policy,
+  current output hashes, and QA/approval state.
 
-Each sheet is 832×1344 with 64×64 LPC-compatible cells. Only the walk rows are populated in this pilot. Do not replace production characters until scene-level visual QA and user approval pass.
+Roles are `senior-pm`, `pm`, `developer`, `reviewer`, `qa`, `researcher`, and
+`ops`. Each role has an attached, distinct role prop or silhouette cue (clipboard,
+headset/tablet, laptop, diff tablet/collar, scanner vest, source book/glasses, or
+monitor console); teams use their Art Bible palette without becoming palette-only
+clones. Mini remains the runtime `mini-robot` mascot; its generated Senior PM sheet
+is retained in the pilot asset set for contact-sheet and provenance coverage.
+
+Each sheet is 832×1344 with 64×64 LPC-compatible cells. Only walk rows are
+populated in this pilot. These are pilot assets: do not replace production
+characters until scene-level visual QA and user approval pass.

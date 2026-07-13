@@ -115,6 +115,19 @@ def lamp(x, y):
     for dx,dy in [(-12,2),(10,2),(-7,8),(7,8)]:
         pxrect((x+dx,y+dy,x+dx+4,y+dy+3),(147,119,66))
 
+def rug(x,y,w,h,color,accent):
+    pxrect((x,y,x+w,y+h),(33,38,42),outline=(20,25,29),w=2)
+    pxrect((x+4,y+4,x+w-4,y+h-4),color,outline=accent,w=2)
+    for xx in range(x+10,x+w-8,14):
+        pxrect((xx,y+8,xx+5,y+h-8),accent)
+
+def wall_panel(x,y,w,title,color):
+    pxrect((x,y,x+w,y+38),(16,29,37),outline=color,w=2)
+    pxrect((x+6,y+7,x+w-6,y+12),color)
+    for i,height in enumerate((8,14,20,11,17)):
+        pxrect((x+10+i*13,y+31-height,x+17+i*13,y+31),color)
+    text(x+8,y+41,title,fill=(206,219,210),f=font)
+
 def agent_frame(sheet,row=10,col=0):
     return sheet.crop((col*64,row*64,col*64+64,row*64+64))
 def hue_shift(sprite,amount):
@@ -170,6 +183,8 @@ tint_box((444,465,796,666),(78,38,106),68)
 # Mini room: bookcases, desks, couch, plants, review nook.
 paste(crop(0,6,2,2),235,103)
 paste(crop(3,6,2,2),462,103)
+wall_panel(333,106,92,'REVIEW BOARD',(84,210,221))
+rug(276,196,170,68,(51,92,88),(84,210,221))
 for x,y in [(300,150),(390,150),(300,225),(390,225)]: desk(x,y,70,(80,213,229))
 sofa(232,244,(72,128,108)); plant(484,228)
 paste(crop(1,10,1,1),264,101)
@@ -177,12 +192,16 @@ paste(crop(1,10,1,1),264,101)
 # Mac build lab: dense workstations + server rack + storage.
 paste(crop(0,6,2,2),716,93)
 paste(crop(5,6,2,2),933,93)
+wall_panel(810,96,100,'BUILD MATRIX',(95,212,146))
+rug(752,191,178,70,(43,78,66),(95,212,146))
 for x,y in [(760,145),(850,145),(760,222),(850,222)]: desk(x,y,72,(92,228,161))
 server(954,170,(88,230,167)); plant(709,227)
 
 # Ice room: command table, shelves, lounge, fireplace and plants.
 paste(crop(0,6,2,2),455,474)
 paste(crop(5,6,2,2),720,474)
+wall_panel(570,478,104,'PAGE OPS',(180,135,239))
+rug(536,574,184,72,(72,55,91),(180,135,239))
 desk(545,520,80,(180,145,245)); desk(640,520,80,(180,145,245))
 sofa(458,607,(101,91,142)); plant(736,596)
 paste(crop(11,3,2,3),670,566)
@@ -199,11 +218,11 @@ for x,y in [(425,390),(765,390)]:
 pxrect((0,0,UI_W,H),(16,27,38),outline=(55,78,88),w=2)
 pxrect((12,14,178,58),(25,43,54),outline=(76,157,139),w=2)
 text(24,24,'AI FLEET OFFICE',fill=(236,237,208),f=font_h)
-text(24,46,'LIVE TEAM ROSTER',fill=(91,190,165),f=font)
+text(24,46,'COMPANY TEAM ROSTER',fill=(91,190,165),f=font)
 for y,c in [(78,(73,210,222)),(178,(96,209,146)),(278,(180,141,238))]:
     pxrect((12,y,178,y+88),(25,39,50),outline=c,w=2)
 pxrect((12,392,178,548),(21,35,46),outline=(61,83,92),w=2)
-text(24,404,'LIVE ACTIVITY',fill=(239,190,87),f=font_b)
+text(24,404,'TASK ACTIVITY',fill=(239,190,87),f=font_b)
 pxrect((12,575,178,697),(21,35,46),outline=(61,83,92),w=2)
 text(24,588,'WORLD STATE',fill=(105,197,175),f=font_b)
 rx=W-UI_W

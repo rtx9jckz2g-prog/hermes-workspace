@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchFleetSources } from './fleet-screen'
+import { applyCompanyBoardRegistry, fetchFleetSources } from './fleet-screen'
 
 const base = {
   generatedAt: '2026-07-12T00:00:00.000Z',
@@ -30,6 +30,57 @@ const board = {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('Company Board registry projection', () => {
+  it('uses canonical Board workers and roles without inventing activity', () => {
+    const state = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: '2026-07-12T00:00:00.000Z',
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          agents: [],
+        },
+      ],
+    }
+    const projected = applyCompanyBoardRegistry(state as never, {
+      ...board,
+      workers: [
+        {
+          id: 'builder-mini',
+          label: 'Codex Builder',
+          teamId: 'mini',
+          role: 'developer',
+          expertise: [],
+          capabilities: ['code'],
+          runtime: 'Codex CLI',
+          model: 'gpt-5.5',
+          provider: 'openai-codex',
+          homeNodeId: 'mini',
+          executionNodeId: 'mini',
+          managerWorkerId: 'mini',
+          status: 'ready',
+          currentTaskId: null,
+          lastSeen: null,
+          onboardingCertifiedAt: null,
+        },
+      ],
+    } as never)
+    expect(projected.nodes[0].agents).toMatchObject([
+      { id: 'builder-mini', role: 'developer', activity: 'idle' },
+    ])
+  })
 })
 
 describe('fetchFleetSources', () => {

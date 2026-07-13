@@ -49,6 +49,48 @@ export async function fetchFleetSources(): Promise<{
   return { base, swarm, tasks, metrics, board }
 }
 
+export function applyCompanyBoardRegistry(
+  state: FleetState,
+  board: CompanyBoardState,
+): FleetState {
+  const nodes = state.nodes.map((node) => {
+    const existing = new Map(node.agents.map((agent) => [agent.id, agent]))
+    const workers = board.workers.filter((worker) => worker.teamId === node.id)
+    const agents = workers.map((worker) => {
+      const current = existing.get(worker.id)
+      const activity =
+        node.presence !== 'online'
+          ? ('offline' as const)
+          : worker.status === 'working'
+            ? ('working' as const)
+            : worker.status === 'reviewing'
+              ? ('reviewing' as const)
+              : worker.status === 'blocked'
+                ? ('blocked' as const)
+                : worker.status === 'resting'
+                  ? ('resting' as const)
+                  : worker.status === 'offline'
+                    ? ('offline' as const)
+                    : (current?.activity ?? ('idle' as const))
+      return {
+        id: worker.id,
+        label: worker.label,
+        role: worker.role,
+        runtime: worker.runtime,
+        model: worker.model,
+        provider: worker.provider,
+        nodeId: node.id,
+        activity,
+        currentTaskId: worker.currentTaskId ?? current?.currentTaskId ?? null,
+        capabilities: worker.capabilities,
+        lastSeen: worker.lastSeen ?? current?.lastSeen ?? node.lastSeen,
+      }
+    })
+    return { ...node, agents: workers.length ? agents : node.agents }
+  })
+  return { ...state, nodes }
+}
+
 export function FleetScreen() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('mini')
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -68,12 +110,13 @@ export function FleetScreen() {
 
   const state = useMemo(() => {
     if (!query.data) return null
-    return mergeFleetSources(
+    const merged = mergeFleetSources(
       query.data.base,
       query.data.swarm,
       query.data.tasks,
       query.data.metrics,
     )
+    return applyCompanyBoardRegistry(merged, query.data.board)
   }, [query.data])
 
   if (query.isError) {
