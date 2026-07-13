@@ -1,15 +1,8 @@
 import { useEffect, useRef } from 'react'
-import {
-  COMPANY_WORKER_TEXTURES,
-  companyWorkerTexture,
-  isCanonicalWorkerId,
-} from './company-worker-texture'
-import {
-  RESERVE_CHARACTER_IDS,
-  assignReserveCharacters,
-  reservePosePath,
-  reserveTextureKey,
-} from './reserve-character-pool'
+import { reserveTextureKey } from './reserve-character-pool'
+import { planFleetAssets, selectFleetTexture } from './fleet-assets'
+import { layoutFleetWorkers } from './fleet-layout'
+import { fleetMotionPolicy } from './fleet-motion'
 import type {
   ReserveAssignment,
   ReserveCharacterId,
@@ -33,7 +26,7 @@ type FleetGameProps = {
 type AgentVisual = {
   container: Phaser.GameObjects.Container
   sprite: Phaser.GameObjects.Sprite
-  ring: Phaser.GameObjects.Arc
+  ring: Phaser.GameObjects.Ellipse
   name: Phaser.GameObjects.Text
   taskBadge: Phaser.GameObjects.Text
   dot: Phaser.GameObjects.Arc
@@ -75,65 +68,8 @@ const NODE_TEXT_COLORS: Record<FleetNodeId, string> = {
   'mac-studio': '#72dda2',
   ice: '#c19cf2',
 }
-const POSITIONS: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
-  mini: [
-    { x: 275, y: 178 },
-    { x: 350, y: 178 },
-    { x: 425, y: 178 },
-    { x: 500, y: 178 },
-    { x: 310, y: 260 },
-    { x: 465, y: 260 },
-  ],
-  'mac-studio': [
-    { x: 420, y: 505 },
-    { x: 500, y: 505 },
-    { x: 580, y: 505 },
-    { x: 660, y: 505 },
-    { x: 740, y: 505 },
-    { x: 820, y: 505 },
-    { x: 420, y: 605 },
-    { x: 500, y: 605 },
-    { x: 580, y: 605 },
-    { x: 660, y: 605 },
-    { x: 740, y: 605 },
-    { x: 820, y: 605 },
-  ],
-  ice: [
-    { x: 735, y: 180 },
-    { x: 815, y: 180 },
-    { x: 895, y: 180 },
-    { x: 975, y: 180 },
-    { x: 775, y: 265 },
-    { x: 915, y: 265 },
-  ],
-}
-
 function displayName(value: string, max = 19): string {
   return value.length <= max ? value : `${value.slice(0, max - 1)}…`
-}
-
-function targetFor(agent: FleetAgent, index: number): { x: number; y: number } {
-  if (
-    agent.activity === 'walking'
-  ) {
-    const courtyard: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
-      mini: [
-        { x: 470, y: 385 },
-        { x: 535, y: 356 },
-      ],
-      'mac-studio': [
-        { x: 590, y: 404 },
-        { x: 655, y: 404 },
-      ],
-      ice: [
-        { x: 770, y: 385 },
-        { x: 705, y: 356 },
-      ],
-    }
-    return courtyard[agent.nodeId][index % courtyard[agent.nodeId].length]
-  }
-  const positions = POSITIONS[agent.nodeId]
-  return positions[index % positions.length]
 }
 
 export default function FleetGame({
@@ -165,7 +101,11 @@ export default function FleetGame({
         private fleet = stateRef.current
         private selectedId = selectionRef.current
         private agentVisuals = new Map<string, AgentVisual>()
-        private reserveAssignments: Partial<Record<string, ReserveAssignment>> = {}
+        private reserveAssignments: Partial<Record<string, ReserveAssignment>> =
+          {}
+        private attemptedReserveTextures = new Set<string>()
+        private attemptedCanonicalTextures = new Set<CompanyWorkerTexture>()
+        private canonicalTextures: Array<CompanyWorkerTexture> = []
         private uiObjects: Array<Phaser.GameObjects.GameObject> = []
         private lineageGraphics?: Phaser.GameObjects.Graphics
 
@@ -186,38 +126,30 @@ export default function FleetGame({
               frameHeight: 64,
             },
           )
-          this.load.spritesheet(
-            'lpc-sara',
-            '/assets/fleet/lpc/lpc-sara-full.png',
-            {
-              frameWidth: 64,
-              frameHeight: 64,
-            },
-          )
-          for (const texture of COMPANY_WORKER_TEXTURES) {
+          const agents = this.fleet.nodes.flatMap((node) => node.agents)
+          const plan = planFleetAssets(agents)
+          this.reserveAssignments = plan.assignments
+          this.canonicalTextures = plan.canonicalTextures
+          for (const texture of plan.canonicalTextures) {
+            this.attemptedCanonicalTextures.add(texture)
             this.load.spritesheet(
               texture,
               `/assets/fleet/company/${texture}.png`,
               { frameWidth: 64, frameHeight: 64 },
             )
           }
-          for (const characterId of Object.values(RESERVE_CHARACTER_IDS).flat()) {
-            for (const pose of ['idle', 'right'] as const) {
-              this.load.image(
-                reserveTextureKey(characterId, pose),
-                reservePosePath(characterId, pose),
-              )
-            }
+          for (const asset of plan.reserveAssets) {
+            this.attemptedReserveTextures.add(asset.key)
+            this.load.image(asset.key, asset.path)
           }
         }
 
         create() {
           this.add.image(0, 0, 'fleet-lpc-bg').setOrigin(0)
           this.createLpcAnimations('lpc-male')
-          this.createLpcAnimations('lpc-sara')
-          COMPANY_WORKER_TEXTURES.forEach((texture) =>
-            this.createLpcAnimations(texture),
-          )
+          this.canonicalTextures.forEach((texture) => {
+            if (this.textures.exists(texture)) this.createLpcAnimations(texture)
+          })
           this.createArtPendingTexture()
           this.drawStaticLabels()
           this.syncState(this.fleet)
@@ -284,7 +216,13 @@ export default function FleetGame({
           banner(350, 388, 540, 0x173c36, 0x60d192)
           addCentered(385, 52, 'MINI · PAGE OPS · COMPANY PM', '#fff2cf', 11)
           addCentered(855, 52, 'ICE · WINDOWS · STOCK TRADING', '#f3e6ff', 11)
-          addCentered(620, 402, 'MAC STUDIO · COMPUTE + STOCK TRADING', '#e8fff1', 11)
+          addCentered(
+            620,
+            402,
+            'MAC STUDIO · COMPUTE + STOCK TRADING',
+            '#e8fff1',
+            11,
+          )
           add(341, 148, 'CONTENT QUEUE', '#b9d8d4', 8)
           add(818, 138, 'WINDOWS MARKET OPS', '#d9c8ef', 8)
           add(578, 520, 'COMPUTE MARKET FLOOR', '#b9e5cf', 8)
@@ -293,6 +231,10 @@ export default function FleetGame({
         updateFleet(next: FleetState) {
           this.fleet = next
           if (this.scene.isActive()) this.syncState(next)
+        }
+
+        updateReducedMotion() {
+          if (this.scene.isActive()) this.syncState(this.fleet)
         }
 
         updateSelection(agentId: string | null) {
@@ -473,7 +415,8 @@ export default function FleetGame({
             1144,
             108,
             previewChoice.texture,
-            previewChoice.reserveCharacterId || previewChoice.texture === 'art-pending'
+            previewChoice.reserveCharacterId ||
+              previewChoice.texture === 'art-pending'
               ? undefined
               : ACTION_ROWS.idle * 13,
           )
@@ -538,65 +481,102 @@ export default function FleetGame({
         private syncState(next: FleetState) {
           const allAgents = next.nodes.flatMap((node) => node.agents)
           const liveIds = new Set(allAgents.map((agent) => agent.id))
-          const futureWorkers = allAgents
-            .filter((agent) => !isCanonicalWorkerId(agent.id))
-            .map((agent) => ({ id: agent.id, nodeId: agent.nodeId }))
-          this.reserveAssignments = assignReserveCharacters(
-            futureWorkers,
+          const assetPlan = planFleetAssets(
+            allAgents,
             this.reserveAssignments,
+            this.attemptedReserveTextures,
           )
+          this.reserveAssignments = assetPlan.assignments
+          this.queueFleetAssets(
+            assetPlan.canonicalTextures.filter(
+              (texture) =>
+                !this.attemptedCanonicalTextures.has(texture) &&
+                !this.textures.exists(texture),
+            ),
+            assetPlan.reserveAssets,
+          )
+          const layout = layoutFleetWorkers(allAgents)
           for (const [id, visual] of this.agentVisuals) {
             if (!liveIds.has(id)) {
               visual.container.destroy(true)
               this.agentVisuals.delete(id)
             }
           }
-          next.nodes.forEach((node) => {
-            node.agents.forEach((agent, index) =>
-              this.upsertAgent(agent, index),
-            )
-          })
+          for (const agent of allAgents) {
+            this.upsertAgent(agent, layout[agent.id])
+          }
           this.drawLineage(next)
           this.drawUi()
           this.updateSelection(this.selectedId)
         }
 
-        private upsertAgent(agent: FleetAgent, index: number) {
-          const target = targetFor(agent, index)
+        private queueFleetAssets(
+          canonicalTextures: Array<CompanyWorkerTexture>,
+          assets: ReturnType<typeof planFleetAssets>['reserveAssets'],
+        ) {
+          if ((!canonicalTextures.length && !assets.length) || this.load.isLoading())
+            return
+          for (const texture of canonicalTextures) {
+            this.attemptedCanonicalTextures.add(texture)
+            this.load.spritesheet(
+              texture,
+              `/assets/fleet/company/${texture}.png`,
+              { frameWidth: 64, frameHeight: 64 },
+            )
+          }
+          for (const asset of assets) {
+            this.attemptedReserveTextures.add(asset.key)
+            this.load.image(asset.key, asset.path)
+          }
+          this.load.once(PhaserRuntime.Loader.Events.COMPLETE, () => {
+            for (const texture of canonicalTextures) {
+              if (this.textures.exists(texture)) this.createLpcAnimations(texture)
+            }
+            if (this.scene.isActive()) this.syncState(this.fleet)
+          })
+          this.load.start()
+        }
+
+        private upsertAgent(
+          agent: FleetAgent,
+          target: { x: number; y: number },
+        ) {
           const taskTitle = agent.currentTaskId
-            ? this.fleet.tasks.find((task) => task.id === agent.currentTaskId)?.title ?? null
+            ? (this.fleet.tasks.find((task) => task.id === agent.currentTaskId)
+                ?.title ?? null)
             : null
           const existing = this.agentVisuals.get(agent.id)
           if (existing) {
+            const textureChoice = this.visualTextureFor(agent)
             existing.activity = agent.activity
             existing.nodeId = agent.nodeId
+            existing.texture = textureChoice.texture
+            existing.reserveCharacterId = textureChoice.reserveCharacterId
+            existing.sprite.setTexture(textureChoice.texture)
             existing.dot.setFillStyle(ACTIVITY_COLORS[agent.activity])
             existing.taskBadge
               .setText(taskTitle ? displayName(taskTitle, 18) : '')
               .setVisible(Boolean(taskTitle))
             this.tweens.killTweensOf(existing.container)
-            this.tweens.add({
-              targets: existing.container,
-              x: target.x,
-              y: target.y,
-              duration: 760,
-              ease: 'Sine.easeInOut',
-              onComplete: () => this.animateAgent(existing),
-            })
+            if (fleetMotionPolicy(reducedMotionRef.current).tweenPosition) {
+              this.tweens.add({
+                targets: existing.container,
+                x: target.x,
+                y: target.y,
+                duration: 760,
+                ease: 'Sine.easeInOut',
+                onComplete: () => this.animateAgent(existing),
+              })
+            } else {
+              existing.container.setPosition(target.x, target.y)
+            }
             this.animateAgent(existing)
             return
           }
 
           const textureChoice = this.visualTextureFor(agent)
           const texture = textureChoice.texture
-          const shadow = this.add.ellipse(
-            0,
-            11,
-            30,
-            8,
-            0x071018,
-            0.62,
-          )
+          const shadow = this.add.ellipse(0, 11, 30, 8, 0x071018, 0.62)
           const ring = this.add.ellipse(0, 11, 40, 12, 0x000000, 0)
           ring.setStrokeStyle(2, NODE_COLORS[agent.nodeId], 0.82)
           ring.setVisible(agent.id === this.selectedId)
@@ -604,7 +584,8 @@ export default function FleetGame({
             0,
             0,
             texture,
-            textureChoice.reserveCharacterId || textureChoice.texture === 'art-pending'
+            textureChoice.reserveCharacterId ||
+              textureChoice.texture === 'art-pending'
               ? undefined
               : ACTION_ROWS.idle * 13,
           )
@@ -644,7 +625,14 @@ export default function FleetGame({
           )
           dot.setStrokeStyle(2, 0x13202a)
           const container = this.add
-            .container(target.x, target.y, [shadow, ring, sprite, dot, name, taskBadge])
+            .container(target.x, target.y, [
+              shadow,
+              ring,
+              sprite,
+              dot,
+              name,
+              taskBadge,
+            ])
             .setSize(66, 72)
             .setInteractive({ useHandCursor: true })
           container.on('pointerdown', () => onSelectRef.current(agent.id))
@@ -672,21 +660,12 @@ export default function FleetGame({
           agent: FleetAgent,
           pose: 'idle' | 'right' = 'idle',
         ): { texture: string; reserveCharacterId?: ReserveCharacterId } {
-          if (isCanonicalWorkerId(agent.id)) {
-            return { texture: this.resolveTexture(companyWorkerTexture(agent)) }
-          }
-          const assignment = this.reserveAssignments[agent.id]
-          if (!assignment || assignment === 'art-pending') {
-            return { texture: 'art-pending' }
-          }
-          return {
-            texture: reserveTextureKey(assignment, pose),
-            reserveCharacterId: assignment,
-          }
-        }
-
-        private resolveTexture(texture: string): string {
-          return this.textures.exists(texture) ? texture : 'lpc-male'
+          return selectFleetTexture(
+            agent,
+            this.reserveAssignments,
+            pose,
+            (texture) => this.textures.exists(texture),
+          )
         }
 
         private animateAgent(visual: AgentVisual) {
@@ -697,8 +676,17 @@ export default function FleetGame({
           visual.sprite.setPosition(0, 0)
 
           if (visual.reserveCharacterId) {
-            const pose = visual.activity === 'walking' ? 'right' : 'idle'
+            const pose =
+              visual.activity === 'walking' &&
+              fleetMotionPolicy(reducedMotionRef.current).animateWalking
+                ? 'right'
+                : 'idle'
             const texture = reserveTextureKey(visual.reserveCharacterId, pose)
+            if (!this.textures.exists(texture)) {
+              visual.sprite.setTexture('art-pending')
+              visual.texture = 'art-pending'
+              return
+            }
             visual.sprite.setTexture(texture)
             visual.texture = texture
             visual.sprite.setScale(
@@ -717,8 +705,8 @@ export default function FleetGame({
           }
 
           if (visual.activity === 'walking') {
-            if (reducedMotionRef.current) {
-              visual.sprite.setFrame(WALK_ROWS.right * 13)
+            if (!fleetMotionPolicy(reducedMotionRef.current).animateWalking) {
+              visual.sprite.setFrame(ACTION_ROWS.idle * 13)
             } else {
               visual.sprite.play(`${visual.texture}-walk-right`, true)
             }
@@ -730,7 +718,6 @@ export default function FleetGame({
           visual.sprite.setFrame(ACTION_ROWS.idle * 13)
           if (visual.activity === 'blocked') visual.sprite.setAlpha(0.45)
         }
-
 
         private drawLineage(next: FleetState) {
           this.lineageGraphics?.destroy()
@@ -806,6 +793,13 @@ export default function FleetGame({
       | undefined
     scene?.updateSelection?.(selectedAgentId)
   }, [selectedAgentId])
+
+  useEffect(() => {
+    const scene = gameRef.current?.scene.getScene('FleetLpcOffice') as
+      | { updateReducedMotion?: () => void }
+      | undefined
+    scene?.updateReducedMotion?.()
+  }, [reducedMotion])
 
   return (
     <div

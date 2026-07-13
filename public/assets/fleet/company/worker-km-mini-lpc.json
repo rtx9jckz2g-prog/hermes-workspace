@@ -6,7 +6,7 @@
   "team": "mini",
   "role": "ops",
   "textureKey": "worker-km-mini-lpc",
-  "source": "public/assets/fleet/chatgpt-art/source/mini-team-worker-actions-r1.png",
+  "source": "assets/fleet-source/chatgpt-art/source/mini-team-worker-actions-r1.png",
   "sourceColumn": 5,
   "sourceGrid": [
     6,

@@ -6,7 +6,7 @@
   "team": "mini",
   "role": "senior-pm",
   "textureKey": "worker-mini-lpc",
-  "source": "public/assets/fleet/chatgpt-art/source/mini-team-worker-actions-r1.png",
+  "source": "assets/fleet-source/chatgpt-art/source/mini-team-worker-actions-r1.png",
   "sourceColumn": 0,
   "sourceGrid": [
     6,

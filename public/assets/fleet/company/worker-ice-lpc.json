@@ -6,7 +6,7 @@
   "team": "ice",
   "role": "pm",
   "textureKey": "worker-ice-lpc",
-  "source": "public/assets/fleet/chatgpt-art/source/ice-team-worker-actions-r1.png",
+  "source": "assets/fleet-source/chatgpt-art/source/ice-team-worker-actions-r1.png",
   "sourceColumn": 0,
   "sourceGrid": [
     3,

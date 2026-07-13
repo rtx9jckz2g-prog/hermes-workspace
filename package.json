@@ -104,5 +104,10 @@
     "vite": "^7.3.5",
     "vitest": "^3.2.6",
     "web-vitals": "^5.1.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "cheerio>undici": "7.28.0"
+    }
   }
 }

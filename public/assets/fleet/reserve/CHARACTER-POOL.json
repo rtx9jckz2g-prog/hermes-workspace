@@ -30,7 +30,7 @@
   "extractionPolicy": "Pillow+OpenCV; RGBA 1:1; no resize/blur/smoothing/redraw during extraction; 6px transparent padding",
   "sources": [
     {
-      "path": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sha256": "4e5ac76ae02ab3e728afdc03a580c223a92fb25ad2cb85c55fa84ed46d2c85fa",
       "size": [
         1254,
@@ -45,7 +45,7 @@
       ]
     },
     {
-      "path": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sha256": "faece0cf51775af4d869c21033dca23d5f95a9745777fc0b5c1460093fff8b4b",
       "size": [
         1536,
@@ -65,7 +65,7 @@
       ]
     },
     {
-      "path": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sha256": "3b01ff87df931df5cf9e61d33e28ade2d18265700ff7b6544bf13c1d9de54ce2",
       "size": [
         1024,
@@ -80,7 +80,7 @@
       ]
     },
     {
-      "path": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sha256": "cc30ef5b06b5a5691505decdb58cb73194c5c0705e0fafe5bf33b34690370be6",
       "size": [
         1254,
@@ -100,7 +100,7 @@
       ]
     },
     {
-      "path": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sha256": "0106937cede274ccd3d6fc90625d1b3f263d98584be1672a3588e188e0559df0",
       "size": [
         1536,
@@ -115,7 +115,7 @@
       ]
     },
     {
-      "path": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "path": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sha256": "e6ed88cf12eee8d1bf9921acd896a375bd89209cc9e02e53ea53f0c108982f8d",
       "size": [
         1536,
@@ -133,7 +133,7 @@
   "qa": {
     "detectedExactly": 216,
     "emptyAssets": 0,
-    "contactSheet": "public/assets/fleet/reserve/reserve-character-idle-contact-sheet.png",
+    "contactSheet": "assets/fleet-source/reserve/reserve-character-idle-contact-sheet.png",
     "userVisualApproval": "pending"
   },
   "reserve": [
@@ -142,7 +142,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -160,7 +160,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/atlas/front.png",
+          "path": "assets/fleet-source/reserve/mini/atlas/front.png",
           "sha256": "62d339dd7da6a23a66a1616c9d6b7366f059a6b38b4e1aa7a5bb62398104064d",
           "sourceBox": {
             "x": 69,
@@ -174,7 +174,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/atlas/back.png",
+          "path": "assets/fleet-source/reserve/mini/atlas/back.png",
           "sha256": "ac54e175d2898afdf0d7bc207abb538f4df718c701f2a4ff28422c988e729651",
           "sourceBox": {
             "x": 70,
@@ -188,7 +188,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/atlas/left.png",
+          "path": "assets/fleet-source/reserve/mini/atlas/left.png",
           "sha256": "886facaf2d15e7792b81d20d51b6afccf4777c4b27fd160c3b71b664b94c35a1",
           "sourceBox": {
             "x": 61,
@@ -216,7 +216,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/atlas/computer.png",
+          "path": "assets/fleet-source/reserve/mini/atlas/computer.png",
           "sha256": "8999e2698b9b3d74e0436d19c2eb564808e218efcf6a7370d28092ee6eb4ec31",
           "sourceBox": {
             "x": 31,
@@ -236,7 +236,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -254,7 +254,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/mira/front.png",
+          "path": "assets/fleet-source/reserve/mini/mira/front.png",
           "sha256": "ca52841db995ce1de1c991d5b1f46a6f859af566eadd94cbc35cf2f349948aae",
           "sourceBox": {
             "x": 257,
@@ -268,7 +268,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/mira/back.png",
+          "path": "assets/fleet-source/reserve/mini/mira/back.png",
           "sha256": "fe76e245de1644f1eea9d765aa8c0d88518736491ef860be7eff31645691cddc",
           "sourceBox": {
             "x": 262,
@@ -282,7 +282,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/mira/left.png",
+          "path": "assets/fleet-source/reserve/mini/mira/left.png",
           "sha256": "4896042729eb476687a1969a44be9f7666dec6e12d9d0a9726c4d2629413db0c",
           "sourceBox": {
             "x": 254,
@@ -310,7 +310,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/mira/computer.png",
+          "path": "assets/fleet-source/reserve/mini/mira/computer.png",
           "sha256": "f506cbb6e8884ca262a59021507342e6e1a9e196395c9c5cdbbc1ebcae5a95af",
           "sourceBox": {
             "x": 222,
@@ -330,7 +330,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -348,7 +348,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/nox/front.png",
+          "path": "assets/fleet-source/reserve/mini/nox/front.png",
           "sha256": "af2ac70a49d351957895a2a36a34e637261a2470f58c245e4137a46c2c8c28b4",
           "sourceBox": {
             "x": 460,
@@ -362,7 +362,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/nox/back.png",
+          "path": "assets/fleet-source/reserve/mini/nox/back.png",
           "sha256": "de845484dacface64d7566b00e358132a862346c27d3b74481599aff1fd2ba8d",
           "sourceBox": {
             "x": 469,
@@ -376,7 +376,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/nox/left.png",
+          "path": "assets/fleet-source/reserve/mini/nox/left.png",
           "sha256": "0b0debdd43e247eb523cd5235af1889c53db56febbb2b00a7b797cdf357daf82",
           "sourceBox": {
             "x": 470,
@@ -404,7 +404,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/nox/computer.png",
+          "path": "assets/fleet-source/reserve/mini/nox/computer.png",
           "sha256": "784f7613b600ed0d9069fd96a16fc1eb914c520ccd3f83ccfd1020c832efc744",
           "sourceBox": {
             "x": 427,
@@ -424,7 +424,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -442,7 +442,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/piko/front.png",
+          "path": "assets/fleet-source/reserve/mini/piko/front.png",
           "sha256": "d60a78bb9abeaea4c72060af1a71008e3eb445ab0b62a9a0782f594fb04262a2",
           "sourceBox": {
             "x": 662,
@@ -456,7 +456,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/piko/back.png",
+          "path": "assets/fleet-source/reserve/mini/piko/back.png",
           "sha256": "7fb837f18be60323f17df8d19992d46ba80d7a3b1a0b38f7f0b3fef930158186",
           "sourceBox": {
             "x": 681,
@@ -470,7 +470,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/piko/left.png",
+          "path": "assets/fleet-source/reserve/mini/piko/left.png",
           "sha256": "c2e1eb809b3c464f44ebf9cc0223f8b6ad32cbb90aac536c0fa69074e37a2eee",
           "sourceBox": {
             "x": 661,
@@ -498,7 +498,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/piko/computer.png",
+          "path": "assets/fleet-source/reserve/mini/piko/computer.png",
           "sha256": "cbe23425eb597fcb161d81c19968118d4ade61e98e3015dbaaa363b2cbbbcdac",
           "sourceBox": {
             "x": 629,
@@ -518,7 +518,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -536,7 +536,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/rowan/front.png",
+          "path": "assets/fleet-source/reserve/mini/rowan/front.png",
           "sha256": "7b26eae881cba1e4b54c2f4e43a1dd866e214533280dddaf2054cc01a4f6aba6",
           "sourceBox": {
             "x": 880,
@@ -550,7 +550,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/rowan/back.png",
+          "path": "assets/fleet-source/reserve/mini/rowan/back.png",
           "sha256": "744e48ebbb0261f0b8bbdf57b9423c8490f1e4ec67b4105c78d01b292eadd16c",
           "sourceBox": {
             "x": 889,
@@ -564,7 +564,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/rowan/left.png",
+          "path": "assets/fleet-source/reserve/mini/rowan/left.png",
           "sha256": "2873174893d7bef1374d6ae4b1995d91960aa62ced53f04abaede09f78f81c15",
           "sourceBox": {
             "x": 877,
@@ -592,7 +592,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/rowan/computer.png",
+          "path": "assets/fleet-source/reserve/mini/rowan/computer.png",
           "sha256": "0cc6f553864d8c8ac4c1143282060e02db3c53a049be37a032771944292081d8",
           "sourceBox": {
             "x": 821,
@@ -612,7 +612,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-a-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -630,7 +630,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/sol/front.png",
+          "path": "assets/fleet-source/reserve/mini/sol/front.png",
           "sha256": "4501b0446c01084ae936809fa3a56741efaffdc128467932cb7a5c843ce28c55",
           "sourceBox": {
             "x": 1084,
@@ -644,7 +644,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/sol/back.png",
+          "path": "assets/fleet-source/reserve/mini/sol/back.png",
           "sha256": "21384c7ec8b30869cc7261762e6ce6fdf970fb514a4ab74f1697296644ff8301",
           "sourceBox": {
             "x": 1090,
@@ -658,7 +658,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/sol/left.png",
+          "path": "assets/fleet-source/reserve/mini/sol/left.png",
           "sha256": "850e0139bc92d1a4b46189293b8042134e890f348babb5b78578b8fa627ab6dd",
           "sourceBox": {
             "x": 1081,
@@ -686,7 +686,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/sol/computer.png",
+          "path": "assets/fleet-source/reserve/mini/sol/computer.png",
           "sha256": "b3e0f868d79ae1741508c6918c75372dc98443fd4caf9177055ab18ba3d8211a",
           "sourceBox": {
             "x": 1033,
@@ -706,7 +706,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -724,7 +724,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/kira/front.png",
+          "path": "assets/fleet-source/reserve/mini/kira/front.png",
           "sha256": "2e57b295450f38753e582045376354f4d19ff6c870de993e3fe854a7671dd101",
           "sourceBox": {
             "x": 78,
@@ -738,7 +738,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/kira/back.png",
+          "path": "assets/fleet-source/reserve/mini/kira/back.png",
           "sha256": "c55805a0ac4a789dea28983e5883356674e28dcb5dd248422761defbe3b096f0",
           "sourceBox": {
             "x": 76,
@@ -752,7 +752,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/kira/left.png",
+          "path": "assets/fleet-source/reserve/mini/kira/left.png",
           "sha256": "c54a46804efb9e8d1d2c58619b616007652b49cb8e779794822189cac7f3bb01",
           "sourceBox": {
             "x": 66,
@@ -780,7 +780,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/kira/computer.png",
+          "path": "assets/fleet-source/reserve/mini/kira/computer.png",
           "sha256": "2a6a247bded5fc9ca414888daedce53832173d8f9f2e19af90b29a05fe5751e7",
           "sourceBox": {
             "x": 39,
@@ -800,7 +800,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -818,7 +818,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/taro/front.png",
+          "path": "assets/fleet-source/reserve/mini/taro/front.png",
           "sha256": "3030a82ea28f380285aaa3ebdaf5d8c083a7632d8b437ec2068a296380deab99",
           "sourceBox": {
             "x": 349,
@@ -832,7 +832,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/taro/back.png",
+          "path": "assets/fleet-source/reserve/mini/taro/back.png",
           "sha256": "2a7393ab104f834e35299d264232c1db66e9c1c39d78b9bdb320f11821d5d534",
           "sourceBox": {
             "x": 350,
@@ -846,7 +846,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/taro/left.png",
+          "path": "assets/fleet-source/reserve/mini/taro/left.png",
           "sha256": "b5f6940d7e52bdefe4bd730abeb6c44b9dd493a64384bf36e19e35af0462c90b",
           "sourceBox": {
             "x": 342,
@@ -874,7 +874,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/taro/computer.png",
+          "path": "assets/fleet-source/reserve/mini/taro/computer.png",
           "sha256": "ff6ef70ae467e1dfa9891f34a2c97fdeb96e5c80af5fc7fc3c0150a8438ec773",
           "sourceBox": {
             "x": 301,
@@ -894,7 +894,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -912,7 +912,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/luna/front.png",
+          "path": "assets/fleet-source/reserve/mini/luna/front.png",
           "sha256": "66fef4466d8dd1d36dc7db7c82b7746f1e8fdabed80e33b44e34792aa9cbe772",
           "sourceBox": {
             "x": 601,
@@ -926,7 +926,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/luna/back.png",
+          "path": "assets/fleet-source/reserve/mini/luna/back.png",
           "sha256": "0576fcb033e7062ca6e7d47d7db5caf01cf9c19b7397e89265e69d1060dd1cb2",
           "sourceBox": {
             "x": 600,
@@ -940,7 +940,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/luna/left.png",
+          "path": "assets/fleet-source/reserve/mini/luna/left.png",
           "sha256": "bfd3cd9549beac684ecd64fdc3d91d96978d2794519b3ed7f77457171f95ac8e",
           "sourceBox": {
             "x": 580,
@@ -968,7 +968,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/luna/computer.png",
+          "path": "assets/fleet-source/reserve/mini/luna/computer.png",
           "sha256": "1097393130956fea249a60582e019100ee8d77e891db37b3cb4122f2b17adebe",
           "sourceBox": {
             "x": 553,
@@ -988,7 +988,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -1006,7 +1006,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/mei/front.png",
+          "path": "assets/fleet-source/reserve/mini/mei/front.png",
           "sha256": "8b82f13976835ca4bd7698037cd5fc9e379d9c2a916c5d72726995d88feaaa74",
           "sourceBox": {
             "x": 834,
@@ -1020,7 +1020,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/mei/back.png",
+          "path": "assets/fleet-source/reserve/mini/mei/back.png",
           "sha256": "e0c646e1f58ccf557ebac6996dd44bec235a506d17284b3f68647f193852baeb",
           "sourceBox": {
             "x": 836,
@@ -1034,7 +1034,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/mei/left.png",
+          "path": "assets/fleet-source/reserve/mini/mei/left.png",
           "sha256": "0396b4e25f4876b8297347e36fe4c355726d6da3cd21e94e3ee93c9bdc36874b",
           "sourceBox": {
             "x": 832,
@@ -1062,7 +1062,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/mei/computer.png",
+          "path": "assets/fleet-source/reserve/mini/mei/computer.png",
           "sha256": "187cc60a479435a4ba14cb4670b4240ac3f29f72ed1c83dbd2a706f2876f3dce",
           "sourceBox": {
             "x": 791,
@@ -1082,7 +1082,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -1100,7 +1100,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/theo/front.png",
+          "path": "assets/fleet-source/reserve/mini/theo/front.png",
           "sha256": "894f74a6d43c037d9595af7d4fa3952e07f18790c6039d8b494196644b9c77f6",
           "sourceBox": {
             "x": 1089,
@@ -1114,7 +1114,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/theo/back.png",
+          "path": "assets/fleet-source/reserve/mini/theo/back.png",
           "sha256": "afe7af70448eb73e51dfbdc90ea11d23d12bc7f687ae9abe2035a10fa28d3ac8",
           "sourceBox": {
             "x": 1096,
@@ -1128,7 +1128,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/theo/left.png",
+          "path": "assets/fleet-source/reserve/mini/theo/left.png",
           "sha256": "e09b196add00d9fdd72e1a552d97287f9b1629ca8e4cd4e85059600b431722e3",
           "sourceBox": {
             "x": 1079,
@@ -1156,7 +1156,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/theo/computer.png",
+          "path": "assets/fleet-source/reserve/mini/theo/computer.png",
           "sha256": "19936ade15a0bd037300e8c1ecf99ed5f1ab49dfa16659aee01702d1d90e493c",
           "sourceBox": {
             "x": 1045,
@@ -1176,7 +1176,7 @@
       "team": "mini",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mini-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mini-reserve-actions-b-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -1194,7 +1194,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mini/sora/front.png",
+          "path": "assets/fleet-source/reserve/mini/sora/front.png",
           "sha256": "ae3d102f2e9819db3cec26a6d8beb555df2ab6006652262da891613c933ec157",
           "sourceBox": {
             "x": 1347,
@@ -1208,7 +1208,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mini/sora/back.png",
+          "path": "assets/fleet-source/reserve/mini/sora/back.png",
           "sha256": "684ed81bae714ad5973787cb35f781193de29b2b701b60f0786de7171c3976cf",
           "sourceBox": {
             "x": 1350,
@@ -1222,7 +1222,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mini/sora/left.png",
+          "path": "assets/fleet-source/reserve/mini/sora/left.png",
           "sha256": "829e90bec7f621290180800cbb12598c1a4995fccbeb706b16b616bb1c7cb7c7",
           "sourceBox": {
             "x": 1323,
@@ -1250,7 +1250,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mini/sora/computer.png",
+          "path": "assets/fleet-source/reserve/mini/sora/computer.png",
           "sha256": "674d8269b043a81aef074bbb4d4f49ea3a1b4a18d54fa2c8495babb87eb9f137",
           "sourceBox": {
             "x": 1296,
@@ -1270,7 +1270,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -1288,7 +1288,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/ada/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/ada/front.png",
           "sha256": "725bee1b7ba3526e8b3cb446ad5dd701dd0ae889675c86028f1563bfa7b42d05",
           "sourceBox": {
             "x": 37,
@@ -1302,7 +1302,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/ada/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/ada/back.png",
           "sha256": "b34c838126d6e94bc7d192de6c425e45b9cec64a473eb84ccea980a31b61f9fa",
           "sourceBox": {
             "x": 54,
@@ -1316,7 +1316,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/ada/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/ada/left.png",
           "sha256": "7d5c70bbfe60788eb8bea9e3440b78652b55ef9a6546f0ef8d99a0c57de5e993",
           "sourceBox": {
             "x": 45,
@@ -1344,7 +1344,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/ada/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/ada/computer.png",
           "sha256": "9e827e8994becb7f55cfc1ee1492e7e0991d4cb7a03739b2b69b94777cc78414",
           "sourceBox": {
             "x": 34,
@@ -1364,7 +1364,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -1382,7 +1382,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/bram/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/bram/front.png",
           "sha256": "63ba0b8a56022c3b309ae5ffea4c5ce1c7f7e95773b4bd71d6b53d99388cc147",
           "sourceBox": {
             "x": 206,
@@ -1396,7 +1396,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/bram/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/bram/back.png",
           "sha256": "78dce29d8953aa670c9b91ab73bf75e0b4ec61d51b3e1847775032ce8c494659",
           "sourceBox": {
             "x": 223,
@@ -1410,7 +1410,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/bram/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/bram/left.png",
           "sha256": "833f0020dc6d0c279ca6f3bb1604ccc26ef8a89c8f7a47905a6cb4ebe38d97b2",
           "sourceBox": {
             "x": 209,
@@ -1438,7 +1438,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/bram/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/bram/computer.png",
           "sha256": "449a8ab70c77e68babf9cc60540bc75c950ed9f03e8a04e45fe317bbe14d963e",
           "sourceBox": {
             "x": 203,
@@ -1458,7 +1458,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -1476,7 +1476,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/cleo/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/cleo/front.png",
           "sha256": "3b23eb61de725a55847893ae4c0722a6386df3153816c436a1e3e6efcd1c6d86",
           "sourceBox": {
             "x": 376,
@@ -1490,7 +1490,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/cleo/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/cleo/back.png",
           "sha256": "a455d09ce2ec60411868e8932a0aee3f3d8022ad7a10bbe7d9cc0a1ddec1df99",
           "sourceBox": {
             "x": 391,
@@ -1504,7 +1504,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/cleo/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/cleo/left.png",
           "sha256": "2a16da832338cb3fef68b22f333c008f633aa739c2c149fdc2bad901b697777f",
           "sourceBox": {
             "x": 376,
@@ -1532,7 +1532,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/cleo/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/cleo/computer.png",
           "sha256": "fb0def9d5a75796365a1c52d5a1db1ae60c794127314d9dc291791bf7ad46cb3",
           "sourceBox": {
             "x": 368,
@@ -1552,7 +1552,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -1570,7 +1570,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/dax/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/dax/front.png",
           "sha256": "72264dcfb58df0ed7f99aeb8669f0c9540b65dee10c9a9c7adc86fa4bf3e09ad",
           "sourceBox": {
             "x": 543,
@@ -1584,7 +1584,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/dax/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/dax/back.png",
           "sha256": "7fa03e809d0b7d9f8651174cf649bcf03ae9f3de600be6723cd688d92e48a258",
           "sourceBox": {
             "x": 561,
@@ -1598,7 +1598,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/dax/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/dax/left.png",
           "sha256": "28abb8c3fc18afa269f3374d758b5fb8f8e73f261533ea9dc60b0efff07ea0a0",
           "sourceBox": {
             "x": 547,
@@ -1626,7 +1626,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/dax/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/dax/computer.png",
           "sha256": "0db4e34b7e64c4e48121fef190b833150eec28d4cddb31c252ba3a846f5a2c9b",
           "sourceBox": {
             "x": 531,
@@ -1646,7 +1646,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -1664,7 +1664,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/emi/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/emi/front.png",
           "sha256": "b65420b580e6140a69ac6fc3b85f892a66dfcc2b4b4c2ca865304ffa9bfa975b",
           "sourceBox": {
             "x": 697,
@@ -1678,7 +1678,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/emi/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/emi/back.png",
           "sha256": "d598d705635e4b10b85c6a8394757eb5d48e42966f81b60902feb538ec5df52c",
           "sourceBox": {
             "x": 731,
@@ -1692,7 +1692,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/emi/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/emi/left.png",
           "sha256": "8e98e6661794b4296f6a88cb5d9d59876e75cbf7188257c825d2660c3ec5054d",
           "sourceBox": {
             "x": 695,
@@ -1720,7 +1720,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/emi/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/emi/computer.png",
           "sha256": "c92278ffe413bb46cf5e425c2ed74da6481199627dd8a3f72bccbb7c5620f2cd",
           "sourceBox": {
             "x": 689,
@@ -1740,7 +1740,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-a-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -1758,7 +1758,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/finn/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/finn/front.png",
           "sha256": "59f0c4b4a8b8770fc09ec3f4252c4e6a60745d47287224111eef4c7ebd885893",
           "sourceBox": {
             "x": 865,
@@ -1772,7 +1772,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/finn/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/finn/back.png",
           "sha256": "b1f4708f81f37eeac07738daa8c0cc5e4f1d24dee4f2f54315b63e3dbadcca61",
           "sourceBox": {
             "x": 896,
@@ -1786,7 +1786,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/finn/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/finn/left.png",
           "sha256": "1167e79e1db4eade700aba838fe37ac5c89e1b4459ac777403f3bc420e04888f",
           "sourceBox": {
             "x": 877,
@@ -1814,7 +1814,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/finn/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/finn/computer.png",
           "sha256": "184130a436fdc23d5906800d7ce8ca58fd9c6daf5addeb406ca66fd094a460f8",
           "sourceBox": {
             "x": 857,
@@ -1834,7 +1834,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -1852,7 +1852,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/gia/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/gia/front.png",
           "sha256": "95041fc626e329eba284005743b0c86261df0d179cf017804ce78ed7e2f472cb",
           "sourceBox": {
             "x": 32,
@@ -1866,7 +1866,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/gia/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/gia/back.png",
           "sha256": "f12cab5835bfb92e4d92e0d6429346e9a6a946442bc7e8a9d1d4c1beddbeaaa7",
           "sourceBox": {
             "x": 59,
@@ -1880,7 +1880,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/gia/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/gia/left.png",
           "sha256": "e88f7156a27b3c577972528db1219ef52895347f4506c9278d65a3e574462edb",
           "sourceBox": {
             "x": 36,
@@ -1908,7 +1908,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/gia/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/gia/computer.png",
           "sha256": "4db952bd721719655500ead026dc66e607434eabd55ed0f172c13aa4354e7a4e",
           "sourceBox": {
             "x": 12,
@@ -1928,7 +1928,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -1946,7 +1946,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/hiro/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/hiro/front.png",
           "sha256": "ca15d2ed9885d9e56a227de60b114a692e9945a1621f1c940af6aafda38916bf",
           "sourceBox": {
             "x": 248,
@@ -1960,7 +1960,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/hiro/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/hiro/back.png",
           "sha256": "fd0102e8a2e32e2d2e12ab98fd628b9b38223390a1bdddfb2190ab574a1e3785",
           "sourceBox": {
             "x": 269,
@@ -1974,7 +1974,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/hiro/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/hiro/left.png",
           "sha256": "23654d6df6206bdfa1e054f2624c70b8220783fbefb37233704faa5c1ecfaabc",
           "sourceBox": {
             "x": 249,
@@ -2002,7 +2002,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/hiro/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/hiro/computer.png",
           "sha256": "efdb2f29cc33e28f3dae162b705c5483f641ba9e74a9b350c7105a53255fe602",
           "sourceBox": {
             "x": 210,
@@ -2022,7 +2022,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -2040,7 +2040,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/inez/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/inez/front.png",
           "sha256": "02c0d625ce07c3ce70067d39fd2407f765d6f0b58e278660f45c1959c23c447e",
           "sourceBox": {
             "x": 453,
@@ -2054,7 +2054,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/inez/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/inez/back.png",
           "sha256": "0eb16ab8b676abba40cc2ce6bce5b64a92c8400f7b70228daef16cee42f362d3",
           "sourceBox": {
             "x": 468,
@@ -2068,7 +2068,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/inez/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/inez/left.png",
           "sha256": "cc6bef916369d151c1b1a4a72cce6e0f4188f5b9ce47b1a47a93c54eb13d0585",
           "sourceBox": {
             "x": 449,
@@ -2096,7 +2096,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/inez/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/inez/computer.png",
           "sha256": "8f6a14340807b1cb613e627347c56ddd43c60fb241a436cf5328fb1b35fd8937",
           "sourceBox": {
             "x": 412,
@@ -2116,7 +2116,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -2134,7 +2134,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/jules/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/jules/front.png",
           "sha256": "6ac6b40de4e23f99214d54ceb7fedaf2c0469cfc937bc116e970c2f39dca8109",
           "sourceBox": {
             "x": 675,
@@ -2148,7 +2148,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/jules/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/jules/back.png",
           "sha256": "c0cf44596852c5e60f482769ed9f853427258f45ed05a50fe9520df3b44f4a70",
           "sourceBox": {
             "x": 688,
@@ -2162,7 +2162,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/jules/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/jules/left.png",
           "sha256": "28a29293f8fef2c63a1c463690705fa42f4d2660f9ce0fa4030592dd63953ada",
           "sourceBox": {
             "x": 661,
@@ -2190,7 +2190,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/jules/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/jules/computer.png",
           "sha256": "4009b882510cd21cdd40c8258c9ff3df7e3c7f049c7ab6d102652edda0371ae9",
           "sourceBox": {
             "x": 619,
@@ -2210,7 +2210,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -2228,7 +2228,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/kai/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/kai/front.png",
           "sha256": "40c2acff8279f91bf63c014e95987191c993ac80247a75f004ab8b8f008661f0",
           "sourceBox": {
             "x": 859,
@@ -2242,7 +2242,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/kai/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/kai/back.png",
           "sha256": "062eff079ae889ef2e0128d27ce83e1cc19235151dfb6139994caf42d8876983",
           "sourceBox": {
             "x": 882,
@@ -2256,7 +2256,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/kai/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/kai/left.png",
           "sha256": "a1f57330e8126b8356e044844fce6b1d994295666f0dcfd4fe3e3eb5d2653dda",
           "sourceBox": {
             "x": 857,
@@ -2284,7 +2284,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/kai/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/kai/computer.png",
           "sha256": "52f14e0586c1e1e7c41fcb4ee8d4fb8960b81d3da33a21501e7a58693feb0c40",
           "sourceBox": {
             "x": 827,
@@ -2304,7 +2304,7 @@
       "team": "mac-studio",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/mac-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/mac-reserve-actions-b-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -2322,7 +2322,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/mac-studio/mara/front.png",
+          "path": "assets/fleet-source/reserve/mac-studio/mara/front.png",
           "sha256": "8c80d1aa5a81ce3962a660b9b3224e30a8f68d3c81b059486276f0430cc215ec",
           "sourceBox": {
             "x": 1065,
@@ -2336,7 +2336,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/mac-studio/mara/back.png",
+          "path": "assets/fleet-source/reserve/mac-studio/mara/back.png",
           "sha256": "1b09418fbc4cd43a006c531d61c61e2701d92fd0d1a6b42766fc6a3b1c79075a",
           "sourceBox": {
             "x": 1083,
@@ -2350,7 +2350,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/mac-studio/mara/left.png",
+          "path": "assets/fleet-source/reserve/mac-studio/mara/left.png",
           "sha256": "5e1ad5fd4ade35128262b2f079b5e174eeae6ed5da3ce2799a8d1ae97748a95e",
           "sourceBox": {
             "x": 1060,
@@ -2378,7 +2378,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/mac-studio/mara/computer.png",
+          "path": "assets/fleet-source/reserve/mac-studio/mara/computer.png",
           "sha256": "4a4804259a2c24d89cc07fa90d7c484655fcf552214e02235fcd6b00de4d681e",
           "sourceBox": {
             "x": 1027,
@@ -2398,7 +2398,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -2416,7 +2416,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/nova/front.png",
+          "path": "assets/fleet-source/reserve/ice/nova/front.png",
           "sha256": "6c888ac8305fd0379d1b4ca90def78a06c72412032279a5ae698b71c02d7be49",
           "sourceBox": {
             "x": 81,
@@ -2430,7 +2430,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/nova/back.png",
+          "path": "assets/fleet-source/reserve/ice/nova/back.png",
           "sha256": "18e90f2766f8fa09d7323e3d674ce3d9670a8c33e5f931c21f3c00ea01a28bdb",
           "sourceBox": {
             "x": 85,
@@ -2444,7 +2444,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/nova/left.png",
+          "path": "assets/fleet-source/reserve/ice/nova/left.png",
           "sha256": "1792b7b7aab3c5017872c2f93200844d62677ee484526aaa061cc85ceb45df5d",
           "sourceBox": {
             "x": 70,
@@ -2472,7 +2472,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/nova/computer.png",
+          "path": "assets/fleet-source/reserve/ice/nova/computer.png",
           "sha256": "51385e0a0717b4546f619bd97538934a4de6ddeff956d49103ee0b21ff2e6db8",
           "sourceBox": {
             "x": 45,
@@ -2492,7 +2492,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -2510,7 +2510,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/orion/front.png",
+          "path": "assets/fleet-source/reserve/ice/orion/front.png",
           "sha256": "0a35e0aa062cd882c5ce23716b9688c370e9f25b0e16018f076127a2336716b6",
           "sourceBox": {
             "x": 315,
@@ -2524,7 +2524,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/orion/back.png",
+          "path": "assets/fleet-source/reserve/ice/orion/back.png",
           "sha256": "8fcb38be7a8e81f5f14eba4b53a7dd486f0139bd12843d7eaa6f83be517f443f",
           "sourceBox": {
             "x": 332,
@@ -2538,7 +2538,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/orion/left.png",
+          "path": "assets/fleet-source/reserve/ice/orion/left.png",
           "sha256": "ef3a73f9b75f36017ef99e112782b0846ffe78a3122465eaa31d7c67e8510ace",
           "sourceBox": {
             "x": 314,
@@ -2566,7 +2566,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/orion/computer.png",
+          "path": "assets/fleet-source/reserve/ice/orion/computer.png",
           "sha256": "053068733984484a5d33527a339564e823892a6d19131054cde4113966859f57",
           "sourceBox": {
             "x": 270,
@@ -2586,7 +2586,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -2604,7 +2604,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/petra/front.png",
+          "path": "assets/fleet-source/reserve/ice/petra/front.png",
           "sha256": "2dc14452e9be87e84529f1e29c21fe0be7a5ee7a04545cb77762d19a899d2c5a",
           "sourceBox": {
             "x": 571,
@@ -2618,7 +2618,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/petra/back.png",
+          "path": "assets/fleet-source/reserve/ice/petra/back.png",
           "sha256": "cbb65f70d7ffb12ba3ed5750c41193a979760e15416fff197b1b557ea68e98c1",
           "sourceBox": {
             "x": 575,
@@ -2632,7 +2632,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/petra/left.png",
+          "path": "assets/fleet-source/reserve/ice/petra/left.png",
           "sha256": "189baa3d82f6df834ff3e984b3a9bbc83131d47605007e4bee3ff6d28f0309db",
           "sourceBox": {
             "x": 566,
@@ -2660,7 +2660,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/petra/computer.png",
+          "path": "assets/fleet-source/reserve/ice/petra/computer.png",
           "sha256": "d280f684efb30255e78df611183e9f9896e97f4f9ba5de807f7383b0e7d92ff3",
           "sourceBox": {
             "x": 523,
@@ -2680,7 +2680,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -2698,7 +2698,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/quin/front.png",
+          "path": "assets/fleet-source/reserve/ice/quin/front.png",
           "sha256": "500ebabcbf2b922122ccdeba7ada31ff5fd83132d7e856366f8e30a8a269354f",
           "sourceBox": {
             "x": 817,
@@ -2712,7 +2712,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/quin/back.png",
+          "path": "assets/fleet-source/reserve/ice/quin/back.png",
           "sha256": "ef48f875e3a1dcd65767de3a657d44f1e7133d1099061830dedf900b71f5419f",
           "sourceBox": {
             "x": 835,
@@ -2726,7 +2726,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/quin/left.png",
+          "path": "assets/fleet-source/reserve/ice/quin/left.png",
           "sha256": "ceb5dbdfd907f2d3118bac0067c518f7977c963b52898bd23ff1ad99f2baec4d",
           "sourceBox": {
             "x": 819,
@@ -2754,7 +2754,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/quin/computer.png",
+          "path": "assets/fleet-source/reserve/ice/quin/computer.png",
           "sha256": "f727a6333e1e2f712a0d5f10ae91ac2d579e3bcd434dce2a40fddfb488311cc4",
           "sourceBox": {
             "x": 783,
@@ -2774,7 +2774,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -2792,7 +2792,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/rhea/front.png",
+          "path": "assets/fleet-source/reserve/ice/rhea/front.png",
           "sha256": "df5c53f10ef07fcfc59c6d4435c317f17d720335fea2778f5757c8912f3edb6a",
           "sourceBox": {
             "x": 1077,
@@ -2806,7 +2806,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/rhea/back.png",
+          "path": "assets/fleet-source/reserve/ice/rhea/back.png",
           "sha256": "375565334835d4056e935b5d31b42642b6431a3b108c1b717df2d2b6ee9f412b",
           "sourceBox": {
             "x": 1079,
@@ -2820,7 +2820,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/rhea/left.png",
+          "path": "assets/fleet-source/reserve/ice/rhea/left.png",
           "sha256": "4f0fab8b829c729ea45a20359998f64b46b5083e85230b9e90b64c895cb99de2",
           "sourceBox": {
             "x": 1080,
@@ -2848,7 +2848,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/rhea/computer.png",
+          "path": "assets/fleet-source/reserve/ice/rhea/computer.png",
           "sha256": "00b07e88385b4da445ec7bb2f8ccd2f149ad0e1c2cddc14b600dbed316a3c507",
           "sourceBox": {
             "x": 1033,
@@ -2868,7 +2868,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-a-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-a-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -2886,7 +2886,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/vex/front.png",
+          "path": "assets/fleet-source/reserve/ice/vex/front.png",
           "sha256": "6e6f516b259e29dae0d1d77099e3d7a184dabfb6083c7715f5d5416457bd500c",
           "sourceBox": {
             "x": 1329,
@@ -2900,7 +2900,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/vex/back.png",
+          "path": "assets/fleet-source/reserve/ice/vex/back.png",
           "sha256": "053fc341173dc665c6d3a0e303fda088dfceb70fb454bcb9c0b6a23e65b2ec77",
           "sourceBox": {
             "x": 1321,
@@ -2914,7 +2914,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/vex/left.png",
+          "path": "assets/fleet-source/reserve/ice/vex/left.png",
           "sha256": "d509d2ee6764350f9ab1a3433e7ef3a63ae6cc1910a5708214a56c750b76db75",
           "sourceBox": {
             "x": 1327,
@@ -2942,7 +2942,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/vex/computer.png",
+          "path": "assets/fleet-source/reserve/ice/vex/computer.png",
           "sha256": "dbd594245f324314ffdaf60a42271f4e14ed0009709cb6c57a16b210a4946691",
           "sourceBox": {
             "x": 1296,
@@ -2962,7 +2962,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 0,
       "poses": {
         "idle": {
@@ -2980,7 +2980,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/yuki/front.png",
+          "path": "assets/fleet-source/reserve/ice/yuki/front.png",
           "sha256": "bd75f731e0b889507c85a45226cc1265a330a4f1c572c2c61208f6e56fc76f02",
           "sourceBox": {
             "x": 84,
@@ -2994,7 +2994,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/yuki/back.png",
+          "path": "assets/fleet-source/reserve/ice/yuki/back.png",
           "sha256": "4bf77861323384c2d2f530250fc2b1cda70a81a95f04a0f18b3762d4a41a24a9",
           "sourceBox": {
             "x": 83,
@@ -3008,7 +3008,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/yuki/left.png",
+          "path": "assets/fleet-source/reserve/ice/yuki/left.png",
           "sha256": "6674462a957f774adedabc245ae07788d99fa8eaa090fbf32228f99eabfe16c2",
           "sourceBox": {
             "x": 81,
@@ -3036,7 +3036,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/yuki/computer.png",
+          "path": "assets/fleet-source/reserve/ice/yuki/computer.png",
           "sha256": "fc5b41c4c6708bd341ef3eb176cf33995183d848ac85bb1f3a8e9667d7779e5c",
           "sourceBox": {
             "x": 36,
@@ -3056,7 +3056,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 1,
       "poses": {
         "idle": {
@@ -3074,7 +3074,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/zane/front.png",
+          "path": "assets/fleet-source/reserve/ice/zane/front.png",
           "sha256": "31fafcf9efa3f5b3561d8530327720d36f601138bada2f6341374336808c6ea3",
           "sourceBox": {
             "x": 294,
@@ -3088,7 +3088,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/zane/back.png",
+          "path": "assets/fleet-source/reserve/ice/zane/back.png",
           "sha256": "fa6593d91cad7177a7898cd2adcec3a9d6ea7484c6bba1f6bc17b85349bf9abe",
           "sourceBox": {
             "x": 294,
@@ -3102,7 +3102,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/zane/left.png",
+          "path": "assets/fleet-source/reserve/ice/zane/left.png",
           "sha256": "f3d5bd901022eeff9df97a26909bf3455027bf4413744ca0da1988267742b0c7",
           "sourceBox": {
             "x": 292,
@@ -3130,7 +3130,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/zane/computer.png",
+          "path": "assets/fleet-source/reserve/ice/zane/computer.png",
           "sha256": "8174bb43497ba5ef937bc03c22326842d446d095af786a6ec6f0c7f555e981d3",
           "sourceBox": {
             "x": 262,
@@ -3150,7 +3150,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 2,
       "poses": {
         "idle": {
@@ -3168,7 +3168,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/aria/front.png",
+          "path": "assets/fleet-source/reserve/ice/aria/front.png",
           "sha256": "1f980dcb8ef316bda769266d26cede02ff741e9bca433a12fa670058adb9967b",
           "sourceBox": {
             "x": 548,
@@ -3182,7 +3182,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/aria/back.png",
+          "path": "assets/fleet-source/reserve/ice/aria/back.png",
           "sha256": "56819640ec32349ece1d3d28603140cf60cd390d4ff18ca6341492e1b2b1d25e",
           "sourceBox": {
             "x": 538,
@@ -3196,7 +3196,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/aria/left.png",
+          "path": "assets/fleet-source/reserve/ice/aria/left.png",
           "sha256": "66ea10175b159b812ff4e1e755d176e1354e2702354574de2b3187ec32ecd13d",
           "sourceBox": {
             "x": 538,
@@ -3224,7 +3224,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/aria/computer.png",
+          "path": "assets/fleet-source/reserve/ice/aria/computer.png",
           "sha256": "b5fbda1a34fb56c45120fcb09821aff2caff3b9380d17a1205b1061d870d0c51",
           "sourceBox": {
             "x": 499,
@@ -3244,7 +3244,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 3,
       "poses": {
         "idle": {
@@ -3262,7 +3262,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/boris/front.png",
+          "path": "assets/fleet-source/reserve/ice/boris/front.png",
           "sha256": "598ee0c6c4a3bc8f723314b6ebbd93d61d53ec378beee53e30d614dedd1eb495",
           "sourceBox": {
             "x": 783,
@@ -3276,7 +3276,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/boris/back.png",
+          "path": "assets/fleet-source/reserve/ice/boris/back.png",
           "sha256": "50da7f1f71b5fd290d08168a3b305577925657e3cf77dc5df3f67772b3af9545",
           "sourceBox": {
             "x": 793,
@@ -3290,7 +3290,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/boris/left.png",
+          "path": "assets/fleet-source/reserve/ice/boris/left.png",
           "sha256": "c41d2e0c4b60440a000ddde3c6e7a8cdd7759db67c55f5b040812aa1a117b7b8",
           "sourceBox": {
             "x": 787,
@@ -3318,7 +3318,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/boris/computer.png",
+          "path": "assets/fleet-source/reserve/ice/boris/computer.png",
           "sha256": "6c7f7426cc45b8c337e4f54d83ff573aac9afb9b774a22691a0bbcec117fd310",
           "sourceBox": {
             "x": 751,
@@ -3338,7 +3338,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 4,
       "poses": {
         "idle": {
@@ -3356,7 +3356,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/ciel/front.png",
+          "path": "assets/fleet-source/reserve/ice/ciel/front.png",
           "sha256": "0e81fa9e73fc35b31a981d469f876387629dd1c39cea6e20e861d71a6028c45e",
           "sourceBox": {
             "x": 1043,
@@ -3370,7 +3370,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/ciel/back.png",
+          "path": "assets/fleet-source/reserve/ice/ciel/back.png",
           "sha256": "02fd2a5fe8449d15987e81217335a58af6a90bf091dd2d1642a8da70cb079ef0",
           "sourceBox": {
             "x": 1047,
@@ -3384,7 +3384,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/ciel/left.png",
+          "path": "assets/fleet-source/reserve/ice/ciel/left.png",
           "sha256": "fcbdaac477e0e9d23839508c4c4f3e71f3a69380ec8ba4170d4950cbb8470392",
           "sourceBox": {
             "x": 1047,
@@ -3412,7 +3412,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/ciel/computer.png",
+          "path": "assets/fleet-source/reserve/ice/ciel/computer.png",
           "sha256": "246f97783539abaf59bcd23b10aa1f3da3b313f620b05d53103fb5805b0140a8",
           "sourceBox": {
             "x": 995,
@@ -3432,7 +3432,7 @@
       "team": "ice",
       "status": "available",
       "assignedWorkerId": null,
-      "source": "public/assets/fleet/chatgpt-art/source/ice-reserve-actions-b-r1.png",
+      "source": "assets/fleet-source/chatgpt-art/source/ice-reserve-actions-b-r1.png",
       "sourceColumn": 5,
       "poses": {
         "idle": {
@@ -3450,7 +3450,7 @@
           ]
         },
         "front": {
-          "path": "public/assets/fleet/reserve/ice/dima/front.png",
+          "path": "assets/fleet-source/reserve/ice/dima/front.png",
           "sha256": "5f9a87d2ce4459fd333422343c8f7324f7aa8cfcacd31c7fe0a9e6ef33c29f9f",
           "sourceBox": {
             "x": 1318,
@@ -3464,7 +3464,7 @@
           ]
         },
         "back": {
-          "path": "public/assets/fleet/reserve/ice/dima/back.png",
+          "path": "assets/fleet-source/reserve/ice/dima/back.png",
           "sha256": "31123447b74211e215e4cad0576451c1bb054dd2abc0505d9a4e3970263f3f72",
           "sourceBox": {
             "x": 1319,
@@ -3478,7 +3478,7 @@
           ]
         },
         "left": {
-          "path": "public/assets/fleet/reserve/ice/dima/left.png",
+          "path": "assets/fleet-source/reserve/ice/dima/left.png",
           "sha256": "ba49d6014900fc2d1b39ae2f8301a2c016f15d8559660c3679cf2580d2dfa067",
           "sourceBox": {
             "x": 1317,
@@ -3506,7 +3506,7 @@
           ]
         },
         "computer": {
-          "path": "public/assets/fleet/reserve/ice/dima/computer.png",
+          "path": "assets/fleet-source/reserve/ice/dima/computer.png",
           "sha256": "a3e8381d5c0a6159dfee3da35d2ee0e3435b107719801369ae381552c03c7ad9",
           "sourceBox": {
             "x": 1268,

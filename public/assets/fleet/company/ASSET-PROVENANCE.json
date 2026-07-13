@@ -7,19 +7,19 @@
   "sources": {
     "actionSheets": [
       {
-        "path": "public/assets/fleet/chatgpt-art/source/ice-team-worker-actions-r1.png",
+        "path": "assets/fleet-source/chatgpt-art/source/ice-team-worker-actions-r1.png",
         "sha256": "638111186d84f3617d1ecf91f2707f0f2ca05147c8e61870762c041e8a918936"
       },
       {
-        "path": "public/assets/fleet/chatgpt-art/source/mac-team-worker-actions-r1.png",
+        "path": "assets/fleet-source/chatgpt-art/source/mac-team-worker-actions-r1.png",
         "sha256": "8881f03f44ed553684d85c0018791ba4035214a64b62203feca6c2504b0323d8"
       },
       {
-        "path": "public/assets/fleet/chatgpt-art/source/mini-team-worker-actions-r1.png",
+        "path": "assets/fleet-source/chatgpt-art/source/mini-team-worker-actions-r1.png",
         "sha256": "38adeba990e8621662965d9f90758f4ac60f893166f95a776158f4e0af546920"
       }
     ],
-    "styleReference": "public/assets/fleet/references/user-approved-ai-office-ops.jpg",
+    "styleReference": "assets/fleet-source/references/user-approved-ai-office-ops.jpg",
     "styleReferenceSha256": "7b0113c2116b920431422af16639036decae51d78913a0ef7052fe9666d96c03"
   },
   "exportContract": {
@@ -62,20 +62,20 @@
   },
   "assets": [
     {
-      "path": "public/assets/fleet/company/company-worker-actions-qa.png",
+      "path": "assets/fleet-source/company-qa/company-worker-actions-qa.png",
       "sha256": "b57369c961d9db302077bf53bb07d6de4edf4b2719bb78b5f0826bd2744f2c1a"
     },
     {
-      "path": "public/assets/fleet/company/company-worker-silhouettes-qa.png",
+      "path": "assets/fleet-source/company-qa/company-worker-silhouettes-qa.png",
       "sha256": "0d3a8c247be96f0bdc3005a32c11e19fa63fbe8965c051f8fc6e2110495d7a9d"
     },
     {
-      "path": "public/assets/fleet/company/company-worker-walk-qa.gif",
+      "path": "assets/fleet-source/company-qa/company-worker-walk-qa.gif",
       "sha256": "30272bc7c09a5115ce35c4887ccbf0361e6eab4502a852b17ca03cf32623f578"
     },
     {
       "path": "public/assets/fleet/company/worker-builder-mini-lpc.json",
-      "sha256": "ab743a6322df24eec64b6a152a0bf737108346d0e9aefa16e093b0ef4f2212cb"
+      "sha256": "7812523f613a82b738a9ab7f4e449ca5d20ef1cb61d12fbbbf27e65cfa0ab902"
     },
     {
       "path": "public/assets/fleet/company/worker-builder-mini-lpc.png",
@@ -83,7 +83,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-codex-ice-lpc.json",
-      "sha256": "f19d9a02a1489b76304e23aca45fd3a35e4148d8366d3afc7151dfe5fcc6e14e"
+      "sha256": "90dfd31e0c16992bf917e7880a1399a2d3c334ddcb74c9ce30c40d8094a1631a"
     },
     {
       "path": "public/assets/fleet/company/worker-codex-ice-lpc.png",
@@ -91,7 +91,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-codex-mac-lpc.json",
-      "sha256": "b29dcf24e93a6231cb1d63f490dac540fcd316daa882012defb87893f4aa0a00"
+      "sha256": "9910ed4c3d07f429b958f44c32526fbad7d319aeb67f4d2252d9cc56ee1c1a52"
     },
     {
       "path": "public/assets/fleet/company/worker-codex-mac-lpc.png",
@@ -99,7 +99,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-ice-lpc.json",
-      "sha256": "56b2afd6bbb1abbfdcbe6b59b2ca02ba67b8ddd537117749664f57ce0783dd16"
+      "sha256": "768eaa404b81e5ce916c9cddf1dbbb49fa4d9041647bf73091a6ddd556e151ea"
     },
     {
       "path": "public/assets/fleet/company/worker-ice-lpc.png",
@@ -107,7 +107,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-ice-page-ops-lpc.json",
-      "sha256": "fd273f2e4b30ee2e5903ab27fb899cef96a626e23dceef5165731bfa9f9d091c"
+      "sha256": "14e04afc33e8768c5a9cc83aef3e8951bff6e5f1bc6a87294ad0b2b3c91a8d9a"
     },
     {
       "path": "public/assets/fleet/company/worker-ice-page-ops-lpc.png",
@@ -115,7 +115,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-km-mini-lpc.json",
-      "sha256": "c297c08f61772971929a8d4125ac247d9ed686975e6d114c6d083adb4150df0f"
+      "sha256": "1ea0ce9eff01eb28bb4e755aabc6636d1f8ecfe58be56a4c7e6c377bc532b169"
     },
     {
       "path": "public/assets/fleet/company/worker-km-mini-lpc.png",
@@ -123,7 +123,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-mac-pm-lpc.json",
-      "sha256": "308321d1b4ac5a9821768724d911d7eae546dc3122bd1370aea970f7fcb55b61"
+      "sha256": "d8ffd799d635324c0f15b99cbbf62e166e4b46cdd36a58792a39f258a23271f4"
     },
     {
       "path": "public/assets/fleet/company/worker-mac-pm-lpc.png",
@@ -131,7 +131,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-mini-lpc.json",
-      "sha256": "bee9a58f10e73182eef08543e1e83191b3b4aa996e2c03e0fb3d4864f8219376"
+      "sha256": "c610eee966523d721b9d7850b70cd45fee92fc706e106df52381bc1fd67bb7e0"
     },
     {
       "path": "public/assets/fleet/company/worker-mini-lpc.png",
@@ -139,7 +139,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-ollama-mac-lpc.json",
-      "sha256": "bdf086abf0256d9d1e41a9bdc789371efef9dd7a9d5b99a301c6b11a55aa19ad"
+      "sha256": "b71d28b6d651a20f6fa2d8305fd9a4d7dd8826acae97e22d9b04da33e1acdb1c"
     },
     {
       "path": "public/assets/fleet/company/worker-ollama-mac-lpc.png",
@@ -147,7 +147,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-qa-mini-lpc.json",
-      "sha256": "66ed5a3d0658e0acd883700c2692b5d3e8549c74812548f39d0fa6705b0fa60e"
+      "sha256": "6d5d11e3f04e16b5562bbfb19bc386e6a9db23ee0f73bf31800aec60c349812f"
     },
     {
       "path": "public/assets/fleet/company/worker-qa-mini-lpc.png",
@@ -155,7 +155,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-researcher-mini-lpc.json",
-      "sha256": "142b9caf7ffc4722a9ae4c1be9e74206c6ce8be3e147e6062fd30219505289a4"
+      "sha256": "598c04c35678a02ac9cb7b0e78bb0bd019e68dbfb1b05974d680187883692384"
     },
     {
       "path": "public/assets/fleet/company/worker-researcher-mini-lpc.png",
@@ -163,7 +163,7 @@
     },
     {
       "path": "public/assets/fleet/company/worker-reviewer-mini-lpc.json",
-      "sha256": "df005276e77c4c6ccfd6628cceac320383025855b09f66111a59bd5dab542786"
+      "sha256": "d5b32e8f86260b8f0f3c82295f9482de97adc9205fabefa12b82a3ca622b93ad"
     },
     {
       "path": "public/assets/fleet/company/worker-reviewer-mini-lpc.png",
