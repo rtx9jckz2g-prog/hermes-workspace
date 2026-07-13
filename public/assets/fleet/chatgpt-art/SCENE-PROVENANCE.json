@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "status": "production-candidate-awaiting-user-scene-review",
+  "provider": "openai-codex",
+  "model": "gpt-image-2-high",
+  "modality": "image-edit-with-style-reference",
+  "oauth": "ChatGPT/Codex OAuth; no separate API key",
+  "source": "public/assets/fleet/chatgpt-art/source/office-master-r1.png",
+  "sourceSha256": "070cd3c79ffc0c74ba0c10afd6860fd8d238b59153fbf978c736058eafd281b0",
+  "styleReference": "public/assets/fleet/references/user-approved-ai-office-ops.jpg",
+  "styleReferenceSha256": "7b0113c2116b920431422af16639036decae51d78913a0ef7052fe9666d96c03",
+  "builder": "scripts/build_chatgpt_fleet_scene.py",
+  "output": "public/assets/fleet/chatgpt-art/fleet-office-chatgpt-bg.png",
+  "outputSha256": "1ac5efd2f2dfb890599c0371308a6b5bef94ed153d8b510c7aca9a684eb35f49",
+  "size": [
+    1240,
+    720
+  ],
+  "paletteBudget": 128,
+  "runtimeOwnership": [
+    "text",
+    "workers",
+    "tasks",
+    "status",
+    "selection",
+    "animation"
+  ]
+}

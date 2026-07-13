@@ -55,25 +55,25 @@ const NODE_TEXT_COLORS: Record<FleetNodeId, string> = {
 }
 const POSITIONS: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
   mini: [
-    { x: 335, y: 205 },
-    { x: 425, y: 205 },
-    { x: 335, y: 274 },
-    { x: 425, y: 274 },
-    { x: 274, y: 247 },
-    { x: 486, y: 247 },
+    { x: 275, y: 178 },
+    { x: 350, y: 178 },
+    { x: 425, y: 178 },
+    { x: 500, y: 178 },
+    { x: 310, y: 260 },
+    { x: 465, y: 260 },
   ],
   'mac-studio': [
-    { x: 795, y: 205 },
-    { x: 885, y: 205 },
-    { x: 795, y: 274 },
-    { x: 885, y: 274 },
-    { x: 966, y: 245 },
+    { x: 745, y: 185 },
+    { x: 850, y: 185 },
+    { x: 960, y: 235 },
+    { x: 745, y: 265 },
+    { x: 865, y: 265 },
   ],
   ice: [
-    { x: 584, y: 575 },
-    { x: 680, y: 575 },
-    { x: 746, y: 635 },
-    { x: 506, y: 635 },
+    { x: 500, y: 525 },
+    { x: 620, y: 525 },
+    { x: 745, y: 525 },
+    { x: 620, y: 610 },
   ],
 }
 
@@ -144,7 +144,7 @@ export default function FleetGame({
         preload() {
           this.load.image(
             'fleet-lpc-bg',
-            '/assets/fleet/production-art/fleet-office-production-bg.png',
+            '/assets/fleet/chatgpt-art/fleet-office-chatgpt-bg.png',
           )
           this.load.spritesheet(
             'lpc-male',
@@ -162,6 +162,11 @@ export default function FleetGame({
               frameHeight: 64,
             },
           )
+          this.load.spritesheet(
+            'mini-robot',
+            '/assets/fleet/lpc/mini-robot.png',
+            { frameWidth: 64, frameHeight: 64 },
+          )
           for (const texture of COMPANY_WORKER_TEXTURES) {
             this.load.spritesheet(
               texture,
@@ -175,6 +180,7 @@ export default function FleetGame({
           this.add.image(0, 0, 'fleet-lpc-bg').setOrigin(0)
           this.createLpcAnimations('lpc-male')
           this.createLpcAnimations('lpc-sara')
+          this.createLpcAnimations('mini-robot')
           COMPANY_WORKER_TEXTURES.forEach((texture) =>
             this.createLpcAnimations(texture),
           )
@@ -201,6 +207,36 @@ export default function FleetGame({
             label.setResolution(2)
           }
 
+          const addCentered = (
+            x: number,
+            y: number,
+            value: string,
+            color = '#eef1e2',
+            size = 10,
+          ) => {
+            const label = this.add.text(x, y, value, {
+              fontFamily: 'monospace',
+              fontSize: `${size}px`,
+              color,
+              fontStyle: 'bold',
+            })
+            label.setOrigin(0.5).setResolution(2)
+          }
+
+          const banner = (
+            x: number,
+            y: number,
+            width: number,
+            fill: number,
+            border: number,
+          ) => {
+            const graphics = this.add.graphics()
+            graphics.fillStyle(fill, 0.9)
+            graphics.lineStyle(2, border, 0.95)
+            graphics.fillRoundedRect(x, y, width, 28, 4)
+            graphics.strokeRoundedRect(x, y, width, 28, 4)
+          }
+
           add(24, 24, 'AI FLEET OFFICE', '#ecebd0', 16, true)
           add(24, 46, 'COMPANY TEAM ROSTER', '#5bbea5', 9)
           add(24, 404, 'TASK ACTIVITY', '#efbe57', 11, true)
@@ -209,9 +245,12 @@ export default function FleetGame({
           add(1086, 370, 'CURRENT TASK', '#efbe57', 11, true)
           add(1086, 550, 'CAPABILITIES', '#6dcab2', 11, true)
 
-          add(231, 54, 'MINI · MACBOOK', '#f8ebc9', 11, true)
-          add(791, 54, 'MAC STUDIO · BUILD LAB', '#f8ebc9', 11, true)
-          add(456, 405, 'ICE · WINDOWS OPS', '#f8ebc9', 11, true)
+          banner(210, 38, 350, 0x173b3d, 0x66d9d1)
+          banner(680, 38, 350, 0x17334a, 0x5ca8e8)
+          banner(350, 388, 540, 0x33204f, 0xc17cf0)
+          addCentered(385, 52, 'MINI · MACBOOK · REVIEW', '#fff2cf', 11)
+          addCentered(855, 52, 'MAC STUDIO · BUILD LAB', '#e8f5ff', 11)
+          addCentered(620, 402, 'ICE · WINDOWS · PAGE OPS', '#f3e6ff', 11)
           add(341, 148, 'REVIEW BOARD', '#b9d8d4', 8)
           add(818, 138, 'BUILD MATRIX', '#b9d8d4', 8)
           add(578, 520, 'PAGE OPS', '#b9d8d4', 8)
@@ -232,9 +271,7 @@ export default function FleetGame({
           this.drawUi()
         }
 
-        private createLpcAnimations(
-          texture: Exclude<CompanyWorkerTexture, 'mini-robot'>,
-        ) {
+        private createLpcAnimations(texture: CompanyWorkerTexture) {
           for (const [direction, row] of Object.entries(WALK_ROWS)) {
             const key = `${texture}-walk-${direction}`
             if (this.anims.exists(key)) continue
@@ -405,11 +442,13 @@ export default function FleetGame({
           )
 
           const previewTexture = this.resolveTexture(companyWorkerTexture(agent))
-          const preview =
-            previewTexture === 'mini-robot'
-              ? this.add.image(1144, 108, 'mini-robot')
-              : this.add.sprite(1144, 108, previewTexture, WALK_ROWS.down * 13)
-          preview.setScale(1.15)
+          const preview = this.add.sprite(
+            1144,
+            108,
+            previewTexture,
+            WALK_ROWS.down * 13,
+          )
+          preview.setScale(1.35)
           this.track(preview)
 
           const rows: Array<[string, string]> = [
@@ -503,10 +542,22 @@ export default function FleetGame({
           }
 
           const texture = this.resolveTexture(companyWorkerTexture(agent))
-          const sprite =
-            texture === 'mini-robot'
-              ? this.add.image(0, 0, texture)
-              : this.add.sprite(0, 0, texture, WALK_ROWS.down * 13)
+          const ring = this.add.ellipse(
+            0,
+            20,
+            42,
+            14,
+            NODE_COLORS[agent.nodeId],
+            0.3,
+          )
+          ring.setStrokeStyle(2, NODE_COLORS[agent.nodeId], 0.9)
+          const sprite = this.add.sprite(
+            0,
+            0,
+            texture,
+            WALK_ROWS.down * 13,
+          )
+          sprite.setScale(1.18)
           sprite.setOrigin(0.5, 0.82)
           const name = this.add
             .text(0, 27, displayName(agent.label, 14), {
@@ -527,7 +578,7 @@ export default function FleetGame({
           )
           dot.setStrokeStyle(2, 0x13202a)
           const container = this.add
-            .container(target.x, target.y, [sprite, dot, name])
+            .container(target.x, target.y, [ring, sprite, dot, name])
             .setSize(66, 72)
             .setInteractive({ useHandCursor: true })
           container.on('pointerdown', () => onSelectRef.current(agent.id))
@@ -563,7 +614,6 @@ export default function FleetGame({
           if (reducedMotionRef.current) return
 
           if (
-            visual.texture !== 'mini-robot' &&
             visual.activity === 'walking' &&
             'play' in visual.sprite
           ) {

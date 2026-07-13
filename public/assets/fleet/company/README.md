@@ -1,29 +1,31 @@
 # Company AI Board worker sprites
 
-Generated deterministically with the current Pixel Art Studio tall-tactical workflow:
+Production sprites use a hybrid workflow:
+
+1. **ChatGPT/Codex OAuth + `gpt-image-2-high`** creates the original seven-role identity master and exact 7×4 directional turnaround.
+2. **Pixel Art Studio** pinned at `f8c246635c4621a6c2b427833149afdc3dc3c719` performs deterministic block recovery, alpha hardening, despeckling, color dedupe, dehalo and palette reduction.
+3. `scripts/build_company_worker_sprites.py` crops the master into 64×64 LPC cells and emits 21 role/team atlases.
+4. Runtime animation plays only when actual telemetry says `walking`; idle workers remain truthful and still.
 
 ```bash
 python3 scripts/build_company_worker_sprites.py
 python3 scripts/validate_company_asset_manifest.py
 ```
 
-## Upstream tool provenance
+## Runtime contract
 
-- Pixel Art Studio: https://github.com/Gamezxz/pixel-art-studio
-- Pinned source commit: `f8c246635c4621a6c2b427833149afdc3dc3c719`
-- Tool license: MIT, copyright 2026 Gamezxz
-- Vendored subset and license: `scripts/vendor/pixel_art_studio/`
+- 64×64 cells; 832×1344 LPC atlas.
+- Walk rows: up 8, left 9, down 10, right 11.
+- Standing frame: first frame of each walk row.
+- Seven distinct role identities: Senior PM, PM, Developer, Reviewer, QA, Researcher and Ops.
+- Only worker ID `mini` uses the dedicated cream-cyan ChatGPT Mini mascot.
+- Team placement comes from Board truth; no activity is invented.
 
-The artwork is original to the Company AI Board. The current workflow follows the linked studio rules: silhouette-first construction, 48–64px tall-tactical 4–5-head anatomy, fixed palettes, one-source cel shading, explicit paired anatomy, three visual review passes, parametric LPC movement and deterministic rebuilds. No upstream example pixels or third-party LPC artwork are copied.
+## QA evidence
 
-## Outputs
+- `company-worker-sprites-qa.png`
+- `company-worker-silhouettes-qa.png`
+- `company-worker-walk-qa.gif`
+- `ASSET-PROVENANCE.json`
 
-- `<team>-<role>-lpc.png` plus matching `.json` atlas metadata for each of three teams and seven canonical roles.
-- `company-worker-sprites-qa.png` — enlarged down-facing color/contact sheet.
-- `company-worker-silhouettes-qa.png` — color-free silhouette gate.
-- `company-worker-walk-qa.gif` — all seven roles walking together for pivot/pop/prop QA.
-- `ASSET-PROVENANCE.json` — machine-readable source pin, workflow, hashes and QA state.
-
-Roles are `senior-pm`, `pm`, `developer`, `reviewer`, `qa`, `researcher`, and `ops`. Each role has a structural silhouette and prop rather than a palette-only cue: approval coat/clipboard, field jacket/headset tablet, hoodie/laptop pack, high collar/diff lens, hazard vest/scanner wand, long coat/source book, or utility rig/status console. Team palettes provide a secondary cue only. Mini remains the dedicated runtime robot mascot.
-
-Each sheet is 832×1344 with 64×64 LPC cells. The production candidate populates frame 0 standing idle and frames 1–8 of the four-direction walk cycle. Runtime animation is only played when truthful telemetry reports `walking`; idle agents remain still.
+Pixel Art Studio is MIT licensed; see `scripts/vendor/pixel_art_studio/LICENSE`.

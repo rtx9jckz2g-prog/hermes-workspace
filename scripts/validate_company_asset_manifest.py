@@ -56,7 +56,10 @@ def main() -> None:
         for path in ASSET_DIR.iterdir()
         if path.is_file() and path.name not in IGNORED
     }
-    manifested = set(by_path)
+    manifested = {
+        path for path in by_path
+        if path.startswith("public/assets/fleet/company/")
+    }
     if public_files != manifested:
         fail(f"coverage mismatch missing={sorted(public_files - manifested)} extra={sorted(manifested - public_files)}")
 

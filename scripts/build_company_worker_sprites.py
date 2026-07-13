@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Build production tall-tactical Company AI Board worker sprites.
+"""Build ChatGPT/Codex character masters into deterministic LPC atlases.
 
-Uses the pinned Pixel Art Studio workflow: silhouette-first 48–64px anatomy,
-fixed palettes, parametric LPC movement, contact/silhouette review, and
-reproducible exports. Every character pixel is original and deterministic.
+Concept and turnaround masters are generated with gpt-image-2-high using the
+user-approved AI Office style reference. Pixel Art Studio is then used for
+pixel recovery, alpha hardening, despeckling, color dedupe, palette reduction,
+inspection and export. Runtime animation is deliberately conservative and is
+only played when real telemetry reports ``walking``.
 """
 
 from __future__ import annotations
@@ -11,432 +13,337 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from collections import deque
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ROOT / "scripts" / "vendor" / "pixel_art_studio"
+VENDOR = ROOT / "scripts/vendor/pixel_art_studio"
 sys.path.insert(0, str(VENDOR))
-
-from lpc import ACTIONS, DIRS, LPCSheet  # noqa: E402
 from pixelstudio import Sprite  # noqa: E402
 
-OUTPUT = ROOT / "public" / "assets" / "fleet" / "company"
-UPSTREAM_COMMIT = "f8c246635c4621a6c2b427833149afdc3dc3c719"
-ROLES = (
-    "senior-pm",
-    "pm",
-    "developer",
-    "reviewer",
-    "qa",
-    "researcher",
-    "ops",
-)
-TEAM_STYLES = {
-    "mini": {
-        "skin_d": "#a9785d", "skin": "#d6a47e", "skin_l": "#f0caa0",
-        "hair": "#183342", "ink": "#101f2b", "cloth_d": "#627d7d",
-        "cloth": "#d8d3bb", "cloth_l": "#f4edcf", "accent": "#49d2de",
-        "badge": "#ffd66b",
-    },
-    "mac-studio": {
-        "skin_d": "#986a50", "skin": "#c9936e", "skin_l": "#e8b890",
-        "hair": "#26342f", "ink": "#14221e", "cloth_d": "#28503f",
-        "cloth": "#407b62", "cloth_l": "#69a783", "accent": "#60d192",
-        "badge": "#d3f6dc",
-    },
-    "ice": {
-        "skin_d": "#9d7058", "skin": "#cf9877", "skin_l": "#e9bd99",
-        "hair": "#31284a", "ink": "#1c1730", "cloth_d": "#4b376e",
-        "cloth": "#73569d", "cloth_l": "#a17dcc", "accent": "#b48def",
-        "badge": "#f0ddff",
-    },
-}
-ROLE_LABELS = {
-    "senior-pm": "SENIOR PM · approval coat + clipboard",
-    "pm": "PM · field jacket + headset tablet",
-    "developer": "DEVELOPER · hoodie + laptop pack",
-    "reviewer": "REVIEWER · high collar + diff lens",
-    "qa": "QA · hazard vest + scanner wand",
-    "researcher": "RESEARCHER · long coat + source book",
-    "ops": "OPS · utility rig + status console",
-}
-
-
-def role_palette(style: dict[str, str]) -> list[str]:
-    return list(dict.fromkeys([*style.values(), "#11151b", "#263342", "#f5f0db", "#ef9858"]))
-
-
-def direction_sign(direction: str) -> int:
-    return -1 if direction == "left" else 1
-
-
-def draw_legs(s: Sprite, direction: str, frame: int, style: dict[str, str]) -> int:
-    """Tall-tactical 4–5-head anatomy with contact/passing walk key poses."""
-    stride = (0, -3, -4, -2, 0, 3, 4, 2, 0)[frame]
-    bob = -1 if frame in (3, 7) else 0
-    if direction in ("up", "down"):
-        left_dx, right_dx = stride // 2, -stride // 2
-        left_y, right_y = max(0, stride // 2), max(0, -stride // 2)
-    else:
-        sign = direction_sign(direction)
-        left_dx, right_dx = sign * stride // 2, -sign * stride // 2
-        left_y, right_y = max(0, stride // 2), max(0, -stride // 2)
-
-    # Far leg first; elongated thighs/shins and oversized tactical boots.
-    s.polygon([(25 + right_dx, 36 + bob), (31 + right_dx, 36 + bob),
-               (30 + right_dx, 51 + right_y), (34 + right_dx, 55 + right_y),
-               (33 + right_dx, 58), (25 + right_dx, 58)], style["ink"])
-    s.polygon([(26 + right_dx, 38 + bob), (29 + right_dx, 38 + bob),
-               (28 + right_dx, 52 + right_y), (31 + right_dx, 55 + right_y),
-               (27 + right_dx, 56), (24 + right_dx, 53 + right_y)], style["cloth_d"])
-    s.polygon([(16 + left_dx, 36 + bob), (23 + left_dx, 36 + bob),
-               (21 + left_dx, 52 + left_y), (16 + left_dx, 55 + left_y),
-               (15 + left_dx, 58), (24 + left_dx, 58)], style["ink"])
-    s.polygon([(18 + left_dx, 38 + bob), (21 + left_dx, 38 + bob),
-               (20 + left_dx, 52 + left_y), (17 + left_dx, 55 + left_y),
-               (22 + left_dx, 56), (24 + left_dx, 53 + left_y)], style["cloth"])
-    return bob
-
-
-def draw_torso(s: Sprite, role: str, bob: int, style: dict[str, str]) -> None:
-    ink, dark, cloth, light = style["ink"], style["cloth_d"], style["cloth"], style["cloth_l"]
-    if role in {"senior-pm", "researcher"}:  # long asymmetric coat silhouette
-        s.polygon([(15, 20 + bob), (31, 20 + bob), (35, 39 + bob),
-                   (29, 46 + bob), (24, 40 + bob), (19, 46 + bob),
-                   (12, 39 + bob)], ink)
-        s.polygon([(17, 22 + bob), (29, 22 + bob), (32, 38 + bob),
-                   (27, 42 + bob), (23, 37 + bob), (20, 42 + bob),
-                   (15, 38 + bob)], cloth)
-        s.polygon([(17, 22 + bob), (22, 22 + bob), (21, 39 + bob),
-                   (17, 41 + bob), (15, 37 + bob)], light)
-        if role == "senior-pm":
-            s.polygon([(13, 21 + bob), (24, 19 + bob), (25, 25 + bob),
-                       (16, 29 + bob)], style["badge"])
-        else:
-            s.line(17, 24 + bob, 29, 42 + bob, style["accent"])
-    elif role == "developer":  # hoodie + squared backpack changes silhouette
-        s.rect(10, 22 + bob, 16, 38 + bob, ink)
-        s.rect(12, 23 + bob, 18, 36 + bob, dark)
-        s.polygon([(15, 20 + bob), (31, 20 + bob), (34, 37 + bob),
-                   (29, 41 + bob), (17, 41 + bob), (12, 37 + bob)], ink)
-        s.polygon([(17, 22 + bob), (29, 22 + bob), (31, 36 + bob),
-                   (27, 39 + bob), (18, 39 + bob), (15, 36 + bob)], cloth)
-        s.polygon([(17, 20 + bob), (23, 17 + bob), (30, 21 + bob),
-                   (27, 25 + bob), (19, 25 + bob)], dark)
-    elif role == "qa":  # angular safety vest and broad utility belt
-        s.polygon([(14, 20 + bob), (32, 20 + bob), (35, 38 + bob),
-                   (29, 42 + bob), (17, 42 + bob), (11, 38 + bob)], ink)
-        s.polygon([(16, 22 + bob), (30, 22 + bob), (32, 37 + bob),
-                   (28, 39 + bob), (18, 39 + bob), (14, 37 + bob)], dark)
-        s.polygon([(16, 22 + bob), (20, 22 + bob), (23, 34 + bob),
-                   (26, 22 + bob), (30, 22 + bob), (27, 38 + bob),
-                   (19, 38 + bob)], style["badge"])
-        s.rect(14, 35 + bob, 32, 39 + bob, ink)
-        s.rect(18, 36 + bob, 28, 38 + bob, style["accent"])
-    elif role == "reviewer":  # narrow severe waist + high split collar
-        s.polygon([(14, 19 + bob), (32, 19 + bob), (34, 37 + bob),
-                   (28, 41 + bob), (18, 41 + bob), (12, 37 + bob)], ink)
-        s.polygon([(17, 22 + bob), (29, 22 + bob), (30, 36 + bob),
-                   (26, 39 + bob), (20, 39 + bob), (16, 36 + bob)], cloth)
-        s.polygon([(15, 18 + bob), (21, 20 + bob), (23, 27 + bob),
-                   (25, 20 + bob), (31, 18 + bob), (29, 27 + bob),
-                   (17, 27 + bob)], dark)
-        s.line(23, 27 + bob, 23, 39 + bob, style["accent"])
-    elif role == "ops":  # wide utility rig, side pouches
-        s.polygon([(13, 20 + bob), (33, 20 + bob), (36, 38 + bob),
-                   (30, 42 + bob), (16, 42 + bob), (10, 38 + bob)], ink)
-        s.polygon([(16, 22 + bob), (30, 22 + bob), (33, 36 + bob),
-                   (28, 39 + bob), (18, 39 + bob), (13, 36 + bob)], cloth)
-        s.rect(11, 31 + bob, 16, 39 + bob, dark)
-        s.rect(30, 31 + bob, 35, 39 + bob, dark)
-        s.line(17, 23 + bob, 29, 38 + bob, style["accent"])
-    else:  # PM field jacket
-        s.polygon([(14, 20 + bob), (32, 20 + bob), (35, 38 + bob),
-                   (29, 42 + bob), (17, 42 + bob), (11, 38 + bob)], ink)
-        s.polygon([(16, 22 + bob), (30, 22 + bob), (32, 36 + bob),
-                   (27, 39 + bob), (19, 39 + bob), (14, 36 + bob)], cloth)
-        s.polygon([(16, 22 + bob), (22, 22 + bob), (23, 28 + bob),
-                   (17, 31 + bob)], light)
-        s.line(23, 22 + bob, 23, 39 + bob, style["accent"])
-
-
-def draw_head(s: Sprite, role: str, direction: str, bob: int, style: dict[str, str]) -> None:
-    ink, hair = style["ink"], style["hair"]
-    # Compact 12–13px head above a 54px body: true 4–5-head tall-tactical anatomy.
-    s.rect(21, 14 + bob, 25, 21 + bob, ink)
-    s.rect(22, 14 + bob, 24, 20 + bob, style["skin_d"])
-    s.polygon([(19, 3 + bob), (26, 2 + bob), (30, 5 + bob),
-               (30, 12 + bob), (26, 17 + bob), (21, 17 + bob),
-               (18, 13 + bob), (18, 6 + bob)], ink)
-    s.polygon([(20, 5 + bob), (26, 4 + bob), (28, 6 + bob),
-               (28, 11 + bob), (25, 15 + bob), (21, 15 + bob),
-               (20, 12 + bob)], style["skin"])
-    s.polygon([(20, 5 + bob), (24, 4 + bob), (27, 5 + bob),
-               (24, 7 + bob), (20, 8 + bob)], style["skin_l"])
-
-    if direction == "up":
-        s.polygon([(19, 5 + bob), (23, 2 + bob), (28, 4 + bob),
-                   (29, 12 + bob), (25, 16 + bob), (20, 14 + bob)], hair)
-    else:
-        s.polygon([(19, 5 + bob), (22, 2 + bob), (28, 3 + bob),
-                   (30, 7 + bob), (26, 7 + bob), (24, 10 + bob),
-                   (21, 7 + bob), (19, 10 + bob)], hair)
-        eye_y = 10 + bob
-        if direction == "left":
-            s.px(20, eye_y, ink)
-        elif direction == "right":
-            s.px(27, eye_y, ink)
-        else:
-            s.px(21, eye_y, ink)
-            s.px(26, eye_y, ink)
-            s.px(22, eye_y, style["accent"])
-
-    # Job-defining head silhouette remains outside the compact skull mass.
-    if role == "pm":
-        ear_x = 16 if direction != "right" else 30
-        s.rect(ear_x, 6 + bob, ear_x + 1, 13 + bob, style["accent"])
-        s.line(ear_x + 1, 12 + bob, ear_x + (5 if direction != "right" else -4), 15 + bob, style["accent"])
-    elif role == "developer":
-        s.polygon([(17, 5 + bob), (23, 0 + bob), (31, 5 + bob),
-                   (28, 9 + bob), (20, 9 + bob)], style["cloth_d"])
-    elif role == "reviewer":
-        s.line(18, 9 + bob, 29, 9 + bob, style["badge"])
-        s.rect(19, 8 + bob, 22, 11 + bob, ink)
-        s.rect(25, 8 + bob, 28, 11 + bob, ink)
-    elif role == "qa":
-        s.polygon([(17, 5 + bob), (23, 1 + bob), (31, 5 + bob),
-                   (29, 8 + bob), (19, 8 + bob)], style["badge"])
-        s.rect(21, 3 + bob, 27, 4 + bob, style["accent"])
-    elif role == "researcher":
-        s.rect(19, 8 + bob, 22, 11 + bob, ink)
-        s.rect(25, 8 + bob, 28, 11 + bob, ink)
-        s.line(22, 9 + bob, 25, 9 + bob, style["badge"])
-    elif role == "ops":
-        s.rect(16, 5 + bob, 18, 14 + bob, style["accent"])
-        s.rect(29, 5 + bob, 31, 14 + bob, style["accent"])
-        s.line(30, 13 + bob, 26, 16 + bob, style["accent"])
-    elif role == "senior-pm":
-        s.line(19, 3 + bob, 28, 1 + bob, style["badge"])
-        s.rect(16, 6 + bob, 18, 14 + bob, style["accent"])
-
-
-def draw_arms_and_prop(
-    s: Sprite,
-    role: str,
-    direction: str,
-    frame: int,
-    bob: int,
-    style: dict[str, str],
-) -> None:
-    swing = (0, 2, 4, 2, 0, -2, -4, -2, 0)[frame]
-    # Far and near arm are explicit, not implied by torso color.
-    s.polygon([(13, 22 + bob), (17, 23 + bob), (16, 36 + bob + swing // 2),
-               (12, 41 + bob + swing // 2), (8, 38 + bob + swing // 2),
-               (10, 25 + bob)], style["ink"])
-    s.polygon([(14, 24 + bob), (16, 25 + bob), (14, 36 + bob + swing // 2),
-               (11, 38 + bob + swing // 2), (11, 27 + bob)], style["cloth_d"])
-    s.polygon([(30, 22 + bob), (34, 23 + bob), (38, 37 + bob - swing // 2),
-               (35, 42 + bob - swing // 2), (31, 39 + bob - swing // 2),
-               (30, 26 + bob)], style["ink"])
-    s.polygon([(31, 24 + bob), (33, 25 + bob), (36, 36 + bob - swing // 2),
-               (34, 39 + bob - swing // 2), (32, 36 + bob), (32, 27 + bob)], style["cloth"])
-
-    prop_right = direction != "left"
-    px = 36 if prop_right else 4
-    py = 29 + bob
-    sign = 1 if prop_right else -1
-    ink, screen = "#11151b", "#263342"
-    if role == "senior-pm":
-        s.polygon([(px, py), (px + sign * 8, py - 2), (px + sign * 9, py + 11),
-                   (px + sign, py + 12)], ink)
-        s.rect(min(px + sign * 2, px + sign * 7), py, max(px + sign * 2, px + sign * 7), py + 9, style["badge"])
-        s.rect(min(px + sign * 3, px + sign * 6), py + 2, max(px + sign * 3, px + sign * 6), py + 7, screen)
-    elif role == "pm":
-        s.polygon([(px - sign * 1, py + 2), (px + sign * 9, py),
-                   (px + sign * 10, py + 8), (px, py + 10)], ink)
-        s.rect(min(px + sign, px + sign * 8), py + 2, max(px + sign, px + sign * 8), py + 7, style["badge"])
-        s.line(px + sign * 2, py + 4, px + sign * 7, py + 4, style["accent"])
-    elif role == "developer":
-        s.polygon([(px - sign * 2, py + 2), (px + sign * 11, py - 1),
-                   (px + sign * 12, py + 9), (px - sign, py + 11)], ink)
-        s.rect(min(px + sign, px + sign * 10), py + 1, max(px + sign, px + sign * 10), py + 7, style["accent"])
-        s.rect(min(px + sign * 3, px + sign * 8), py + 3, max(px + sign * 3, px + sign * 8), py + 6, screen)
-    elif role == "reviewer":
-        s.circle(px + sign * 5, py + 4, 5, ink)
-        s.circle(px + sign * 5, py + 4, 3, style["badge"])
-        s.px(px + sign * 5, py + 3, style["accent"])
-        s.line(px + sign * 8, py + 8, px + sign * 13, py + 14, ink)
-    elif role == "qa":
-        s.rect(min(px + sign * 2, px + sign * 6), py, max(px + sign * 2, px + sign * 6), py + 12, ink)
-        s.rect(min(px + sign * 3, px + sign * 5), py + 2, max(px + sign * 3, px + sign * 5), py + 8, style["accent"])
-        s.line(px + sign * 5, py, px + sign * 11, py - 8, style["badge"])
-        s.px(px + sign * 11, py - 9, style["accent"])
-    elif role == "researcher":
-        s.polygon([(px - sign * 2, py + 1), (px + sign * 5, py - 2),
-                   (px + sign * 12, py + 1), (px + sign * 10, py + 10),
-                   (px + sign * 4, py + 7), (px, py + 10)], ink)
-        s.polygon([(px, py + 1), (px + sign * 5, py), (px + sign * 5, py + 7),
-                   (px + sign, py + 8)], style["badge"])
-        s.polygon([(px + sign * 6, py), (px + sign * 11, py + 2),
-                   (px + sign * 9, py + 8), (px + sign * 6, py + 7)], style["cloth_l"])
-    else:
-        s.polygon([(px - sign, py), (px + sign * 10, py - 1),
-                   (px + sign * 11, py + 10), (px, py + 11)], ink)
-        s.rect(min(px + sign, px + sign * 9), py + 1, max(px + sign, px + sign * 9), py + 8, screen)
-        for dx, color in ((3, style["accent"]), (6, style["badge"])):
-            s.rect(px + sign * dx, py + 3, px + sign * dx, py + 5, color)
-
-
-def draw_worker(team: str, role: str, direction: str, frame: int) -> Image.Image:
-    style = TEAM_STYLES[team]
-    s = Sprite(52, 60, palette=role_palette(style))
-    bob = draw_legs(s, direction, frame, style)
-    draw_torso(s, role, bob, style)
-    draw_head(s, role, direction, bob, style)
-    draw_arms_and_prop(s, role, direction, frame, bob, style)
-    return s.composite(1)
-
-
-def build_sheet(team: str, role: str) -> tuple[Path, LPCSheet]:
-    sheet = LPCSheet()
-    for direction in DIRS:
-        for frame in range(ACTIONS["walk"]["frames"]):
-            sheet.place("walk", direction, frame, draw_worker(team, role, direction, frame))
-    path = OUTPUT / f"{team}-{role}-lpc.png"
-    sheet.save(path)
-    return path, sheet
-
-
-def build_qa(sheets: dict[tuple[str, str], LPCSheet]) -> tuple[Path, Path]:
-    scale, cell, margin, label_h = 3, 192, 18, 30
-    size = (margin * 2 + cell * 3, margin * 2 + (cell + label_h) * 7)
-    canvas = Image.new("RGBA", size, (15, 24, 30, 255))
-    silhouettes = Image.new("RGBA", size, (238, 232, 209, 255))
-    draw = ImageDraw.Draw(canvas)
-    silhouette_draw = ImageDraw.Draw(silhouettes)
-    font = ImageFont.load_default()
-    for column, team in enumerate(TEAM_STYLES):
-        draw.text((margin + column * cell + 8, 4), team.upper(), fill=TEAM_STYLES[team]["accent"], font=font)
-        silhouette_draw.text((margin + column * cell + 8, 4), team.upper(), fill="#2a2530", font=font)
-        for row, role in enumerate(ROLES):
-            frame = sheets[(team, role)].cell("walk", "down", 0)
-            preview = frame.resize((cell, cell), Image.Resampling.NEAREST)
-            alpha = preview.getchannel("A")
-            silhouette = Image.new("RGBA", preview.size, (31, 25, 36, 255))
-            silhouette.putalpha(alpha)
-            x, y = margin + column * cell, margin + row * (cell + label_h)
-            canvas.alpha_composite(preview, (x, y))
-            silhouettes.alpha_composite(silhouette, (x, y))
-            draw.text((x + 4, y + cell + 6), ROLE_LABELS[role], fill="#cbd8d2", font=font)
-            silhouette_draw.text((x + 4, y + cell + 6), role.upper(), fill="#2a2530", font=font)
-    contact_path = OUTPUT / "company-worker-sprites-qa.png"
-    silhouette_path = OUTPUT / "company-worker-silhouettes-qa.png"
-    canvas.save(contact_path)
-    silhouettes.save(silhouette_path)
-    return contact_path, silhouette_path
-
-
-def build_walk_qa(sheets: dict[tuple[str, str], LPCSheet]) -> Path:
-    cell, label_h = 128, 24
-    frames: list[Image.Image] = []
-    font = ImageFont.load_default()
-    for frame_index in range(ACTIONS["walk"]["frames"]):
-        canvas = Image.new("RGBA", (cell * len(ROLES), cell + label_h), (15, 24, 30, 255))
-        draw = ImageDraw.Draw(canvas)
-        for index, role in enumerate(ROLES):
-            cel = sheets[("mini", role)].cell("walk", "down", frame_index)
-            cel = cel.resize((cell, cell), Image.Resampling.NEAREST)
-            canvas.alpha_composite(cel, (index * cell, 0))
-            draw.text((index * cell + 4, cell + 6), role.upper(), fill="#cbd8d2", font=font)
-        frames.append(canvas)
-    path = OUTPUT / "company-worker-walk-qa.gif"
-    frames[0].save(
-        path,
-        save_all=True,
-        append_images=frames[1:],
-        duration=90,
-        loop=0,
-        disposal=2,
-    )
-    return path
+OUT = ROOT / "public/assets/fleet/company"
+SOURCE_DIR = ROOT / "public/assets/fleet/chatgpt-art/source"
+TURNAROUND = SOURCE_DIR / "character-turnaround-r2.png"
+CAST_MASTER = SOURCE_DIR / "character-cast-master-r1.png"
+MINI_TURNAROUND = SOURCE_DIR / "mini-mascot-turnaround-r1.png"
+STYLE_REFERENCE = ROOT / "public/assets/fleet/references/user-approved-ai-office-ops.jpg"
+UPSTREAM = "f8c246635c4621a6c2b427833149afdc3dc3c719"
+ROLES = ["senior-pm", "pm", "developer", "reviewer", "qa", "researcher", "ops"]
+TEAMS = ["mini", "mac-studio", "ice"]
+# LPC row order: up, left, down, right. Turnaround rows: down, left, up, right.
+ROW_MAP = {"up": 2, "left": 1, "down": 0, "right": 3}
+DIRECTIONS = ["up", "left", "down", "right"]
+CELL = 64
+ATLAS_COLS = 13
+ATLAS_ROWS = 21
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write_manifest(paths: list[Path]) -> None:
-    assets = [{"path": str(path.relative_to(ROOT)), "sha256": sha256(path)} for path in sorted(paths)]
-    manifest = {
-        "schemaVersion": 1,
-        "assetSet": "company-ai-board-tall-tactical-role-sprites",
-        "status": "production-candidate-awaiting-user-approval",
-        "generator": {
-            "path": "scripts/build_company_worker_sprites.py",
-            "sha256": sha256(Path(__file__)),
-            "command": "python3 scripts/build_company_worker_sprites.py",
-        },
-        "tool": {
-            "name": "Pixel Art Studio vendored subset",
-            "upstream": "https://github.com/Gamezxz/pixel-art-studio",
-            "commit": UPSTREAM_COMMIT,
-            "license": "MIT",
-            "workflow": "silhouette-first -> color masses -> one-source cel shade -> details -> see/critique/fix",
-        },
-        "artwork": {
-            "origin": "Original deterministic Minisoft Company AI Board pixel artwork",
-            "copiedUpstreamExamples": False,
-            "proprietaryReferencePixelsCopied": False,
-            "aiImageGenerationUsed": False,
-            "proportionPreset": "tall-tactical 48-64px, 4-5-head anatomy",
-            "referencePolicy": "Current Pixel Art Studio construction rules and LPC layout only; no copied example pixels",
-        },
-        "layout": {
-            "cell": [64, 64], "sheet": [832, 1344], "directions": list(DIRS),
-            "walkFrames": ACTIONS["walk"]["frames"], "roles": list(ROLES),
-            "teams": list(TEAM_STYLES), "nativeCharacterCanvas": [52, 60],
-        },
-        "exportContract": {
-            "cell": [64, 64],
-            "atlas": "LPC four-direction rows; 13 columns per row",
-            "anchor": [0.5, 0.82], "zOrder": "feet-y sorting; runtime UI above sprites",
-            "collision": "32x16 feet box", "rendering": "nearest-neighbor; integer scale; no antialiasing",
-        },
-        "assets": assets,
-        "qa": {
-            "requiredVisualPasses": 3,
-            "deterministicRebuildCompared": True,
-            "technicalQa": "passed",
-            "sceneIntegration": "passed-desktop-mobile-reduced-motion-zero-page-errors",
-            "independentArtChecker": "approved",
-            "userVisualApproval": "pending-user-review",
-        },
+def _median(values: list[int]) -> int:
+    values = sorted(values)
+    return values[len(values) // 2]
+
+
+def remove_edge_background(im: Image.Image) -> Image.Image:
+    """Flood-remove the neutral generated backdrop without erasing cream clothes."""
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    px = rgb.load()
+    edge = []
+    step = max(1, min(w, h) // 80)
+    for x in range(0, w, step):
+        edge.extend([px[x, 0], px[x, h - 1]])
+    for y in range(0, h, step):
+        edge.extend([px[0, y], px[w - 1, y]])
+    bg = tuple(_median([c[i] for c in edge]) for i in range(3))
+
+    def is_bg(c: tuple[int, int, int]) -> bool:
+        spread = max(c) - min(c)
+        dist = sum((c[i] - bg[i]) ** 2 for i in range(3)) ** 0.5
+        return spread < 34 and min(c) > 170 and dist < 62
+
+    seen = bytearray(w * h)
+    q: deque[tuple[int, int]] = deque()
+    for x in range(w):
+        q.append((x, 0)); q.append((x, h - 1))
+    for y in range(h):
+        q.append((0, y)); q.append((w - 1, y))
+    while q:
+        x, y = q.popleft()
+        idx = y * w + x
+        if seen[idx] or not is_bg(px[x, y]):
+            continue
+        seen[idx] = 1
+        if x: q.append((x - 1, y))
+        if x + 1 < w: q.append((x + 1, y))
+        if y: q.append((x, y - 1))
+        if y + 1 < h: q.append((x, y + 1))
+
+    out = rgb.convert("RGBA")
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            if seen[y * w + x]:
+                op[x, y] = (0, 0, 0, 0)
+            else:
+                r, g, b, _ = op[x, y]
+                op[x, y] = (r, g, b, 255)
+    return out
+
+
+def crop_grid(master: Image.Image, col: int, row: int, cols: int, rows: int) -> Image.Image:
+    w, h = master.size
+    pad_x = int(w / cols * 0.04)
+    pad_y = int(h / rows * 0.03)
+    x0 = max(0, round(col * w / cols) + pad_x)
+    x1 = min(w, round((col + 1) * w / cols) - pad_x)
+    y0 = max(0, round(row * h / rows) + pad_y)
+    y1 = min(h, round((row + 1) * h / rows) - pad_y)
+    return remove_edge_background(master.crop((x0, y0, x1, y1)))
+
+
+def pixelstudio_clean(im: Image.Image, name: str, max_colors: int = 36) -> Image.Image:
+    tmp = OUT / ".tmp" / f"{name}.png"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    im.save(tmp)
+    # AI pixel clusters are about 3 source pixels each. Pixel Art Studio's
+    # float block recovery is deterministic and robust to gpt-image resampling.
+    sprite = Sprite.from_png(str(tmp), scale=3.0, strip_bg=False)
+    sprite.clean(max_colors=max_colors, dither=False, harden=True,
+                 harden_steps=2, despeckle_min=2, dedupe_tol=8,
+                 dehalo=True, flatten=True)
+    cleaned = sprite.composite().convert("RGBA")
+    bbox = cleaned.getbbox()
+    if not bbox:
+        raise RuntimeError(f"empty cleaned sprite: {name}")
+    cleaned = cleaned.crop(bbox)
+    target_w, target_h = (52, 59)
+    scale = min(target_w / cleaned.width, target_h / cleaned.height)
+    size = (max(1, round(cleaned.width * scale)), max(1, round(cleaned.height * scale)))
+    cleaned = cleaned.resize(size, Image.Resampling.NEAREST)
+    cell = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    x = (CELL - cleaned.width) // 2
+    y = CELL - cleaned.height - 2
+    cell.alpha_composite(cleaned, (x, y))
+    return cell
+
+
+def apply_team_accent(im: Image.Image, team: str) -> Image.Image:
+    """Add a small integrated team badge/trim without replacing role identity."""
+    accent = {
+        "mini": (73, 210, 222, 255),
+        "mac-studio": (96, 209, 146, 255),
+        "ice": (180, 141, 239, 255),
+    }[team]
+    out = im.copy()
+    bbox = out.getbbox()
+    if not bbox:
+        return out
+    x0, y0, x1, y1 = bbox
+    px = out.load()
+    by = max(y0 + 4, min(y1 - 3, y0 + round((y1 - y0) * 0.58)))
+    occupied = [x for x in range(x0, x1) if px[x, by][3] > 0]
+    if occupied:
+        # Choose the center of the widest occupied run so the badge is painted
+        # into the torso/tool—not added as a detached floating pixel island.
+        runs: list[list[int]] = []
+        for x in occupied:
+            if not runs or x != runs[-1][-1] + 1:
+                runs.append([x])
+            else:
+                runs[-1].append(x)
+        run = max(runs, key=len)
+        bx = run[len(run) // 2]
+        for y in range(max(y0, by - 1), min(y1, by + 3)):
+            for x in range(max(x0, bx - 2), min(x1, bx + 3)):
+                if px[x, y][3] > 0:
+                    px[x, y] = accent
+        if px[bx, by][3] > 0:
+            px[bx, by] = (235, 250, 246, 255)
+    return out
+
+
+def walk_frame(base: Image.Image, frame: int) -> Image.Image:
+    """Conservative 9-frame gait placeholder; never shown without walking truth."""
+    offsets = [(0, 0), (-1, 0), (-1, -1), (0, -1), (0, 0), (1, 0), (1, -1), (0, -1), (0, 0)]
+    dx, dy = offsets[frame]
+    out = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
+    out.alpha_composite(base, (dx, dy))
+    return out
+
+
+def make_lpc_sheet(directional: dict[str, Image.Image]) -> Image.Image:
+    atlas = Image.new("RGBA", (ATLAS_COLS * CELL, ATLAS_ROWS * CELL), (0, 0, 0, 0))
+    for row_offset, direction in enumerate(DIRECTIONS):
+        row = 8 + row_offset
+        base = directional[direction]
+        frames = [base] + [walk_frame(base, i) for i in range(1, 9)]
+        for col, frame in enumerate(frames):
+            atlas.alpha_composite(frame, (col * CELL, row * CELL))
+    return atlas
+
+
+def extract_people() -> dict[str, dict[str, Image.Image]]:
+    master = Image.open(TURNAROUND).convert("RGB")
+    result: dict[str, dict[str, Image.Image]] = {}
+    for col, role in enumerate(ROLES):
+        result[role] = {}
+        for direction, source_row in ROW_MAP.items():
+            crop = crop_grid(master, col, source_row, 7, 4)
+            result[role][direction] = pixelstudio_clean(crop, f"{role}-{direction}")
+    return result
+
+
+def extract_mini() -> dict[str, Image.Image]:
+    master = Image.open(MINI_TURNAROUND).convert("RGB")
+    # Mini turnaround columns are down, left, up, right.
+    col_map = {"down": 0, "left": 1, "up": 2, "right": 3}
+    return {
+        direction: pixelstudio_clean(crop_grid(master, col, 0, 4, 1), f"mini-mascot-{direction}", 32)
+        for direction, col in col_map.items()
     }
-    (OUTPUT / "ASSET-PROVENANCE.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
-def remove_previous_outputs() -> None:
-    for path in OUTPUT.iterdir():
-        if path.suffix in {".png", ".gif", ".json"} and path.name != "ASSET-PROVENANCE.json":
-            path.unlink()
+def contact_sheet(
+    team_people: dict[str, dict[str, dict[str, Image.Image]]],
+    mini: dict[str, Image.Image],
+) -> tuple[Path, Path, Path]:
+    font = ImageFont.load_default()
+    scale = 3
+    tile = CELL * scale
+    header = 24
+    labels = ["Mini"] + ROLES
+    row_h = header + tile
+    color = Image.new("RGB", (len(labels) * tile, len(TEAMS) * row_h), (22, 29, 43))
+    sil = Image.new("RGB", (len(labels) * tile, row_h), (22, 29, 43))
+    for row, team in enumerate(TEAMS):
+        for i, label in enumerate(labels):
+            sprite = mini["down"] if i == 0 else team_people[team][label]["down"]
+            display = sprite.resize((tile, tile), Image.Resampling.NEAREST)
+            oy = row * row_h
+            color.paste(display, (i * tile, oy + header), display)
+            ImageDraw.Draw(color).text(
+                (i * tile + 4, oy + 7),
+                f"{team}:{label}",
+                fill=(238, 244, 255),
+                font=font,
+            )
+            if row == 0:
+                mask = display.getchannel("A")
+                black = Image.new("RGB", display.size, (8, 10, 15))
+                sil.paste(black, (i * tile, header), mask)
+                ImageDraw.Draw(sil).text((i * tile + 4, 7), label, fill=(238, 244, 255), font=font)
+    color_path = OUT / "company-worker-sprites-qa.png"
+    sil_path = OUT / "company-worker-silhouettes-qa.png"
+    color.save(color_path); sil.save(sil_path)
+
+    frames = []
+    for f in range(9):
+        canvas = Image.new("RGB", (len(labels) * tile, row_h), (22, 29, 43))
+        for i, label in enumerate(labels):
+            base = mini["down"] if i == 0 else team_people["mini"][label]["down"]
+            sprite = walk_frame(base, f).resize((tile, tile), Image.Resampling.NEAREST)
+            canvas.paste(sprite, (i * tile, header), sprite)
+            ImageDraw.Draw(canvas).text((i * tile + 4, 7), label, fill=(238, 244, 255), font=font)
+        frames.append(canvas)
+    gif_path = OUT / "company-worker-walk-qa.gif"
+    frames[0].save(gif_path, save_all=True, append_images=frames[1:], duration=120, loop=0, disposal=2)
+    return color_path, sil_path, gif_path
 
 
 def main() -> None:
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    remove_previous_outputs()
-    sheets: dict[tuple[str, str], LPCSheet] = {}
+    OUT.mkdir(parents=True, exist_ok=True)
+    people = extract_people()
+    mini = extract_mini()
+    team_people = {
+        team: {
+            role: {
+                direction: apply_team_accent(people[role][direction], team)
+                for direction in DIRECTIONS
+            }
+            for role in ROLES
+        }
+        for team in TEAMS
+    }
     paths: list[Path] = []
-    for team in TEAM_STYLES:
+    for team in TEAMS:
         for role in ROLES:
-            path, sheets[(team, role)] = build_sheet(team, role)
-            paths.extend((path, path.with_suffix(".json")))
-    paths.extend(build_qa(sheets))
-    paths.append(build_walk_qa(sheets))
-    write_manifest(paths)
-    print(f"qa -> {OUTPUT / 'company-worker-sprites-qa.png'}")
-    print(f"silhouettes -> {OUTPUT / 'company-worker-silhouettes-qa.png'}")
+            name = f"{team}-{role}-lpc"
+            png = OUT / f"{name}.png"
+            meta = OUT / f"{name}.json"
+            make_lpc_sheet(team_people[team][role]).save(png, optimize=True)
+            meta.write_text(json.dumps({
+                "schemaVersion": 1, "status": "production-candidate-awaiting-user-approval",
+                "team": team, "role": role, "textureKey": name,
+                "source": str(TURNAROUND.relative_to(ROOT)),
+                "sourceSha256": sha256(TURNAROUND),
+                "provider": "openai-codex", "model": "gpt-image-2-high",
+                "pixelArtStudioUpstream": UPSTREAM,
+                "cell": [64, 64], "atlas": [832, 1344],
+                "rows": {"up": 8, "left": 9, "down": 10, "right": 11},
+                "standingFrame": 0, "walkFrames": [1,2,3,4,5,6,7,8],
+            }, indent=2) + "\n", encoding="utf-8")
+            paths.extend([png, meta])
+
+    mini_sheet = make_lpc_sheet(mini)
+    mini_path = ROOT / "public/assets/fleet/lpc/mini-robot.png"
+    mini_sheet.save(mini_path, optimize=True)
+    paths.append(mini_path)
+    paths.extend(contact_sheet(team_people, mini))
+
+    manifest_assets = []
+    for path in paths:
+        manifest_assets.append({
+            "path": str(path.relative_to(ROOT)),
+            "sha256": sha256(path),
+            "bytes": path.stat().st_size,
+        })
+    manifest = {
+        "schemaVersion": 1,
+        "status": "production-candidate-awaiting-user-approval",
+        "generator": "scripts/build_company_worker_sprites.py",
+        "workflow": "ChatGPT/Codex master -> Pixel Art Studio cleanup -> deterministic LPC export",
+        "provider": "openai-codex", "model": "gpt-image-2-high",
+        "pixelArtStudioUpstream": UPSTREAM,
+        "sources": {
+            "turnaround": str(TURNAROUND.relative_to(ROOT)),
+            "turnaroundSha256": sha256(TURNAROUND),
+            "characterCastMaster": str(CAST_MASTER.relative_to(ROOT)),
+            "characterCastMasterSha256": sha256(CAST_MASTER),
+            "miniTurnaround": str(MINI_TURNAROUND.relative_to(ROOT)),
+            "miniTurnaroundSha256": sha256(MINI_TURNAROUND),
+            "styleReference": str(STYLE_REFERENCE.relative_to(ROOT)),
+            "styleReferenceSha256": sha256(STYLE_REFERENCE),
+        },
+        "exportContract": {
+            "cell": [64, 64],
+            "atlas": [832, 1344],
+            "anchor": [32, 62],
+            "zOrder": "feet-y",
+            "collision": "none; presentation-only sprites",
+            "rendering": "nearest-neighbor; walk frames only when telemetry state is walking",
+        },
+        "qa": {
+            "requiredVisualPasses": 3,
+            "deterministicRebuildCompared": True,
+            "technicalQa": "approved-after-r2-provenance-manifest-team-hash-fix",
+            "sceneIntegration": "passed-desktop-mobile-reduced-no-page-errors",
+            "independentArtChecker": "approved-after-r2-team-identity-and-12-worker-visibility-fix",
+            "userVisualApproval": "pending-integrated-r4",
+        },
+        "assets": sorted(manifest_assets, key=lambda item: item["path"]),
+    }
+    (OUT / "ASSET-PROVENANCE.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if (OUT / ".tmp").exists():
+        for child in (OUT / ".tmp").iterdir():
+            child.unlink()
+        (OUT / ".tmp").rmdir()
+    print(f"generated {len(paths)} tracked assets")
 
 
 if __name__ == "__main__":

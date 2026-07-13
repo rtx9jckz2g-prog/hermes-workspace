@@ -201,7 +201,7 @@ export function FleetScreen() {
           <Suspense
             fallback={
               <div className="flex min-h-[420px] items-center justify-center text-sm text-slate-500">
-                Loading LPC pixel office…
+                Loading production pixel office…
               </div>
             }
           >
@@ -241,10 +241,10 @@ export function FleetScreen() {
         </section>
 
         <p className="px-2 pt-2 text-center text-[9px] text-slate-600">
-          Production scene provenance in{' '}
-          <code>public/assets/fleet/production-art/ASSET-PROVENANCE.json</code>
-          {' · '}LPC licenses in{' '}
-          <code>public/assets/fleet/lpc/ASSET-LICENSES.md</code>
+          ChatGPT/Codex scene provenance in{' '}
+          <code>public/assets/fleet/chatgpt-art/SCENE-PROVENANCE.json</code>
+          {' · '}Character provenance in{' '}
+          <code>public/assets/fleet/company/ASSET-PROVENANCE.json</code>
         </p>
       </div>
     </div>

@@ -1,264 +1,276 @@
 {
   "schemaVersion": 1,
-  "assetSet": "company-ai-board-tall-tactical-role-sprites",
   "status": "production-candidate-awaiting-user-approval",
-  "generator": {
-    "path": "scripts/build_company_worker_sprites.py",
-    "sha256": "74a780c17ab9ae4b3194ae3976637b1c815047a1651a1ee1d6368583a6e7ae8c",
-    "command": "python3 scripts/build_company_worker_sprites.py"
-  },
-  "tool": {
-    "name": "Pixel Art Studio vendored subset",
-    "upstream": "https://github.com/Gamezxz/pixel-art-studio",
-    "commit": "f8c246635c4621a6c2b427833149afdc3dc3c719",
-    "license": "MIT",
-    "workflow": "silhouette-first -> color masses -> one-source cel shade -> details -> see/critique/fix"
-  },
-  "artwork": {
-    "origin": "Original deterministic Minisoft Company AI Board pixel artwork",
-    "copiedUpstreamExamples": false,
-    "proprietaryReferencePixelsCopied": false,
-    "aiImageGenerationUsed": false,
-    "proportionPreset": "tall-tactical 48-64px, 4-5-head anatomy",
-    "referencePolicy": "Current Pixel Art Studio construction rules and LPC layout only; no copied example pixels"
-  },
-  "layout": {
-    "cell": [
-      64,
-      64
-    ],
-    "sheet": [
-      832,
-      1344
-    ],
-    "directions": [
-      "up",
-      "left",
-      "down",
-      "right"
-    ],
-    "walkFrames": 9,
-    "roles": [
-      "senior-pm",
-      "pm",
-      "developer",
-      "reviewer",
-      "qa",
-      "researcher",
-      "ops"
-    ],
-    "teams": [
-      "mini",
-      "mac-studio",
-      "ice"
-    ],
-    "nativeCharacterCanvas": [
-      52,
-      60
-    ]
+  "generator": "scripts/build_company_worker_sprites.py",
+  "workflow": "ChatGPT/Codex master -> Pixel Art Studio cleanup -> deterministic LPC export",
+  "provider": "openai-codex",
+  "model": "gpt-image-2-high",
+  "pixelArtStudioUpstream": "f8c246635c4621a6c2b427833149afdc3dc3c719",
+  "sources": {
+    "turnaround": "public/assets/fleet/chatgpt-art/source/character-turnaround-r2.png",
+    "turnaroundSha256": "3ef3ffbf32e55b06d4266d5838316747cebfd562a6e1bfc3149ae845102f5939",
+    "characterCastMaster": "public/assets/fleet/chatgpt-art/source/character-cast-master-r1.png",
+    "characterCastMasterSha256": "3dafb0751c48198498527ece8b185c8bb21b44d6013c8be1149ebacb9597c905",
+    "miniTurnaround": "public/assets/fleet/chatgpt-art/source/mini-mascot-turnaround-r1.png",
+    "miniTurnaroundSha256": "5399ef70cd25c4ffbe04a388df9718033c07a19d89485f424cfe976e007167b5",
+    "styleReference": "public/assets/fleet/references/user-approved-ai-office-ops.jpg",
+    "styleReferenceSha256": "7b0113c2116b920431422af16639036decae51d78913a0ef7052fe9666d96c03"
   },
   "exportContract": {
     "cell": [
       64,
       64
     ],
-    "atlas": "LPC four-direction rows; 13 columns per row",
-    "anchor": [
-      0.5,
-      0.82
+    "atlas": [
+      832,
+      1344
     ],
-    "zOrder": "feet-y sorting; runtime UI above sprites",
-    "collision": "32x16 feet box",
-    "rendering": "nearest-neighbor; integer scale; no antialiasing"
+    "anchor": [
+      32,
+      62
+    ],
+    "zOrder": "feet-y",
+    "collision": "none; presentation-only sprites",
+    "rendering": "nearest-neighbor; walk frames only when telemetry state is walking"
+  },
+  "qa": {
+    "requiredVisualPasses": 3,
+    "deterministicRebuildCompared": true,
+    "technicalQa": "approved-after-r2-provenance-manifest-team-hash-fix",
+    "sceneIntegration": "passed-desktop-mobile-reduced-no-page-errors",
+    "independentArtChecker": "approved-after-r2-team-identity-and-12-worker-visibility-fix",
+    "userVisualApproval": "pending-integrated-r4"
   },
   "assets": [
     {
       "path": "public/assets/fleet/company/company-worker-silhouettes-qa.png",
-      "sha256": "2c19443e6ec74fa00ba9a1d2c22dfe8e57806f3ab3d2a0b89d2e14bff8958849"
+      "sha256": "daab1563e555f1e86dad8977d37d69e4af77f67244324f0e3c274a5a94615bd5",
+      "bytes": 5740
     },
     {
       "path": "public/assets/fleet/company/company-worker-sprites-qa.png",
-      "sha256": "edadf32895e567be62a4f6bd738f1756e42a8c0a37e6b3b7ec1ad3c19651726f"
+      "sha256": "8385017f506d967bf385daa99858d5e59e4f60ae6ade789677203e0a51725257",
+      "bytes": 129563
     },
     {
       "path": "public/assets/fleet/company/company-worker-walk-qa.gif",
-      "sha256": "c3333235623bf725fdd545ed9e9b189c18ba54c1e39cfe18bde048b7ac3eccb2"
+      "sha256": "55ba5ed4ff459b4a740e60645b4649248cf6e4553194081b8ac18a88a90a8363",
+      "bytes": 451362
     },
     {
       "path": "public/assets/fleet/company/ice-developer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "2895d12e338aaa1584e9e8ddd8a0c675d5faa47c3e154453bf96864d254c997d",
+      "bytes": 707
     },
     {
       "path": "public/assets/fleet/company/ice-developer-lpc.png",
-      "sha256": "3efc861ee093447000b27b4e0a26805bf105e300fccf1165c9a10d52fc4fbd66"
+      "sha256": "1893cd3f47cfc583b94f0350b5f253b3b0ff1712f317b09e99e9624baa84b700",
+      "bytes": 26300
     },
     {
       "path": "public/assets/fleet/company/ice-ops-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "164e22ff95d1da6e81a0e770451b73acf8fc61c599f83f32f155f71b57fda9ec",
+      "bytes": 695
     },
     {
       "path": "public/assets/fleet/company/ice-ops-lpc.png",
-      "sha256": "f69bb4f2b7b1a5b5c9e5e82b4aa563ef70506b07281d5a775cecbb1e88507724"
+      "sha256": "b6e817d36cc39d9b8bc8b79551cad3e033012a40bd75fb3325ee51ef3f32bb8a",
+      "bytes": 30492
     },
     {
       "path": "public/assets/fleet/company/ice-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "c4c618cb37c21b70feda13312d40468ac089c3badcb25ad89c7e75a1f136c96c",
+      "bytes": 693
     },
     {
       "path": "public/assets/fleet/company/ice-pm-lpc.png",
-      "sha256": "6265586e5d1a83b81fa8e09961da9040d1143edbf67fd09dac61fa41d09612f4"
+      "sha256": "77490a4eabaf80b6c92fb0c8fbe2d5bf871ccac257644ad6485b966ad82ce3bb",
+      "bytes": 24563
     },
     {
       "path": "public/assets/fleet/company/ice-qa-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "997d129eb9c5ed69e7b987b1c80f75b407a4cf377b682d4162ebe4ac5d6818ec",
+      "bytes": 693
     },
     {
       "path": "public/assets/fleet/company/ice-qa-lpc.png",
-      "sha256": "deb7dd525408898f1cfd67d923d3281a5d288fd69dbdcdf1724deb7e92e02a8c"
+      "sha256": "bdba64348f48cab7cf10244cba72d8c0f7e0c2590389107822b3deb41a299ad1",
+      "bytes": 28351
     },
     {
       "path": "public/assets/fleet/company/ice-researcher-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "d551894cebc0441e8d8fdf7087ee64f75ef2e17f0d95afd0830df062612346ab",
+      "bytes": 709
     },
     {
       "path": "public/assets/fleet/company/ice-researcher-lpc.png",
-      "sha256": "9074fa495e3997d347c31847f03ddc7f9067b4719c1d7f82d95a2d4cf65e2bbf"
+      "sha256": "17c8606a2633ebb32161026ac293df79cbf77ce82dda061aad4c22c28a933f0e",
+      "bytes": 29660
     },
     {
       "path": "public/assets/fleet/company/ice-reviewer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "e114945956a48cef1bb315628f64a6f5bc0664e5129feece982e82daf4f6d2f8",
+      "bytes": 705
     },
     {
       "path": "public/assets/fleet/company/ice-reviewer-lpc.png",
-      "sha256": "fae94457a122b6052bd3d56b6c125aeabbba91cae9cd1d24dd50bd8a938d1eeb"
+      "sha256": "93c142526245e64baae5500cbbe2cd906bd84299b7c26c0e7b2bbf3f37437350",
+      "bytes": 27112
     },
     {
       "path": "public/assets/fleet/company/ice-senior-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "e48d3471032c2ad58d88d3386f8b654d8d751bd6be0cdd4bef49de7f863c2843",
+      "bytes": 707
     },
     {
       "path": "public/assets/fleet/company/ice-senior-pm-lpc.png",
-      "sha256": "841a04a455d3a679b21b2cf98ba58a42a02c5ba4ab2c92c952725a00870ea253"
+      "sha256": "2980da30b61dd5745cd952a6f8e575dc8f9b2b0aa3791628506735289f7016ca",
+      "bytes": 29592
     },
     {
       "path": "public/assets/fleet/company/mac-studio-developer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "a740e305b960525edb04ec42407d70e751bc7c129669259fa4a4de489ac044e4",
+      "bytes": 721
     },
     {
       "path": "public/assets/fleet/company/mac-studio-developer-lpc.png",
-      "sha256": "aa1505784dbe2efb924885a4bb4df376c740aae894266ffba0e2e6f467944aad"
+      "sha256": "a2a75b3acbaebd608c36c2d742d9460aa23cdb0fd1675ec0fa37f0ac409e7abe",
+      "bytes": 26295
     },
     {
       "path": "public/assets/fleet/company/mac-studio-ops-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "38e7832fa914401f08dadbd4ed60ad74aff1abdf6fa46e7e8c8edcaf8f771da4",
+      "bytes": 709
     },
     {
       "path": "public/assets/fleet/company/mac-studio-ops-lpc.png",
-      "sha256": "fe951b666674f59add7733b14485e4f3f44dba0b12ff3f22cc884910b17634bd"
+      "sha256": "67362a7374e76e73def61182a848fdfe551a0d48a4c92081c7b8879e84d8dd86",
+      "bytes": 30494
     },
     {
       "path": "public/assets/fleet/company/mac-studio-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "12d26bb7dd8b339c7bb2350581bec5d895fa18f794b30ae2b92b86d967a9421a",
+      "bytes": 707
     },
     {
       "path": "public/assets/fleet/company/mac-studio-pm-lpc.png",
-      "sha256": "aa0d9120907b5f2ff4c778893063e3481a7ea3bf936d92ae519430a12fd1971a"
+      "sha256": "f6309309a1e4ce12906600f08b3e19b23ac4175ffc9ebd7efebd95c1a67ee064",
+      "bytes": 24681
     },
     {
       "path": "public/assets/fleet/company/mac-studio-qa-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "302657ddf31648ae0234d36596d707e96a1c59831b7f289788c0769469e705e7",
+      "bytes": 707
     },
     {
       "path": "public/assets/fleet/company/mac-studio-qa-lpc.png",
-      "sha256": "c3885e553079df843d7db403f9709afaccfba99634852edea128e72243ce6217"
+      "sha256": "49cd740a032171cafc24ce549888e48b951f442136e1df3f663f7fe475227eb8",
+      "bytes": 28351
     },
     {
       "path": "public/assets/fleet/company/mac-studio-researcher-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "c62fd43c2f2632452c3c589b985731243edac641c0b630a9a6c3521e6f3332d6",
+      "bytes": 723
     },
     {
       "path": "public/assets/fleet/company/mac-studio-researcher-lpc.png",
-      "sha256": "fb26a673c34134cc13b13d7e451952a0064e66ac49d984574f212e3b92fefdab"
+      "sha256": "a5ae704963c7a92cffaea9757e0b139747e713e778fbfe3f18e0bd4ad00a06db",
+      "bytes": 29713
     },
     {
       "path": "public/assets/fleet/company/mac-studio-reviewer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "db33aea2eaaffda4db16662dd499fc00501ab671058c613dced5802e697fa202",
+      "bytes": 719
     },
     {
       "path": "public/assets/fleet/company/mac-studio-reviewer-lpc.png",
-      "sha256": "d0201b24f6953467a6fdbd8ae60f46278c0aaab73940b1250a99d2e16d5ed73d"
+      "sha256": "90fab8f6adc49bf841bfa6c4e415e6931452b2fc07ce65bfb4b4a77e3cb549e2",
+      "bytes": 27033
     },
     {
       "path": "public/assets/fleet/company/mac-studio-senior-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "527293d26f9f6082be91d8e2be7b912e2c1d0296d53fb227e0533a7def6ed812",
+      "bytes": 721
     },
     {
       "path": "public/assets/fleet/company/mac-studio-senior-pm-lpc.png",
-      "sha256": "70f140992a83a699d1b285230d8bd328a18c3d287a1b02fd3dde512a58cd41d8"
+      "sha256": "2c9c3e86dddb82312f37d989224f15ad33089350735e1f1589a6daf534775650",
+      "bytes": 29613
     },
     {
       "path": "public/assets/fleet/company/mini-developer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "4358cbe151d960872d83d41844e58c449ebb8267104a864079dccce7d0642ca5",
+      "bytes": 709
     },
     {
       "path": "public/assets/fleet/company/mini-developer-lpc.png",
-      "sha256": "dfba73256de61e61f6274a7e82eaa6a52db2040c863d9db5861a6e28ab68ce84"
+      "sha256": "77a0307185b21f10a5e434c0e2ac7fbcb137b6c4d71d7ca142786c320a726418",
+      "bytes": 26387
     },
     {
       "path": "public/assets/fleet/company/mini-ops-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "32b1910bbd76e92204c2f87f909048ee5f935436ed606f535cfd25ca04805c25",
+      "bytes": 697
     },
     {
       "path": "public/assets/fleet/company/mini-ops-lpc.png",
-      "sha256": "2e6dfd781fc963ad83dc82f1cbcf217ca56bc5e07fea89184abde7caeffa3fcb"
+      "sha256": "bb1f7fe69ffc8a9409196c21460a14b492574755cd9d946a29f4072962276b97",
+      "bytes": 30468
     },
     {
       "path": "public/assets/fleet/company/mini-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "3488ebfc8350b04da892d547b6b8d238831595aa45c7c43a6cb82e1487db8b93",
+      "bytes": 695
     },
     {
       "path": "public/assets/fleet/company/mini-pm-lpc.png",
-      "sha256": "98522cf1e79cd4db601995f5f39825cf294c68e7584fd4e16790c4895cb9aeb2"
+      "sha256": "6c1c0a779cd1bb41ab5c269fac29217323858437131f14cd9f99b403d498a0b6",
+      "bytes": 24662
     },
     {
       "path": "public/assets/fleet/company/mini-qa-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "68a660657fb367e29c46bc01026cf633dfc43542f937e6368f2277ff941f6d50",
+      "bytes": 695
     },
     {
       "path": "public/assets/fleet/company/mini-qa-lpc.png",
-      "sha256": "7c6bd9edff00d34560dd5e835912447b38e783b82e1eeea372915f01c8fc97d3"
+      "sha256": "2d340e1384e6831beef874ba41b91be8f8d24a2e09c7ed8a70f2fa0638f4aaae",
+      "bytes": 28346
     },
     {
       "path": "public/assets/fleet/company/mini-researcher-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "a8b00a873e19c2830d50b02ee65213b03ebe6340e8a6646c3217fff1062f981a",
+      "bytes": 711
     },
     {
       "path": "public/assets/fleet/company/mini-researcher-lpc.png",
-      "sha256": "85f4f0801f176809ef13844032b562c99af7e8b2f637bb95d41d3fe8f309ebfb"
+      "sha256": "cdc4e5d3f125d39cac04c9d2df24bd1b2d59188ee86f0b0d5466b4f976627f96",
+      "bytes": 29715
     },
     {
       "path": "public/assets/fleet/company/mini-reviewer-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "1c85b9bc3a07d44de8c024ea89ff093634cf0221fe8ee9742a79f70d317594c5",
+      "bytes": 707
     },
     {
       "path": "public/assets/fleet/company/mini-reviewer-lpc.png",
-      "sha256": "9ce79810a9922bd463d943251013e9358e567ead7e8ad34db4499d82ceef173b"
+      "sha256": "1fe847f2c207b0a9179c8ffdc4ee1a468f57a9f251cd91cc6c7674e19de9b917",
+      "bytes": 27045
     },
     {
       "path": "public/assets/fleet/company/mini-senior-pm-lpc.json",
-      "sha256": "e416e34f5135d349242d4d315c38c2c7765d13cb1e35d52dafb7e297bb547415"
+      "sha256": "7f839d0335fe8920f2449a4a38da9ea3d2023dbebdc7913a3941d7f3a5d76b72",
+      "bytes": 709
     },
     {
       "path": "public/assets/fleet/company/mini-senior-pm-lpc.png",
-      "sha256": "f0a2a9924118fee2952e321ea5abd14cad24067eea178a9943641d788198d645"
+      "sha256": "16bab591493b0c3a8d7343dcb5c6eacbe7d12cb9343884f1e1abda374c8cfff9",
+      "bytes": 29568
+    },
+    {
+      "path": "public/assets/fleet/lpc/mini-robot.png",
+      "sha256": "bb6ecb4da4124ae747eee0abbbff451c039dad07b13e46dceeea860b01e7e10a",
+      "bytes": 25425
     }
-  ],
-  "qa": {
-    "requiredVisualPasses": 3,
-    "deterministicRebuildCompared": true,
-    "technicalQa": "passed",
-    "sceneIntegration": "passed-desktop-mobile-reduced-motion-zero-page-errors",
-    "independentArtChecker": "approved",
-    "userVisualApproval": "pending-user-review"
-  }
+  ]
 }
