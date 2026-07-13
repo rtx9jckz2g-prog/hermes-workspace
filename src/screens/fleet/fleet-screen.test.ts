@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  ModelUsageObservatory,
   SchedulerObservatory,
   applyCompanyBoardRegistry,
   fetchFleetSources,
@@ -125,6 +126,74 @@ describe('Company Board registry projection', () => {
         assignee: 'builder-mini',
       },
     ])
+  })
+})
+
+describe('ModelUsageObservatory', () => {
+  it('shows reported team totals separately from account-wide quota', () => {
+    const usage = {
+      status: 'ok',
+      collectedAt: '2026-07-12T00:00:00Z',
+      windowDays: 30,
+      provenance: 'reported',
+      sessions: 2,
+      inputTokens: 1000,
+      outputTokens: 200,
+      cacheReadTokens: 3000,
+      cacheWriteTokens: 20,
+      reasoningTokens: 50,
+      apiCalls: 12,
+      models: [{
+        model: 'gpt-test',
+        provider: 'codex',
+        sessions: 2,
+        inputTokens: 1000,
+        outputTokens: 200,
+        cacheReadTokens: 3000,
+        cacheWriteTokens: 20,
+        reasoningTokens: 50,
+        apiCalls: 12,
+      }],
+    }
+    const node = (id: string, shortLabel: string) => ({
+      id,
+      label: shortLabel,
+      shortLabel,
+      platform: id === 'ice' ? 'windows' : 'macos',
+      roomLabel: 'Ops',
+      accent: 0,
+      presence: 'online',
+      lastSeen: '2026-07-12T00:00:00Z',
+      source: 'snapshot',
+      gatewayHealthy: true,
+      capabilities: [],
+      metrics: { cpuPercent: 1, memoryPercent: 2, diskPercent: 3 },
+      schedulers: [],
+      usage,
+      agents: [],
+    })
+    const html = renderToStaticMarkup(createElement(ModelUsageObservatory, {
+      state: { ...base, nodes: [node('mini', 'MINI'), node('mac-studio', 'MAC STUDIO'), node('ice', 'ICE')] } as never,
+      providerUsage: {
+        ok: true,
+        updatedAt: 1,
+        providers: [{
+          provider: 'codex',
+          displayName: 'Codex',
+          status: 'ok',
+          plan: 'Pro',
+          updatedAt: 1,
+          lines: [{ type: 'progress', label: 'Session', used: 18, limit: 100, format: 'percent' }],
+        }],
+      },
+    }))
+    expect(html).toContain('MODEL USAGE OBSERVATORY')
+    expect(html).toContain('Non-cache tokens · 30d')
+    expect(html).toContain('Cache W')
+    expect(html).toContain('gpt-test')
+    expect(html).toContain('ACCOUNT QUOTA · CODEX')
+    expect(html).toContain('not allocated to a team')
+    expect(html).toContain('18%')
   })
 })
 

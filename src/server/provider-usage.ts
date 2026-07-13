@@ -1059,7 +1059,41 @@ export async function fetchGeminiUsage(): Promise<ProviderUsageResult> {
 // ── Aggregate ────────────────────────────────────────────────────────────────
 
 const CACHE_TTL_MS = 30_000
+const PROVIDER_TIMEOUT_MS = 3_500
 let cache: { timestamp: number; payload: ProviderUsageResponse } | undefined
+
+export async function providerUsageWithTimeout(
+  promise: Promise<ProviderUsageResult>,
+  provider: string,
+  displayName: string,
+  timeoutMs = PROVIDER_TIMEOUT_MS,
+): Promise<ProviderUsageResult> {
+  let timeoutId: ReturnType<typeof setTimeout>
+  const timeout = new Promise<ProviderUsageResult>((resolve) => {
+    timeoutId = setTimeout(() => resolve({
+      provider,
+      displayName,
+      status: 'error',
+      message: 'Usage request timed out',
+      lines: [],
+      updatedAt: Date.now(),
+    }), timeoutMs)
+  })
+  try {
+    return await Promise.race([promise, timeout])
+  } catch (error) {
+    return {
+      provider,
+      displayName,
+      status: 'error',
+      message: error instanceof Error ? error.message : String(error),
+      lines: [],
+      updatedAt: Date.now(),
+    }
+  } finally {
+    clearTimeout(timeoutId!)
+  }
+}
 
 export async function getProviderUsage(
   force = false,
@@ -1069,27 +1103,13 @@ export async function getProviderUsage(
     return cache.payload
   }
 
-  const results = await Promise.allSettled([
-    fetchClaudeUsage(),
-    fetchCodexUsage(),
-    fetchOpenAIUsage(),
-    fetchOpenRouterUsage(),
-    fetchGeminiUsage(),
+  const providers = await Promise.all([
+    providerUsageWithTimeout(fetchClaudeUsage(), 'claude', 'Claude (OAuth)'),
+    providerUsageWithTimeout(fetchCodexUsage(), 'codex', 'Codex'),
+    providerUsageWithTimeout(fetchOpenAIUsage(), 'openai', 'OpenAI'),
+    providerUsageWithTimeout(fetchOpenRouterUsage(), 'openrouter', 'OpenRouter'),
+    providerUsageWithTimeout(fetchGeminiUsage(), 'gemini', 'Gemini'),
   ])
-
-  const providers: ProviderUsageResult[] = results.map((r, i) => {
-    if (r.status === 'fulfilled') return r.value
-    const names = ['Claude (OAuth)', 'Codex', 'OpenAI', 'OpenRouter', 'Gemini']
-    const ids = ['claude', 'codex', 'openai', 'openrouter', 'gemini']
-    return {
-      provider: ids[i],
-      displayName: names[i],
-      status: 'error' as const,
-      message: r.reason instanceof Error ? r.reason.message : String(r.reason),
-      lines: [],
-      updatedAt: now,
-    }
-  })
 
   // Show all providers — unconfigured ones display setup instructions
   const activeProviders = providers

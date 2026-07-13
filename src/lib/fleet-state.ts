@@ -2,6 +2,7 @@ import type {
   FleetAgent,
   FleetAgentActivity,
   FleetLineageEdge,
+  FleetModelUsage,
   FleetNode,
   FleetNodeId,
   FleetNodeSnapshot,
@@ -16,6 +17,39 @@ import type {
 
 const ONLINE_WINDOW_MS = 2 * 60 * 1000
 const STALE_WINDOW_MS = 24 * 60 * 60 * 1000
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000
+
+function unavailableModelUsage(): FleetModelUsage {
+  return {
+    status: 'unavailable',
+    collectedAt: null,
+    windowDays: 30,
+    provenance: 'unavailable',
+    sessions: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    reasoningTokens: 0,
+    apiCalls: 0,
+    models: [],
+  }
+}
+
+export function projectLiveModelUsage(
+  usage: FleetModelUsage | undefined,
+  presence: FleetPresence,
+  now = Date.now(),
+): FleetModelUsage {
+  if (!usage?.collectedAt || presence !== 'online') return unavailableModelUsage()
+  const collectedAt = Date.parse(usage.collectedAt)
+  if (
+    !Number.isFinite(collectedAt) ||
+    collectedAt > now + MAX_FUTURE_SKEW_MS ||
+    now - collectedAt > ONLINE_WINDOW_MS
+  ) return unavailableModelUsage()
+  return usage
+}
 
 const DEFAULT_AGENTS: Record<FleetNodeId, Array<FleetAgent>> = {
   mini: [
@@ -119,6 +153,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     capabilities: ['orchestration', 'browser', 'review', 'publishing'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
     schedulers: [],
+    usage: unavailableModelUsage(),
     agents: DEFAULT_AGENTS.mini,
   },
   {
@@ -135,6 +170,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     capabilities: ['local-models', 'coding', 'build', 'high-memory'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
     schedulers: [],
+    usage: unavailableModelUsage(),
     agents: DEFAULT_AGENTS['mac-studio'],
   },
   {
@@ -151,6 +187,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     capabilities: ['windows', 'openclaw', 'coding', 'browser'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
     schedulers: [],
+    usage: unavailableModelUsage(),
     agents: DEFAULT_AGENTS.ice,
   },
 ]
@@ -243,6 +280,7 @@ export function applyNodeSnapshot(
     lastSeen: snapshot.lastSeen,
     gatewayHealthy: snapshot.gatewayHealthy ?? null,
     schedulers: snapshot.schedulers ?? [],
+    usage: projectLiveModelUsage(snapshot.usage, presence, now),
     agents,
     metrics: {
       cpuPercent: clampPercent(snapshot.metrics?.cpuPercent),

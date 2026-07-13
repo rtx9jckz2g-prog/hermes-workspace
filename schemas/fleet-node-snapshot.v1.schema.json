@@ -119,6 +119,61 @@
           }
         }
       }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status", "collectedAt", "windowDays", "provenance", "sessions",
+        "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens",
+        "reasoningTokens", "apiCalls", "models"
+      ],
+      "properties": {
+        "status": { "enum": ["ok", "unavailable", "error"] },
+        "collectedAt": { "type": ["string", "null"], "format": "date-time" },
+        "windowDays": { "const": 30 },
+        "provenance": { "enum": ["reported", "unavailable"] },
+        "sessions": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "inputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "outputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "cacheReadTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "cacheWriteTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "reasoningTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "apiCalls": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "models": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model", "provider", "sessions", "inputTokens", "outputTokens",
+              "cacheReadTokens", "cacheWriteTokens", "reasoningTokens", "apiCalls"
+            ],
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,79}$"
+              },
+              "provider": {
+                "enum": [
+                  "anthropic", "codex", "custom", "gemini", "google", "kimi", "local", "minimax",
+                  "openai", "openai-codex", "openrouter", "other", "tokenrouter", "unknown", "zai"
+                ]
+              },
+              "sessions": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "inputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "outputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "cacheReadTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "cacheWriteTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "reasoningTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+              "apiCalls": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 }
+            }
+          }
+        }
+      }
     }
   }
 }

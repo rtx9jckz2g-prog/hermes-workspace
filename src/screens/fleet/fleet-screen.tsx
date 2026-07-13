@@ -13,6 +13,10 @@ import type {
   CompanyBoardState,
   CompanyTaskStatus,
 } from '@/lib/company-board-types'
+import type {
+  ProviderUsageResponse,
+  ProviderUsageResult,
+} from '@/routes/api/provider-usage'
 import { mergeFleetSources } from '@/lib/fleet-state'
 
 const FleetGame = lazy(() => import('./fleet-game'))
@@ -46,6 +50,30 @@ async function fetchOptionalJson<T>(url: string, fallback: T): Promise<T> {
     return (await response.json()) as T
   } catch {
     return fallback
+  }
+}
+
+async function fetchProviderUsage(): Promise<ProviderUsageResponse> {
+  try {
+    const response = await fetch('/api/provider-usage', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
+    })
+    const payload = (await response.json().catch(() => null)) as ProviderUsageResponse | null
+    if (response.ok && payload) return payload
+    return {
+      ok: false,
+      updatedAt: Date.now(),
+      providers: [],
+      error: payload?.error ?? `Provider usage returned ${response.status}`,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      updatedAt: Date.now(),
+      providers: [],
+      error: error instanceof Error ? error.message : String(error),
+    }
   }
 }
 
@@ -119,6 +147,161 @@ export function applyCompanyBoardRegistry(
     })),
   ]
   return { ...state, nodes, tasks }
+}
+
+export function ModelUsageObservatory({
+  state,
+  providerUsage,
+}: {
+  state: FleetState
+  providerUsage: ProviderUsageResponse | null
+}) {
+  const compact = (value: number) => new Intl.NumberFormat('en', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value)
+  const referenceTime = Date.parse(state.generatedAt)
+  const freshness = (collectedAt: string | null) => {
+    if (!collectedAt) return 'unavailable'
+    const timestamp = Date.parse(collectedAt)
+    if (!Number.isFinite(timestamp) || !Number.isFinite(referenceTime)) return 'unknown'
+    const age = referenceTime - timestamp
+    if (age < -5 * 60 * 1000) return 'clock-skew'
+    if (age <= 2 * 60 * 1000) return 'live'
+    if (age <= 24 * 60 * 60 * 1000) return 'stale'
+    return 'offline'
+  }
+  const collectedLabel = (collectedAt: string | null) => {
+    if (!collectedAt) return 'No live report'
+    const timestamp = Date.parse(collectedAt)
+    if (!Number.isFinite(timestamp) || !Number.isFinite(referenceTime)) return 'Collected time unknown'
+    const ageMinutes = Math.max(0, Math.floor((referenceTime - timestamp) / 60_000))
+    if (ageMinutes < 1) return 'Collected <1m ago'
+    if (ageMinutes < 60) return `Collected ${ageMinutes}m ago`
+    return `Collected ${Math.floor(ageMinutes / 60)}h ago`
+  }
+  const codex = providerUsage?.providers.find(
+    (provider) => provider.provider === 'codex',
+  ) ?? null
+  const quotaLines = codex?.lines.filter(
+    (line) => line.type === 'progress' && line.used !== undefined,
+  ).slice(0, 3) ?? []
+  const quotaPercent = (line: ProviderUsageResult['lines'][number]) => {
+    if (line.used === undefined) return 0
+    if (line.format === 'percent') return Math.max(0, Math.min(100, line.used))
+    if (line.limit && line.limit > 0) return Math.max(0, Math.min(100, (line.used / line.limit) * 100))
+    return 0
+  }
+
+  return (
+    <section
+      aria-label="Model usage observatory"
+      className="mt-2 rounded-xl border border-violet-300/15 bg-[linear-gradient(135deg,#1b2938_0%,#1a2634_55%,#20273b_100%)] p-3 text-xs"
+    >
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-semibold tracking-[0.16em] text-[#f8ebc9]">MODEL USAGE OBSERVATORY</h2>
+          <p className="mt-1 text-[10px] text-slate-300">30-day node ledger · reported tokens only · cache read/write shown separately</p>
+        </div>
+        <span className="rounded-full border border-violet-300/20 bg-violet-300/10 px-2 py-1 text-[9px] uppercase tracking-wide text-violet-200">
+          No prompts · no credentials · no estimated split
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {state.nodes.map((node) => {
+          const usage = node.usage
+          const usageFreshness = freshness(usage.collectedAt)
+          const nonCacheTokens = usage.inputTokens + usage.outputTokens + usage.reasoningTokens
+          return (
+            <article key={node.id} className={`min-w-0 rounded-lg border border-white/10 bg-slate-950/25 p-3 ${node.id === 'ice' ? 'sm:col-span-2 xl:col-span-1' : ''}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-semibold text-cyan-100">{node.shortLabel} TEAM</h3>
+                  <p className="text-[10px] uppercase text-slate-400">{usage.windowDays} days · {usage.provenance}</p>
+                </div>
+                <div className="text-right">
+                  <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] uppercase ${usage.status === 'ok' && usageFreshness === 'live' ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'}`}>
+                    {usage.status === 'ok' ? `ok · ${usageFreshness}` : usage.status}
+                  </span>
+                  <p className="mt-1 text-[10px] text-slate-400">{collectedLabel(usage.collectedAt)}</p>
+                </div>
+              </div>
+
+              {usage.status === 'ok' ? (
+                <>
+                  <div className="mt-3 flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Non-cache tokens · 30d</p>
+                      <p className="text-2xl font-semibold text-violet-200">{compact(nonCacheTokens)}</p>
+                    </div>
+                    <p className="text-right text-[10px] text-slate-300">{compact(usage.sessions)} sessions<br />{compact(usage.apiCalls)} API calls</p>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                    {[
+                      ['Input', usage.inputTokens],
+                      ['Output', usage.outputTokens],
+                      ['Cache R', usage.cacheReadTokens],
+                      ['Cache W', usage.cacheWriteTokens],
+                      ['Reason', usage.reasoningTokens],
+                    ].map(([label, value]) => (
+                      <div key={String(label)} className="rounded border border-white/5 bg-black/15 p-1.5 text-center">
+                        <p className="text-[10px] uppercase text-slate-400">{label}</p>
+                        <p className="mt-0.5 font-medium text-slate-200">{compact(Number(value))}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">Top models · non-cache 30d</p>
+                    {usage.models.slice(0, 3).map((model, index) => (
+                      <div key={`${model.provider}:${model.model}:${index}`} className="flex items-center justify-between gap-2 rounded border border-white/5 bg-[#172832]/70 px-2 py-1.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-[11px] font-medium text-slate-100" title={model.model}>{model.model}</p>
+                          <p className="truncate text-[10px] uppercase text-slate-400">{model.provider}</p>
+                        </div>
+                        <p className="shrink-0 text-[10px] text-violet-200">{compact(model.inputTokens + model.outputTokens + model.reasoningTokens)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-3 rounded border border-dashed border-white/10 p-5 text-center text-[10px] text-slate-500">
+                  Usage unavailable from this node. No values are estimated.
+                </div>
+              )}
+            </article>
+          )
+        })}
+      </div>
+
+      <div className="mt-3 rounded-lg border border-cyan-300/10 bg-[#142631]/80 p-3 pr-20">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-cyan-100">ACCOUNT QUOTA · CODEX</h3>
+            <p className="text-[10px] text-slate-400">Account-wide provider quota — not allocated to a team and not an API bill</p>
+          </div>
+          <span data-testid="codex-quota-status" className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${codex?.status === 'ok' ? 'border-emerald-400/30 text-emerald-200' : 'border-amber-400/30 text-amber-200'}`}>
+            {codex?.plan ?? codex?.status ?? 'unavailable'}
+          </span>
+        </div>
+        {quotaLines.length ? (
+          <div className="mt-3 grid gap-2 md:grid-cols-3">
+            {quotaLines.map((line) => {
+              const percent = quotaPercent(line)
+              return (
+                <div key={line.label} className="rounded border border-white/5 bg-black/15 p-2">
+                  <div className="flex justify-between text-[10px]"><span className="text-slate-400">{line.label}</span><span className="text-cyan-100">{percent.toFixed(0)}%</span></div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-400" style={{ width: `${percent}%` }} /></div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="mt-2 text-[10px] text-slate-400">Quota temporarily unavailable. Team usage above remains independent.</p>
+        )}
+      </div>
+    </section>
+  )
 }
 
 export function SchedulerObservatory({ state }: { state: FleetState }) {
@@ -247,6 +430,12 @@ export function FleetScreen() {
     queryFn: fetchFleetSources,
     refetchInterval: 30_000,
     placeholderData: keepPreviousData,
+  })
+  const providerUsageQuery = useQuery({
+    queryKey: ['fleet-provider-usage'],
+    queryFn: fetchProviderUsage,
+    refetchInterval: 60_000,
+    retry: false,
   })
 
   const state = useMemo(() => {
@@ -380,6 +569,11 @@ export function FleetScreen() {
           <p><span className="font-semibold text-[#f8ebc9]">Host:</span> {query.data.board.host.mode.replaceAll('_', ' ')} · epoch {query.data.board.host.leaseEpoch ?? 'none'} · {query.data.board.host.failoverReady ? 'failover ready' : 'failover not ready'}</p>
           <p className="text-slate-300 sm:col-span-3">Status uses text as well as color. Motion preference: {reducedMotion ? 'reduced' : 'standard'}.</p>
         </section>
+
+        <ModelUsageObservatory
+          state={state}
+          providerUsage={providerUsageQuery.data ?? null}
+        />
 
         <SchedulerObservatory state={state} />
 

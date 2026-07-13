@@ -9,8 +9,10 @@ import os
 import platform
 import re
 import shutil
+import sqlite3
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -19,6 +21,22 @@ from typing import Any
 
 NODE_IDS = ("mini", "mac-studio", "ice")
 SCHEDULER_JOB_LIMIT = 128
+USAGE_MODEL_LIMIT = 8
+SAFE_USAGE_IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,79}$")
+SENSITIVE_USAGE_IDENTIFIER = re.compile(
+    r"(?:api[_-]?key|authorization|bearer|credential|password|prompt|secret|token|"
+    r"sk-[A-Za-z0-9_-]{8,}|gh[oprsu]_[A-Za-z0-9]{8,}|xox[baprs]-|eyJ[A-Za-z0-9_-]{12,})",
+    re.IGNORECASE,
+)
+SAFE_USAGE_PROVIDERS = {
+    "anthropic", "codex", "custom", "gemini", "google", "kimi", "local", "minimax",
+    "openai", "openai-codex", "openrouter", "tokenrouter", "unknown", "zai",
+}
+SAFE_MODEL_PREFIXES = (
+    "claude", "codex", "command", "deepseek", "gemini", "glm", "gpt-",
+    "kimi", "llama", "meta-llama", "minimax", "mistral", "o1", "o3", "o4",
+    "ollama/", "openai/", "phi", "qwen", "unknown",
+)
 SAFE_WINDOWS_TASK_PATTERN = r"(?i)(openclaw|hermes|minisoft|ai[- _])"
 
 
@@ -47,6 +65,16 @@ def _run(args: list[str], timeout: float = 3.0) -> str:
 def _safe_text(value: Any, limit: int, fallback: str = "") -> str:
     text = str(value or fallback).replace("\x00", " ").strip()
     return text[:limit]
+
+
+def _safe_usage_identifier(value: Any, kind: str) -> str:
+    text = str(value or "unknown").strip()
+    lowered = text.lower()
+    if not SAFE_USAGE_IDENTIFIER.fullmatch(text) or SENSITIVE_USAGE_IDENTIFIER.search(text):
+        return "other"
+    if kind == "provider":
+        return text if lowered in SAFE_USAGE_PROVIDERS else "other"
+    return text if lowered.startswith(SAFE_MODEL_PREFIXES) else "other"
 
 
 def _iso(value: Any) -> str | None:
@@ -316,6 +344,98 @@ def collect_schedulers(node_id: str, collected_at: str) -> list[dict[str, Any]]:
     return [scheduler for scheduler in schedulers if scheduler is not None]
 
 
+def _usage_unavailable(collected_at: str, status: str = "unavailable") -> dict[str, Any]:
+    return {
+        "status": status,
+        "collectedAt": collected_at,
+        "windowDays": 30,
+        "provenance": "unavailable",
+        "sessions": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "reasoningTokens": 0,
+        "apiCalls": 0,
+        "models": [],
+    }
+
+
+def collect_model_usage(collected_at: str, path: Path | None = None) -> dict[str, Any]:
+    """Aggregate secret-safe 30-day usage from this node's Hermes session ledger."""
+    state_path = path or Path(os.environ.get("HERMES_STATE_DB_PATH", "~/.hermes/state.db")).expanduser()
+    if not state_path.exists():
+        return _usage_unavailable(collected_at)
+    required = {
+        "model", "billing_provider", "started_at", "input_tokens", "output_tokens",
+        "cache_read_tokens", "cache_write_tokens", "reasoning_tokens", "api_call_count",
+    }
+    try:
+        connection = sqlite3.connect(f"file:{state_path}?mode=ro", uri=True, timeout=1.0)
+        try:
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
+            if not required.issubset(columns):
+                return _usage_unavailable(collected_at, "error")
+            cutoff = time.time() - 30 * 24 * 60 * 60
+            rows = list(connection.execute(
+                """
+                SELECT COALESCE(NULLIF(model, ''), 'unknown'),
+                       COALESCE(NULLIF(billing_provider, ''), 'unknown'),
+                       COUNT(*), SUM(COALESCE(input_tokens, 0)),
+                       SUM(COALESCE(output_tokens, 0)), SUM(COALESCE(cache_read_tokens, 0)),
+                       SUM(COALESCE(cache_write_tokens, 0)), SUM(COALESCE(reasoning_tokens, 0)),
+                       SUM(COALESCE(api_call_count, 0))
+                FROM sessions WHERE started_at >= ?
+                GROUP BY model, billing_provider
+                ORDER BY (SUM(COALESCE(input_tokens, 0)) + SUM(COALESCE(output_tokens, 0))) DESC
+                LIMIT ?
+                """,
+                (cutoff, USAGE_MODEL_LIMIT),
+            ))
+            totals = connection.execute(
+                """
+                SELECT COUNT(*), SUM(COALESCE(input_tokens, 0)), SUM(COALESCE(output_tokens, 0)),
+                       SUM(COALESCE(cache_read_tokens, 0)), SUM(COALESCE(cache_write_tokens, 0)),
+                       SUM(COALESCE(reasoning_tokens, 0)), SUM(COALESCE(api_call_count, 0))
+                FROM sessions WHERE started_at >= ?
+                """,
+                (cutoff,),
+            ).fetchone()
+        finally:
+            connection.close()
+        models = [
+            {
+                "model": _safe_usage_identifier(row[0], "model"),
+                "provider": _safe_usage_identifier(row[1], "provider"),
+                "sessions": max(0, int(row[2] or 0)),
+                "inputTokens": max(0, int(row[3] or 0)),
+                "outputTokens": max(0, int(row[4] or 0)),
+                "cacheReadTokens": max(0, int(row[5] or 0)),
+                "cacheWriteTokens": max(0, int(row[6] or 0)),
+                "reasoningTokens": max(0, int(row[7] or 0)),
+                "apiCalls": max(0, int(row[8] or 0)),
+            }
+            for row in rows
+        ]
+        total = totals or (0, 0, 0, 0, 0, 0, 0)
+        return {
+            "status": "ok",
+            "collectedAt": collected_at,
+            "windowDays": 30,
+            "provenance": "reported",
+            "sessions": max(0, int(total[0] or 0)),
+            "inputTokens": max(0, int(total[1] or 0)),
+            "outputTokens": max(0, int(total[2] or 0)),
+            "cacheReadTokens": max(0, int(total[3] or 0)),
+            "cacheWriteTokens": max(0, int(total[4] or 0)),
+            "reasoningTokens": max(0, int(total[5] or 0)),
+            "apiCalls": max(0, int(total[6] or 0)),
+            "models": models,
+        }
+    except (OSError, sqlite3.Error, TypeError, ValueError):
+        return _usage_unavailable(collected_at, "error")
+
+
 def cpu_percent() -> float | None:
     system = platform.system()
     if system == "Darwin":
@@ -396,6 +516,7 @@ def build_snapshot(node_id: str, gateway_url: str) -> dict[str, Any]:
             "diskPercent": disk_percent(),
         },
         "schedulers": collect_schedulers(node_id, now),
+        "usage": collect_model_usage(now),
     }
 
 

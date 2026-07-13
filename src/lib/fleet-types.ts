@@ -68,6 +68,33 @@ export type FleetScheduler = {
   jobs: Array<FleetScheduledJob>
 }
 
+export type FleetModelUsageLine = {
+  model: string
+  provider: string
+  sessions: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  reasoningTokens: number
+  apiCalls: number
+}
+
+export type FleetModelUsage = {
+  status: 'ok' | 'unavailable' | 'error'
+  collectedAt: string | null
+  windowDays: 30
+  provenance: 'reported' | 'unavailable'
+  sessions: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  reasoningTokens: number
+  apiCalls: number
+  models: Array<FleetModelUsageLine>
+}
+
 export type FleetNode = {
   id: FleetNodeId
   label: string
@@ -82,6 +109,7 @@ export type FleetNode = {
   capabilities: Array<string>
   metrics: FleetMetrics
   schedulers: Array<FleetScheduler>
+  usage: FleetModelUsage
   agents: Array<FleetAgent>
 }
 

@@ -4,6 +4,7 @@ import {
   applyNodeSnapshot,
   mergeFleetSources,
   presenceFromLastSeen,
+  projectLiveModelUsage,
 } from './fleet-state'
 import type { FleetState } from './fleet-types'
 
@@ -28,6 +29,39 @@ describe('fleet state', () => {
     expect(presenceFromLastSeen('2026-07-08T08:00:00Z', now)).toBe('offline')
     expect(presenceFromLastSeen('2026-07-10T12:06:00Z', now)).toBe('unknown')
     expect(presenceFromLastSeen(null, now)).toBe('unknown')
+  })
+
+  it('fails model usage closed when stale, offline, or future-skewed', () => {
+    const now = Date.parse('2026-07-10T12:00:00Z')
+    const usage = (collectedAt: string) => ({
+      status: 'ok' as const,
+      collectedAt,
+      windowDays: 30 as const,
+      provenance: 'reported' as const,
+      sessions: 2,
+      inputTokens: 100,
+      outputTokens: 20,
+      cacheReadTokens: 300,
+      cacheWriteTokens: 4,
+      reasoningTokens: 5,
+      apiCalls: 6,
+      models: [],
+    })
+    expect(projectLiveModelUsage(usage('2026-07-10T11:59:30Z'), 'online', now).status).toBe('ok')
+    for (const projected of [
+      projectLiveModelUsage(usage('2026-07-10T11:57:00Z'), 'stale', now),
+      projectLiveModelUsage(usage('2026-07-09T11:00:00Z'), 'offline', now),
+      projectLiveModelUsage(usage('2026-07-10T12:06:00Z'), 'online', now),
+    ]) {
+      expect(projected).toMatchObject({
+        status: 'unavailable',
+        collectedAt: null,
+        provenance: 'unavailable',
+        sessions: 0,
+        inputTokens: 0,
+        models: [],
+      })
+    }
   })
 
   it('keeps manifest agents visible but offline when no remote snapshot exists', () => {

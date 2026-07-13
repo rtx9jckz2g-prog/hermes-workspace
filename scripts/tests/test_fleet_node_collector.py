@@ -1,8 +1,10 @@
 import importlib.util
 import json
 import os
+import sqlite3
 import stat
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -22,6 +24,7 @@ class FleetNodeCollectorTest(unittest.TestCase):
             patch.object(collector, "disk_percent", return_value=78.9),
             patch.object(collector, "gateway_healthy", return_value=True),
             patch.object(collector, "collect_schedulers", return_value=[]),
+            patch.object(collector, "collect_model_usage", return_value=collector._usage_unavailable("2026-07-13T12:00:00Z")),
         ):
             snapshot = collector.build_snapshot("mini", "http://127.0.0.1/health")
 
@@ -35,6 +38,7 @@ class FleetNodeCollectorTest(unittest.TestCase):
                 "gatewayHealthy",
                 "metrics",
                 "schedulers",
+                "usage",
             },
         )
         self.assertEqual(snapshot["schemaVersion"], 1)
@@ -132,6 +136,43 @@ class FleetNodeCollectorTest(unittest.TestCase):
         self.assertEqual(result["jobs"][0]["lastRunAt"], "2026-07-13T12:46:46Z")
         self.assertNotIn("SECRET COMMAND", json.dumps(result))
 
+    def test_model_usage_aggregates_recent_sessions_without_content(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "state.db"
+            connection = sqlite3.connect(path)
+            connection.execute(
+                """CREATE TABLE sessions (
+                    model TEXT, billing_provider TEXT, started_at REAL,
+                    input_tokens INTEGER, output_tokens INTEGER,
+                    cache_read_tokens INTEGER, cache_write_tokens INTEGER,
+                    reasoning_tokens INTEGER, api_call_count INTEGER,
+                    system_prompt TEXT
+                )"""
+            )
+            now = time.time()
+            connection.executemany(
+                "INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    ("gpt-test", "codex", now - 60, 100, 20, 300, 4, 5, 2, "SECRET PROMPT"),
+                    ("sk-secret-token-123456789", "BearerToken", now - 30, 10, 2, 0, 0, 1, 1, "LEAK TEST"),
+                    ("old", "codex", now - 40 * 86400, 900, 900, 0, 0, 0, 1, "OLD SECRET"),
+                ],
+            )
+            connection.commit()
+            connection.close()
+            result = collector.collect_model_usage("2026-07-13T12:00:00Z", path)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["provenance"], "reported")
+        self.assertEqual(result["sessions"], 2)
+        self.assertEqual(result["inputTokens"], 110)
+        self.assertEqual(result["cacheReadTokens"], 300)
+        self.assertEqual(result["models"][0]["model"], "gpt-test")
+        self.assertEqual(result["models"][1]["model"], "other")
+        self.assertEqual(result["models"][1]["provider"], "other")
+        serialized = json.dumps(result)
+        self.assertNotIn("SECRET", serialized)
+        self.assertNotIn("system_prompt", serialized)
+
     def test_generated_snapshot_keys_are_declared_by_published_schema(self):
         schema_path = MODULE_PATH.parents[1] / "schemas" / "fleet-node-snapshot.v1.schema.json"
         schema = json.loads(schema_path.read_text())
@@ -150,6 +191,7 @@ class FleetNodeCollectorTest(unittest.TestCase):
                     )
                 ],
             )]),
+            patch.object(collector, "collect_model_usage", return_value=collector._usage_unavailable("2026-07-13T12:00:00Z")),
         ):
             snapshot = collector.build_snapshot("mini", "http://127.0.0.1/health")
         self.assertLessEqual(set(snapshot), set(schema["properties"]))
@@ -157,6 +199,7 @@ class FleetNodeCollectorTest(unittest.TestCase):
         job_schema = scheduler_schema["properties"]["jobs"]["items"]
         self.assertLessEqual(set(snapshot["schedulers"][0]), set(scheduler_schema["properties"]))
         self.assertLessEqual(set(snapshot["schedulers"][0]["jobs"][0]), set(job_schema["properties"]))
+        self.assertLessEqual(set(snapshot["usage"]), set(schema["properties"]["usage"]["properties"]))
 
     def test_write_snapshot_is_atomic_and_private(self):
         with tempfile.TemporaryDirectory() as temporary:

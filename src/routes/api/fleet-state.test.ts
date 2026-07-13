@@ -96,6 +96,46 @@ describe('fleet snapshot v1', () => {
     }), 'mac-studio')).toBe(false)
   })
 
+  it('accepts reported node usage and rejects malformed or secret-bearing usage', () => {
+    const usage = {
+      status: 'ok',
+      collectedAt: '2026-07-11T00:00:00Z',
+      windowDays: 30,
+      provenance: 'reported',
+      sessions: 2,
+      inputTokens: 100,
+      outputTokens: 20,
+      cacheReadTokens: 300,
+      cacheWriteTokens: 4,
+      reasoningTokens: 5,
+      apiCalls: 6,
+      models: [{
+        model: 'gpt-test',
+        provider: 'codex',
+        sessions: 2,
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 300,
+        cacheWriteTokens: 4,
+        reasoningTokens: 5,
+        apiCalls: 6,
+      }],
+    }
+    expect(isFleetNodeSnapshot(snapshot({ usage }), 'mac-studio')).toBe(true)
+    expect(isFleetNodeSnapshot(snapshot({
+      usage: { ...usage, prompt: 'must-not-pass' },
+    }), 'mac-studio')).toBe(false)
+    expect(isFleetNodeSnapshot(snapshot({
+      usage: { ...usage, inputTokens: -1 },
+    }), 'mac-studio')).toBe(false)
+    expect(isFleetNodeSnapshot(snapshot({
+      usage: {
+        ...usage,
+        models: [{ ...usage.models[0], model: 'sk-secret-token-123456789' }],
+      },
+    }), 'mac-studio')).toBe(false)
+  })
+
   it('loads valid files and ignores malformed files', () => {
     const directory = mkdtempSync(join(tmpdir(), 'fleet-state-'))
     directories.push(directory)
