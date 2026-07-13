@@ -68,7 +68,7 @@ export const DEFAULT_COMPANY_WORKERS: Array<CompanyWorker> = [
     status: 'ready',
     currentTaskId: null,
     lastSeen: null,
-    onboardingCertifiedAt: null,
+    onboardingCertifiedAt: '2026-07-13T10:00:00.000Z',
   },
   {
     id: 'mac-pm',
