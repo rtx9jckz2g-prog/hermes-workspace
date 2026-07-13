@@ -45,5 +45,6 @@ If `OpenClaw Cron` reports `unavailable`, verify `openclaw` is on the PATH of th
 - snapshot directory mode is private where the OS supports POSIX modes
 - writes are atomic
 - maximum 128 jobs per scheduler
-- API validation rejects cross-team jobs, malformed timestamps and unsupported scheduler/status values
+- API validation rejects cross-team jobs, unknown fields at every snapshot level, malformed/future-skewed collection timestamps and unsupported scheduler/status values
+- scheduler freshness is evaluated separately from node health, so a live node cannot make an old scheduler snapshot look live
 - remote nodes send summaries only; Mini must not copy Ice's OpenClaw database or Windows Task Scheduler database

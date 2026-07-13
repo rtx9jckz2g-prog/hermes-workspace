@@ -156,7 +156,14 @@ def collect_hermes_cron(node_id: str, collected_at: str, path: Path | None = Non
         return None
     try:
         payload = json.loads(jobs_path.read_text(encoding="utf-8"))
-        source = payload.get("jobs", []) if isinstance(payload, dict) else []
+        if isinstance(payload, dict):
+            source = payload.get("jobs", [])
+        elif isinstance(payload, list):
+            source = payload
+        else:
+            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
+        if not isinstance(source, list):
+            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
         jobs = []
         for item in source:
             if not isinstance(item, dict):
@@ -212,11 +219,16 @@ def collect_openclaw_cron(node_id: str, collected_at: str) -> dict[str, Any] | N
     if payload is None:
         return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
     if isinstance(payload, dict):
-        source = payload.get("jobs") or payload.get("data") or []
-    else:
+        if isinstance(payload.get("jobs"), list):
+            source = payload["jobs"]
+        elif isinstance(payload.get("data"), list):
+            source = payload["data"]
+        else:
+            return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
+    elif isinstance(payload, list):
         source = payload
-    if not isinstance(source, list):
-        source = []
+    else:
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
     jobs = []
     for item in source:
         if not isinstance(item, dict):
@@ -245,6 +257,9 @@ def collect_openclaw_cron(node_id: str, collected_at: str) -> dict[str, Any] | N
 def collect_windows_tasks(node_id: str, collected_at: str) -> dict[str, Any] | None:
     if platform.system() != "Windows":
         return None
+    powershell = shutil.which("powershell") or shutil.which("pwsh")
+    if not powershell:
+        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "unavailable", collected_at, [])
     command = rf"""
 $items = Get-ScheduledTask | Where-Object {{
   $_.TaskPath -notlike '\Microsoft\*' -and
@@ -267,7 +282,7 @@ $items = Get-ScheduledTask | Where-Object {{
 }}
 @($items) | ConvertTo-Json -Compress -Depth 4
 """
-    payload = _parse_json_output(_run(["powershell", "-NoProfile", "-Command", command], timeout=12.0))
+    payload = _parse_json_output(_run([powershell, "-NoProfile", "-Command", command], timeout=12.0))
     if payload is None:
         return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "error", collected_at, [])
     source = payload if isinstance(payload, list) else [payload]

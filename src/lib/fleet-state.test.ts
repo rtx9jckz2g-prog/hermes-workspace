@@ -26,6 +26,7 @@ describe('fleet state', () => {
     expect(presenceFromLastSeen('2026-07-10T11:59:30Z', now)).toBe('online')
     expect(presenceFromLastSeen('2026-07-10T08:00:00Z', now)).toBe('stale')
     expect(presenceFromLastSeen('2026-07-08T08:00:00Z', now)).toBe('offline')
+    expect(presenceFromLastSeen('2026-07-10T12:06:00Z', now)).toBe('unknown')
     expect(presenceFromLastSeen(null, now)).toBe('unknown')
   })
 
@@ -79,6 +80,7 @@ describe('fleet state', () => {
     )
     const mini = result.nodes.find((node) => node.id === 'mini')!
     const builder = mini.agents.find((agent) => agent.id === 'builder')!
+    expect(mini.presence).toBe('unknown')
     expect(builder.activity).toBe('working')
     expect(builder.currentTaskId).toBe('task-1')
     expect(mini.metrics.memoryPercent).toBe(44)

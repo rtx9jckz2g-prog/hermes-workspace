@@ -41,7 +41,22 @@ describe('fleet snapshot v1', () => {
     ).toBe(false)
     expect(
       isFleetNodeSnapshot(
-        snapshot({ metrics: { cpuPercent: 101 } }),
+        snapshot({ metrics: { cpuPercent: 101, memoryPercent: 2, diskPercent: 3 } }),
+        'mac-studio',
+      ),
+    ).toBe(false)
+    expect(
+      isFleetNodeSnapshot(snapshot({ prompt: 'must-not-pass' }), 'mac-studio'),
+    ).toBe(false)
+    expect(
+      isFleetNodeSnapshot(
+        snapshot({ agents: [{ id: 'worker', label: 'Worker', role: { secret: true } }] }),
+        'mac-studio',
+      ),
+    ).toBe(false)
+    expect(
+      isFleetNodeSnapshot(
+        snapshot({ lastSeen: '2999-01-01T00:00:00Z' }),
         'mac-studio',
       ),
     ).toBe(false)
@@ -71,6 +86,12 @@ describe('fleet snapshot v1', () => {
       schedulers: [{
         ...schedulers[0],
         jobs: [{ ...schedulers[0].jobs[0], teamId: 'ice' }],
+      }],
+    }), 'mac-studio')).toBe(false)
+    expect(isFleetNodeSnapshot(snapshot({
+      schedulers: [{
+        ...schedulers[0],
+        jobs: [{ ...schedulers[0].jobs[0], prompt: 'must-not-pass' }],
       }],
     }), 'mac-studio')).toBe(false)
   })

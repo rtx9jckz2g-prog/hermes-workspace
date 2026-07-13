@@ -74,6 +74,51 @@
           "lastSeen": { "type": ["string", "null"], "format": "date-time" }
         }
       }
+    },
+    "schedulers": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "label", "status", "collectedAt", "jobs"],
+        "properties": {
+          "kind": {
+            "enum": ["hermes-cron", "openclaw-cron", "windows-task-scheduler"]
+          },
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "status": { "enum": ["ok", "unavailable", "error"] },
+          "collectedAt": { "type": "string", "format": "date-time" },
+          "jobs": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id", "name", "teamId", "scheduler", "schedule", "enabled",
+                "state", "lastRunAt", "nextRunAt", "lastStatus"
+              ],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "teamId": { "enum": ["mini", "mac-studio", "ice"] },
+                "scheduler": {
+                  "enum": ["hermes-cron", "openclaw-cron", "windows-task-scheduler"]
+                },
+                "schedule": { "type": "string", "maxLength": 120 },
+                "enabled": { "type": "boolean" },
+                "state": { "type": "string", "maxLength": 40 },
+                "lastRunAt": { "type": ["string", "null"], "format": "date-time" },
+                "nextRunAt": { "type": ["string", "null"], "format": "date-time" },
+                "lastStatus": {
+                  "enum": ["ok", "error", "running", "scheduled", "paused", "never", "unknown"]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

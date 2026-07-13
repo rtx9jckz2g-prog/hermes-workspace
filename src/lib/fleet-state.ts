@@ -168,7 +168,9 @@ export function presenceFromLastSeen(
   if (!lastSeen) return 'unknown'
   const timestamp = Date.parse(lastSeen)
   if (!Number.isFinite(timestamp)) return 'unknown'
-  const age = Math.max(0, now - timestamp)
+  const rawAge = now - timestamp
+  if (rawAge < -5 * 60 * 1000) return 'unknown'
+  const age = Math.max(0, rawAge)
   if (age <= ONLINE_WINDOW_MS) return 'online'
   if (age <= STALE_WINDOW_MS) return 'stale'
   return 'offline'
@@ -208,15 +210,16 @@ export function applyNodeSnapshot(
   now = Date.now(),
 ): FleetNode {
   if (!snapshot) {
+    const presence: FleetPresence = manifest.id === 'mini' ? 'unknown' : 'offline'
     return {
       ...manifest,
-      presence: manifest.id === 'mini' ? 'online' : 'offline',
-      lastSeen: manifest.id === 'mini' ? new Date(now).toISOString() : null,
-      source: manifest.id === 'mini' ? 'local' : 'manifest',
+      presence,
+      lastSeen: null,
+      source: 'manifest',
       agents: manifest.agents.map((agent) => ({
         ...agent,
-        activity: manifest.id === 'mini' ? 'idle' : 'offline',
-        lastSeen: manifest.id === 'mini' ? new Date(now).toISOString() : null,
+        activity: 'offline',
+        lastSeen: null,
       })),
     }
   }
@@ -234,10 +237,12 @@ export function applyNodeSnapshot(
       )
   return {
     ...manifest,
-    ...snapshot,
     id: manifest.id,
     source: manifest.id === 'mini' ? 'local' : 'snapshot',
-    presence: manifest.id === 'mini' ? 'online' : presence,
+    presence,
+    lastSeen: snapshot.lastSeen,
+    gatewayHealthy: snapshot.gatewayHealthy ?? null,
+    schedulers: snapshot.schedulers ?? [],
     agents,
     metrics: {
       cpuPercent: clampPercent(snapshot.metrics?.cpuPercent),
@@ -327,16 +332,32 @@ export function mergeFleetSources(
 
   const nodes = base.nodes.map((node) => {
     if (node.id !== 'mini') return node
+    const checkedAt = metrics?.checkedAt
+    const checkedAtMs =
+      typeof checkedAt === 'number' && Number.isFinite(checkedAt)
+        ? checkedAt > 10_000_000_000
+          ? checkedAt
+          : checkedAt * 1000
+        : null
+    const metricsLastSeen = checkedAtMs ? new Date(checkedAtMs).toISOString() : null
     return {
       ...node,
-      presence: 'online' as const,
-      lastSeen: new Date().toISOString(),
-      source: 'local' as const,
+      presence: metricsLastSeen
+        ? presenceFromLastSeen(metricsLastSeen)
+        : node.presence,
+      lastSeen: metricsLastSeen ?? node.lastSeen,
+      source: metricsLastSeen ? ('local' as const) : node.source,
       gatewayHealthy: metrics?.hermes?.health ?? node.gatewayHealthy,
       metrics: {
-        cpuPercent: clampPercent(metrics?.cpu?.loadPercent),
-        memoryPercent: clampPercent(metrics?.memory?.usedPercent),
-        diskPercent: clampPercent(metrics?.disk?.usedPercent),
+        cpuPercent: metrics?.cpu
+          ? clampPercent(metrics.cpu.loadPercent)
+          : node.metrics.cpuPercent,
+        memoryPercent: metrics?.memory
+          ? clampPercent(metrics.memory.usedPercent)
+          : node.metrics.memoryPercent,
+        diskPercent: metrics?.disk
+          ? clampPercent(metrics.disk.usedPercent)
+          : node.metrics.diskPercent,
       },
       agents: uniqueLocalAgents,
     }

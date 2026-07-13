@@ -122,8 +122,8 @@ export function applyCompanyBoardRegistry(
 }
 
 export function SchedulerObservatory({ state }: { state: FleetState }) {
-  const formatTimestamp = (value: string | null) => {
-    if (!value) return 'Never'
+  const formatTimestamp = (value: string | null, nullLabel = 'Unknown') => {
+    if (!value) return nullLabel
     const timestamp = Date.parse(value)
     if (!Number.isFinite(timestamp)) return 'Unknown'
     return new Intl.DateTimeFormat('en-GB', {
@@ -140,6 +140,16 @@ export function SchedulerObservatory({ state }: { state: FleetState }) {
     if (status === 'running') return 'border-cyan-400/30 bg-cyan-400/10 text-cyan-200'
     if (status === 'paused') return 'border-slate-500/30 bg-slate-500/10 text-slate-400'
     return 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+  }
+  const schedulerReferenceTime = Date.parse(state.generatedAt)
+  const schedulerFreshness = (collectedAt: string) => {
+    const timestamp = Date.parse(collectedAt)
+    if (!Number.isFinite(timestamp) || !Number.isFinite(schedulerReferenceTime)) return 'unknown'
+    const age = schedulerReferenceTime - timestamp
+    if (age < -5 * 60 * 1000) return 'clock-skew'
+    if (age <= 2 * 60 * 1000) return 'live'
+    if (age <= 24 * 60 * 60 * 1000) return 'stale'
+    return 'offline'
   }
 
   return (
@@ -160,6 +170,13 @@ export function SchedulerObservatory({ state }: { state: FleetState }) {
             .flatMap((scheduler) => scheduler.jobs)
             .sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? '').localeCompare(b.nextRunAt ?? ''))
           const enabledJobs = jobs.filter((job) => job.enabled)
+          const schedulerStates = node.schedulers.map((scheduler) => ({
+            scheduler,
+            freshness: schedulerFreshness(scheduler.collectedAt),
+          }))
+          const schedulerTelemetryStale = schedulerStates.some(
+            ({ freshness }) => freshness !== 'live',
+          )
           return (
             <article key={node.id} className="min-w-0 rounded-lg border border-white/10 bg-slate-950/20 p-3">
               <div className="flex items-start justify-between gap-2">
@@ -172,17 +189,19 @@ export function SchedulerObservatory({ state }: { state: FleetState }) {
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap gap-1">
-                {node.schedulers.length ? node.schedulers.map((scheduler) => (
+                {schedulerStates.length ? schedulerStates.map(({ scheduler, freshness }) => (
                   <span key={scheduler.kind} className={`rounded border px-1.5 py-0.5 text-[9px] uppercase ${statusTone(scheduler.status)}`}>
-                    {scheduler.label}: {scheduler.status}
+                    {scheduler.label}: {scheduler.status} · {freshness}
                   </span>
                 )) : (
                   <span className="rounded border border-slate-500/30 px-1.5 py-0.5 text-[9px] uppercase text-slate-500">No scheduler snapshot</span>
                 )}
               </div>
-              {node.presence !== 'online' && (
+              {(node.presence !== 'online' || schedulerTelemetryStale) && (
                 <p className="mt-2 rounded border border-amber-400/20 bg-amber-400/5 px-2 py-1 text-[10px] text-amber-200">
-                  {node.presence.toUpperCase()} — schedules below are last-known only.
+                  {node.presence !== 'online'
+                    ? `${node.presence.toUpperCase()} — schedules below are last-known only.`
+                    : 'SCHEDULER STALE — node is online, but schedules below are last-known only.'}
                 </p>
               )}
               <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto pr-1">
@@ -194,7 +213,7 @@ export function SchedulerObservatory({ state }: { state: FleetState }) {
                     </div>
                     <p className="mt-1 truncate font-mono text-[9px] text-slate-400" title={job.schedule}>{job.schedule}</p>
                     <div className="mt-1 grid grid-cols-2 gap-2 text-[9px]">
-                      <p><span className="text-slate-500">LAST</span><br /><span className="text-slate-300">{formatTimestamp(job.lastRunAt)}</span></p>
+                      <p><span className="text-slate-500">LAST</span><br /><span className="text-slate-300">{formatTimestamp(job.lastRunAt, job.lastStatus === 'never' ? 'Never' : 'Unknown')}</span></p>
                       <p><span className="text-slate-500">NEXT</span><br /><span className="text-cyan-200">{job.enabled ? formatTimestamp(job.nextRunAt) : 'Paused'}</span></p>
                     </div>
                     <p className="mt-1 text-[8px] uppercase tracking-wide text-slate-600">{job.scheduler.replaceAll('-', ' ')}</p>

@@ -65,6 +65,21 @@ class FleetNodeCollectorTest(unittest.TestCase):
         self.assertNotIn("SECRET PROMPT", serialized)
         self.assertNotIn("SECRET TOKEN", serialized)
 
+    def test_hermes_cron_accepts_legacy_top_level_array(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "jobs.json"
+            path.write_text(json.dumps([{
+                "id": "legacy-1",
+                "name": "Legacy health watch",
+                "schedule": "every 5m",
+                "enabled": True,
+                "state": "scheduled",
+                "next_run_at": "2026-07-14T00:00:00Z",
+            }]))
+            result = collector.collect_hermes_cron("mini", "2026-07-13T12:00:00Z", path)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual([job["id"] for job in result["jobs"]], ["legacy-1"])
+
     def test_openclaw_compact_json_is_normalized_for_ice(self):
         payload = json.dumps({"jobs": [{
             "id": "oc-1",
@@ -85,6 +100,63 @@ class FleetNodeCollectorTest(unittest.TestCase):
         self.assertEqual(result["jobs"][0]["scheduler"], "openclaw-cron")
         self.assertEqual(result["jobs"][0]["lastStatus"], "ok")
         self.assertEqual(result["jobs"][0]["teamId"], "ice")
+
+    def test_openclaw_malformed_json_object_is_error_not_empty_ok(self):
+        with (
+            patch.object(collector.shutil, "which", return_value="openclaw"),
+            patch.object(collector, "_run", return_value=json.dumps({"unexpected": []})),
+        ):
+            result = collector.collect_openclaw_cron("ice", "2026-07-13T12:00:00Z")
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["jobs"], [])
+
+    def test_windows_task_json_is_normalized_without_exposing_actions(self):
+        payload = json.dumps([{
+            "id": "\\\\Minisoft\\\\Collector",
+            "name": "Hermes Fleet Node Collector",
+            "schedule": "PT1M",
+            "enabled": True,
+            "state": "Ready",
+            "lastRunAt": "2026-07-13T19:46:46.0000000+07:00",
+            "nextRunAt": "2026-07-13T19:47:47.0000000+07:00",
+            "lastStatus": "ok",
+            "action": "SECRET COMMAND",
+        }])
+        with (
+            patch.object(collector.platform, "system", return_value="Windows"),
+            patch.object(collector.shutil, "which", return_value="powershell"),
+            patch.object(collector, "_run", return_value=payload),
+        ):
+            result = collector.collect_windows_tasks("ice", "2026-07-13T12:00:00Z")
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["jobs"][0]["lastRunAt"], "2026-07-13T12:46:46Z")
+        self.assertNotIn("SECRET COMMAND", json.dumps(result))
+
+    def test_generated_snapshot_keys_are_declared_by_published_schema(self):
+        schema_path = MODULE_PATH.parents[1] / "schemas" / "fleet-node-snapshot.v1.schema.json"
+        schema = json.loads(schema_path.read_text())
+        with (
+            patch.object(collector, "cpu_percent", return_value=1),
+            patch.object(collector, "memory_percent", return_value=2),
+            patch.object(collector, "disk_percent", return_value=3),
+            patch.object(collector, "gateway_healthy", return_value=True),
+            patch.object(collector, "collect_schedulers", return_value=[collector._scheduler(
+                "hermes-cron", "Hermes Cron", "ok", "2026-07-13T12:00:00Z", [
+                    collector._normalized_job(
+                        node_id="mini", scheduler="hermes-cron", job_id="job-1",
+                        name="Health watch", schedule="every 5m", enabled=True,
+                        state="scheduled", last_run=None,
+                        next_run="2026-07-13T12:05:00Z", last_status=None,
+                    )
+                ],
+            )]),
+        ):
+            snapshot = collector.build_snapshot("mini", "http://127.0.0.1/health")
+        self.assertLessEqual(set(snapshot), set(schema["properties"]))
+        scheduler_schema = schema["properties"]["schedulers"]["items"]
+        job_schema = scheduler_schema["properties"]["jobs"]["items"]
+        self.assertLessEqual(set(snapshot["schedulers"][0]), set(scheduler_schema["properties"]))
+        self.assertLessEqual(set(snapshot["schedulers"][0]["jobs"][0]), set(job_schema["properties"]))
 
     def test_write_snapshot_is_atomic_and_private(self):
         with tempfile.TemporaryDirectory() as temporary:
