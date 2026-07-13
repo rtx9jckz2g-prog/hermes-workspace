@@ -31,6 +31,43 @@ export type FleetMetrics = {
   diskPercent: number | null
 }
 
+export type FleetSchedulerKind =
+  | 'hermes-cron'
+  | 'openclaw-cron'
+  | 'windows-task-scheduler'
+
+export type FleetSchedulerStatus = 'ok' | 'unavailable' | 'error'
+
+export type FleetScheduledJobStatus =
+  | 'ok'
+  | 'error'
+  | 'running'
+  | 'scheduled'
+  | 'paused'
+  | 'never'
+  | 'unknown'
+
+export type FleetScheduledJob = {
+  id: string
+  name: string
+  teamId: FleetNodeId
+  scheduler: FleetSchedulerKind
+  schedule: string
+  enabled: boolean
+  state: string
+  lastRunAt: string | null
+  nextRunAt: string | null
+  lastStatus: FleetScheduledJobStatus
+}
+
+export type FleetScheduler = {
+  kind: FleetSchedulerKind
+  label: string
+  status: FleetSchedulerStatus
+  collectedAt: string
+  jobs: Array<FleetScheduledJob>
+}
+
 export type FleetNode = {
   id: FleetNodeId
   label: string
@@ -44,6 +81,7 @@ export type FleetNode = {
   gatewayHealthy: boolean | null
   capabilities: Array<string>
   metrics: FleetMetrics
+  schedulers: Array<FleetScheduler>
   agents: Array<FleetAgent>
 }
 

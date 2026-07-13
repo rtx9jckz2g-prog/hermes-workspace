@@ -80,6 +80,59 @@ export function isFleetNodeSnapshot(
       }
     }
   }
+  if (value.schedulers !== undefined) {
+    if (!Array.isArray(value.schedulers) || value.schedulers.length > 8)
+      return false
+    const schedulerKinds = new Set([
+      'hermes-cron',
+      'openclaw-cron',
+      'windows-task-scheduler',
+    ])
+    const schedulerStatuses = new Set(['ok', 'unavailable', 'error'])
+    const jobStatuses = new Set([
+      'ok',
+      'error',
+      'running',
+      'scheduled',
+      'paused',
+      'never',
+      'unknown',
+    ])
+    for (const scheduler of value.schedulers) {
+      if (
+        !isRecord(scheduler) ||
+        !schedulerKinds.has(String(scheduler.kind)) ||
+        typeof scheduler.label !== 'string' ||
+        scheduler.label.length < 1 ||
+        scheduler.label.length > 80 ||
+        !schedulerStatuses.has(String(scheduler.status)) ||
+        !isIsoDate(scheduler.collectedAt) ||
+        !Array.isArray(scheduler.jobs) ||
+        scheduler.jobs.length > 128
+      ) return false
+      for (const job of scheduler.jobs) {
+        if (
+          !isRecord(job) ||
+          typeof job.id !== 'string' ||
+          job.id.length < 1 ||
+          job.id.length > 128 ||
+          typeof job.name !== 'string' ||
+          job.name.length < 1 ||
+          job.name.length > 120 ||
+          job.teamId !== nodeId ||
+          job.scheduler !== scheduler.kind ||
+          typeof job.schedule !== 'string' ||
+          job.schedule.length > 120 ||
+          typeof job.enabled !== 'boolean' ||
+          typeof job.state !== 'string' ||
+          job.state.length > 40 ||
+          !jobStatuses.has(String(job.lastStatus)) ||
+          (job.lastRunAt !== null && !isIsoDate(job.lastRunAt)) ||
+          (job.nextRunAt !== null && !isIsoDate(job.nextRunAt))
+        ) return false
+      }
+    }
+  }
   return true
 }
 

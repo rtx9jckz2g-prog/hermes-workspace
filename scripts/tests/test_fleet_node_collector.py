@@ -21,6 +21,7 @@ class FleetNodeCollectorTest(unittest.TestCase):
             patch.object(collector, "memory_percent", return_value=45.6),
             patch.object(collector, "disk_percent", return_value=78.9),
             patch.object(collector, "gateway_healthy", return_value=True),
+            patch.object(collector, "collect_schedulers", return_value=[]),
         ):
             snapshot = collector.build_snapshot("mini", "http://127.0.0.1/health")
 
@@ -33,12 +34,57 @@ class FleetNodeCollectorTest(unittest.TestCase):
                 "lastSeen",
                 "gatewayHealthy",
                 "metrics",
+                "schedulers",
             },
         )
         self.assertEqual(snapshot["schemaVersion"], 1)
         self.assertEqual(snapshot["id"], "mini")
         self.assertNotIn("hostname", snapshot)
         self.assertNotIn("environment", snapshot)
+
+    def test_hermes_cron_projection_excludes_prompts_and_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "jobs.json"
+            path.write_text(json.dumps({"jobs": [{
+                "id": "job-1",
+                "name": "AI Creator daily",
+                "prompt": "SECRET PROMPT",
+                "token": "SECRET TOKEN",
+                "schedule": {"kind": "cron", "expr": "0 9 * * *"},
+                "enabled": True,
+                "state": "scheduled",
+                "last_run_at": "2026-07-13T09:00:00+07:00",
+                "next_run_at": "2026-07-14T09:00:00+07:00",
+                "last_status": "ok",
+            }]}))
+            result = collector.collect_hermes_cron("mini", "2026-07-13T12:00:00Z", path)
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["jobs"][0]["schedule"], "0 9 * * *")
+        serialized = json.dumps(result)
+        self.assertNotIn("SECRET PROMPT", serialized)
+        self.assertNotIn("SECRET TOKEN", serialized)
+
+    def test_openclaw_compact_json_is_normalized_for_ice(self):
+        payload = json.dumps({"jobs": [{
+            "id": "oc-1",
+            "name": "Ice market watch",
+            "enabled": True,
+            "scheduleKind": "cron",
+            "nextRunAtMs": 1784000000000,
+            "lastRunAtMs": 1783990000000,
+            "lastRunStatus": "success",
+        }]})
+        with (
+            patch.object(collector.shutil, "which", return_value="openclaw"),
+            patch.object(collector, "_run", return_value=payload),
+        ):
+            result = collector.collect_openclaw_cron("ice", "2026-07-13T12:00:00Z")
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["jobs"][0]["scheduler"], "openclaw-cron")
+        self.assertEqual(result["jobs"][0]["lastStatus"], "ok")
+        self.assertEqual(result["jobs"][0]["teamId"], "ice")
 
     def test_write_snapshot_is_atomic_and_private(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -88,6 +134,12 @@ class FleetNodeCollectorTest(unittest.TestCase):
         self.assertEqual(collector._percent(-5), 0.0)
         self.assertEqual(collector._percent(120), 100.0)
         self.assertIsNone(collector._percent(None))
+
+    def test_iso_accepts_windows_dotnet_seven_digit_fraction(self):
+        self.assertEqual(
+            collector._iso("2026-07-13T19:46:46.0000000+07:00"),
+            "2026-07-13T12:46:46Z",
+        )
 
 
 if __name__ == "__main__":

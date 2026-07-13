@@ -47,6 +47,34 @@ describe('fleet snapshot v1', () => {
     ).toBe(false)
   })
 
+  it('accepts normalized scheduler jobs and rejects cross-team or malformed scheduler data', () => {
+    const schedulers = [{
+      kind: 'openclaw-cron',
+      label: 'OpenClaw Cron',
+      status: 'ok',
+      collectedAt: '2026-07-11T00:00:00Z',
+      jobs: [{
+        id: 'market-watch',
+        name: 'Market watch',
+        teamId: 'mac-studio',
+        scheduler: 'openclaw-cron',
+        schedule: '*/15 * * * *',
+        enabled: true,
+        state: 'scheduled',
+        lastRunAt: '2026-07-10T23:45:00Z',
+        nextRunAt: '2026-07-11T00:15:00Z',
+        lastStatus: 'ok',
+      }],
+    }]
+    expect(isFleetNodeSnapshot(snapshot({ schedulers }), 'mac-studio')).toBe(true)
+    expect(isFleetNodeSnapshot(snapshot({
+      schedulers: [{
+        ...schedulers[0],
+        jobs: [{ ...schedulers[0].jobs[0], teamId: 'ice' }],
+      }],
+    }), 'mac-studio')).toBe(false)
+  })
+
   it('loads valid files and ignores malformed files', () => {
     const directory = mkdtempSync(join(tmpdir(), 'fleet-state-'))
     directories.push(directory)

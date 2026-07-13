@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 NODE_IDS = ("mini", "mac-studio", "ice")
+SCHEDULER_JOB_LIMIT = 128
+SAFE_WINDOWS_TASK_PATTERN = r"(?i)(openclaw|hermes|minisoft|ai[- _])"
 
 
 def _percent(value: float | None) -> float | None:
@@ -33,11 +35,270 @@ def _run(args: list[str], timeout: float = 3.0) -> str:
             capture_output=True,
             check=False,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
-        return completed.stdout
+        return completed.stdout or ""
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def _safe_text(value: Any, limit: int, fallback: str = "") -> str:
+    text = str(value or fallback).replace("\x00", " ").strip()
+    return text[:limit]
+
+
+def _iso(value: Any) -> str | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        seconds = float(value) / 1000 if float(value) > 10_000_000_000 else float(value)
+        try:
+            return datetime.fromtimestamp(seconds, timezone.utc).isoformat().replace("+00:00", "Z")
+        except (OverflowError, OSError, ValueError):
+            return None
+    text = str(value).strip()
+    if not text:
+        return None
+    # Windows Task Scheduler emits .NET round-trip timestamps with seven
+    # fractional digits; Python 3.10 accepts at most microseconds (six).
+    text = re.sub(r"(\.\d{6})\d+(?=Z$|[+-]\d{2}:\d{2}$)", r"\1", text)
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    except ValueError:
+        return None
+
+
+def _schedule_text(value: Any, fallback: Any = None) -> str:
+    if isinstance(value, str):
+        return _safe_text(value, 120, "unknown")
+    if isinstance(value, dict):
+        for key in ("display", "expr", "cron", "expression", "at", "run_at"):
+            if value.get(key):
+                return _safe_text(value[key], 120, "unknown")
+        if value.get("everyMs") or value.get("every_ms"):
+            every = value.get("everyMs") or value.get("every_ms")
+            return _safe_text(f"every {every}ms", 120)
+        if value.get("kind"):
+            return _safe_text(value["kind"], 120)
+    return _safe_text(fallback, 120, "unknown")
+
+
+def _job_status(raw: Any, enabled: bool, state: Any, last_run: str | None, next_run: str | None) -> str:
+    state_text = str(state or "").lower()
+    raw_text = str(raw or "").lower()
+    if not enabled or state_text in {"paused", "disabled"}:
+        return "paused"
+    if state_text in {"running", "queued"} or raw_text in {"running", "in_progress"}:
+        return "running"
+    if raw_text in {"ok", "success", "succeeded", "completed", "0"}:
+        return "ok"
+    if raw_text in {"error", "failed", "failure", "timeout", "timed_out"}:
+        return "error"
+    if not last_run and next_run:
+        return "never"
+    if next_run:
+        return "scheduled"
+    return "unknown"
+
+
+def _normalized_job(
+    *,
+    node_id: str,
+    scheduler: str,
+    job_id: Any,
+    name: Any,
+    schedule: Any,
+    enabled: Any,
+    state: Any,
+    last_run: Any,
+    next_run: Any,
+    last_status: Any,
+) -> dict[str, Any] | None:
+    safe_id = _safe_text(job_id, 128)
+    safe_name = _safe_text(name, 120)
+    if not safe_id or not safe_name:
+        return None
+    is_enabled = bool(enabled)
+    last_iso = _iso(last_run)
+    next_iso = _iso(next_run)
+    return {
+        "id": safe_id,
+        "name": safe_name,
+        "teamId": node_id,
+        "scheduler": scheduler,
+        "schedule": _schedule_text(schedule),
+        "enabled": is_enabled,
+        "state": _safe_text(state, 40, "unknown"),
+        "lastRunAt": last_iso,
+        "nextRunAt": next_iso,
+        "lastStatus": _job_status(last_status, is_enabled, state, last_iso, next_iso),
+    }
+
+
+def _scheduler(kind: str, label: str, status: str, collected_at: str, jobs: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "kind": kind,
+        "label": label,
+        "status": status,
+        "collectedAt": collected_at,
+        "jobs": jobs[:SCHEDULER_JOB_LIMIT],
+    }
+
+
+def collect_hermes_cron(node_id: str, collected_at: str, path: Path | None = None) -> dict[str, Any] | None:
+    jobs_path = path or Path(os.environ.get("HERMES_CRON_JOBS_PATH", "~/.hermes/cron/jobs.json")).expanduser()
+    if not jobs_path.exists():
+        return None
+    try:
+        payload = json.loads(jobs_path.read_text(encoding="utf-8"))
+        source = payload.get("jobs", []) if isinstance(payload, dict) else []
+        jobs = []
+        for item in source:
+            if not isinstance(item, dict):
+                continue
+            job = _normalized_job(
+                node_id=node_id,
+                scheduler="hermes-cron",
+                job_id=item.get("id"),
+                name=item.get("name"),
+                schedule=item.get("schedule") or item.get("schedule_display"),
+                enabled=item.get("enabled", False),
+                state=item.get("state"),
+                last_run=item.get("last_run_at"),
+                next_run=item.get("next_run_at"),
+                last_status=item.get("last_status"),
+            )
+            if job:
+                jobs.append(job)
+        return _scheduler("hermes-cron", "Hermes Cron", "ok", collected_at, jobs)
+    except (OSError, ValueError, TypeError):
+        return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
+
+
+def _parse_json_output(text: str) -> Any:
+    stripped = text.strip()
+    if not stripped:
+        return None
+    try:
+        return json.loads(stripped)
+    except ValueError:
+        start_candidates = [i for i in (stripped.find("["), stripped.find("{")) if i >= 0]
+        if not start_candidates:
+            return None
+        try:
+            return json.loads(stripped[min(start_candidates):])
+        except ValueError:
+            return None
+
+
+def collect_openclaw_cron(node_id: str, collected_at: str) -> dict[str, Any] | None:
+    executable = shutil.which("openclaw")
+    if not executable:
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "unavailable", collected_at, []) if node_id == "ice" else None
+    payload = None
+    for args in (
+        [executable, "cron", "list", "--json"],
+        [executable, "cron", "list", "--format", "json"],
+        [executable, "cron", "list"],
+    ):
+        payload = _parse_json_output(_run(args, timeout=8.0))
+        if payload is not None:
+            break
+    if payload is None:
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
+    if isinstance(payload, dict):
+        source = payload.get("jobs") or payload.get("data") or []
+    else:
+        source = payload
+    if not isinstance(source, list):
+        source = []
+    jobs = []
+    for item in source:
+        if not isinstance(item, dict):
+            continue
+        runtime_value = item.get("state")
+        runtime: dict[str, Any] = runtime_value if isinstance(runtime_value, dict) else {}
+        schedule = item.get("schedule") or item.get("scheduleKind")
+        state_name = runtime.get("state") or (runtime_value if isinstance(runtime_value, str) else None) or ("scheduled" if item.get("enabled", True) else "paused")
+        job = _normalized_job(
+            node_id=node_id,
+            scheduler="openclaw-cron",
+            job_id=item.get("id") or item.get("jobId"),
+            name=item.get("name") or item.get("label"),
+            schedule=schedule,
+            enabled=item.get("enabled", True),
+            state=state_name,
+            last_run=runtime.get("lastRunAtMs") or runtime.get("lastRunAt") or item.get("lastRunAtMs") or item.get("lastRunAt"),
+            next_run=runtime.get("nextRunAtMs") or runtime.get("nextRunAt") or item.get("nextRunAtMs") or item.get("nextRunAt"),
+            last_status=runtime.get("lastStatus") or item.get("lastRunStatus") or item.get("lastStatus"),
+        )
+        if job:
+            jobs.append(job)
+    return _scheduler("openclaw-cron", "OpenClaw Cron", "ok", collected_at, jobs)
+
+
+def collect_windows_tasks(node_id: str, collected_at: str) -> dict[str, Any] | None:
+    if platform.system() != "Windows":
+        return None
+    command = rf"""
+$items = Get-ScheduledTask | Where-Object {{
+  $_.TaskPath -notlike '\Microsoft\*' -and
+  (($_.TaskName + ' ' + $_.TaskPath) -match '{SAFE_WINDOWS_TASK_PATTERN}')
+}} | ForEach-Object {{
+  $info = Get-ScheduledTaskInfo -TaskName $_.TaskName -TaskPath $_.TaskPath
+  $last = if ($info.LastRunTime -and $info.LastRunTime.Year -gt 1900) {{ $info.LastRunTime.ToUniversalTime().ToString('o') }} else {{ $null }}
+  $next = if ($info.NextRunTime -and $info.NextRunTime.Year -gt 1900) {{ $info.NextRunTime.ToUniversalTime().ToString('o') }} else {{ $null }}
+  $trigger = ($_.Triggers | ForEach-Object {{ if ($_.StartBoundary) {{ $_.StartBoundary }} elseif ($_.Repetition.Interval) {{ 'repeat ' + $_.Repetition.Interval }} else {{ $_.CimClass.CimClassName }} }}) -join '; '
+  [pscustomobject]@{{
+    id = $_.TaskPath + $_.TaskName
+    name = $_.TaskName
+    schedule = $trigger
+    enabled = ($_.State -ne 'Disabled')
+    state = [string]$_.State
+    lastRunAt = $last
+    nextRunAt = $next
+    lastStatus = if (-not $last) {{ 'never' }} elseif ($info.LastTaskResult -eq 0) {{ 'ok' }} else {{ 'error' }}
+  }}
+}}
+@($items) | ConvertTo-Json -Compress -Depth 4
+"""
+    payload = _parse_json_output(_run(["powershell", "-NoProfile", "-Command", command], timeout=12.0))
+    if payload is None:
+        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "error", collected_at, [])
+    source = payload if isinstance(payload, list) else [payload]
+    jobs = []
+    for item in source:
+        if not isinstance(item, dict):
+            continue
+        job = _normalized_job(
+            node_id=node_id,
+            scheduler="windows-task-scheduler",
+            job_id=item.get("id"),
+            name=item.get("name"),
+            schedule=item.get("schedule"),
+            enabled=item.get("enabled", False),
+            state=item.get("state"),
+            last_run=item.get("lastRunAt"),
+            next_run=item.get("nextRunAt"),
+            last_status=item.get("lastStatus"),
+        )
+        if job:
+            jobs.append(job)
+    return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "ok", collected_at, jobs)
+
+
+def collect_schedulers(node_id: str, collected_at: str) -> list[dict[str, Any]]:
+    schedulers = [
+        collect_hermes_cron(node_id, collected_at),
+        collect_openclaw_cron(node_id, collected_at),
+        collect_windows_tasks(node_id, collected_at),
+    ]
+    return [scheduler for scheduler in schedulers if scheduler is not None]
 
 
 def cpu_percent() -> float | None:
@@ -47,14 +308,7 @@ def cpu_percent() -> float | None:
         match = re.search(r"CPU usage:.*?([\d.]+)% idle", output)
         return _percent(100.0 - float(match.group(1))) if match else None
     if system == "Windows":
-        output = _run(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average",
-            ]
-        ).strip()
+        output = _run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average"]).strip()
         try:
             return _percent(float(output))
         except ValueError:
@@ -73,10 +327,7 @@ def memory_percent() -> float | None:
         total_raw = _run(["sysctl", "-n", "hw.memsize"]).strip()
         vm = _run(["vm_stat"])
         page_match = re.search(r"page size of (\d+) bytes", vm)
-        values = {
-            name: int(value.replace(".", ""))
-            for name, value in re.findall(r"Pages (free|inactive|speculative):\s+(\d+\.)", vm)
-        }
+        values = {name: int(value.replace(".", "")) for name, value in re.findall(r"Pages (free|inactive|speculative):\s+(\d+\.)", vm)}
         try:
             total = int(total_raw)
             page_size = int(page_match.group(1)) if page_match else 4096
@@ -85,14 +336,7 @@ def memory_percent() -> float | None:
         except (TypeError, ValueError, ZeroDivisionError):
             return None
     if system == "Windows":
-        output = _run(
-            [
-                "powershell",
-                "-NoProfile",
-                "-Command",
-                "$o=Get-CimInstance Win32_OperatingSystem; [math]::Round((($o.TotalVisibleMemorySize-$o.FreePhysicalMemory)/$o.TotalVisibleMemorySize)*100,1)",
-            ]
-        ).strip()
+        output = _run(["powershell", "-NoProfile", "-Command", "$o=Get-CimInstance Win32_OperatingSystem; [math]::Round((($o.TotalVisibleMemorySize-$o.FreePhysicalMemory)/$o.TotalVisibleMemorySize)*100,1)"]).strip()
         try:
             return _percent(float(output))
         except ValueError:
@@ -136,6 +380,7 @@ def build_snapshot(node_id: str, gateway_url: str) -> dict[str, Any]:
             "memoryPercent": memory_percent(),
             "diskPercent": disk_percent(),
         },
+        "schedulers": collect_schedulers(node_id, now),
     }
 
 
@@ -143,9 +388,7 @@ def write_snapshot(snapshot: dict[str, Any], output_dir: Path) -> Path:
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(output_dir, 0o700)
     target = output_dir / f"{snapshot['id']}.json"
-    fd, temporary = tempfile.mkstemp(
-        prefix=f".{snapshot['id']}.", suffix=".tmp", dir=output_dir
-    )
+    fd, temporary = tempfile.mkstemp(prefix=f".{snapshot['id']}.", suffix=".tmp", dir=output_dir)
     try:
         if hasattr(os, "fchmod"):
             os.fchmod(fd, 0o600)
@@ -172,11 +415,7 @@ def write_snapshot(snapshot: dict[str, Any], output_dir: Path) -> Path:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node-id", choices=NODE_IDS, required=True)
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=Path.home() / ".hermes" / "fleet" / "nodes",
-    )
+    parser.add_argument("--output-dir", type=Path, default=Path.home() / ".hermes" / "fleet" / "nodes")
     parser.add_argument("--gateway-url", default="http://127.0.0.1:8642/health")
     parser.add_argument("--quiet", action="store_true")
     return parser.parse_args()

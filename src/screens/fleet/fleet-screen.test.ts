@@ -1,5 +1,11 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyCompanyBoardRegistry, fetchFleetSources } from './fleet-screen'
+import {
+  SchedulerObservatory,
+  applyCompanyBoardRegistry,
+  fetchFleetSources,
+} from './fleet-screen'
 
 const base = {
   generatedAt: '2026-07-12T00:00:00.000Z',
@@ -119,6 +125,65 @@ describe('Company Board registry projection', () => {
         assignee: 'builder-mini',
       },
     ])
+  })
+})
+
+describe('SchedulerObservatory', () => {
+  it('shows Hermes, OpenClaw, and Windows schedules with last and next run truth', () => {
+    const makeNode = (id: string, shortLabel: string, platform: string, schedulers: Array<unknown>) => ({
+      id,
+      label: shortLabel,
+      shortLabel,
+      platform,
+      roomLabel: 'Ops',
+      accent: 0,
+      presence: 'online',
+      lastSeen: '2026-07-13T12:00:00Z',
+      source: 'snapshot',
+      gatewayHealthy: true,
+      capabilities: [],
+      metrics: { cpuPercent: 1, memoryPercent: 2, diskPercent: 3 },
+      schedulers,
+      agents: [],
+    })
+    const scheduler = (kind: string, label: string, teamId: string, name: string) => ({
+      kind,
+      label,
+      status: 'ok',
+      collectedAt: '2026-07-13T12:00:00Z',
+      jobs: [{
+        id: `${kind}-1`,
+        name,
+        teamId,
+        scheduler: kind,
+        schedule: '0 8 * * *',
+        enabled: true,
+        state: 'scheduled',
+        lastRunAt: '2026-07-13T01:00:00Z',
+        nextRunAt: '2026-07-14T01:00:00Z',
+        lastStatus: 'ok',
+      }],
+    })
+    const state = {
+      ...base,
+      nodes: [
+        makeNode('mini', 'MINI', 'macos', [scheduler('hermes-cron', 'Hermes Cron', 'mini', 'Page Ops')]),
+        makeNode('mac-studio', 'MAC STUDIO', 'macos', []),
+        makeNode('ice', 'ICE', 'windows', [
+          scheduler('openclaw-cron', 'OpenClaw Cron', 'ice', 'Market watch'),
+          scheduler('windows-task-scheduler', 'Windows Task Scheduler', 'ice', 'Gateway watchdog'),
+        ]),
+      ],
+    }
+    const html = renderToStaticMarkup(
+      createElement(SchedulerObservatory, { state: state as never }),
+    )
+    expect(html).toContain('SCHEDULER OBSERVATORY')
+    expect(html).toContain('Page Ops')
+    expect(html).toContain('OpenClaw Cron')
+    expect(html).toContain('Windows Task Scheduler')
+    expect(html).toContain('LAST')
+    expect(html).toContain('NEXT')
   })
 })
 

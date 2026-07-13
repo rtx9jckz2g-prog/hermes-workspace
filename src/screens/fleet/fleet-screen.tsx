@@ -121,6 +121,98 @@ export function applyCompanyBoardRegistry(
   return { ...state, nodes, tasks }
 }
 
+export function SchedulerObservatory({ state }: { state: FleetState }) {
+  const formatTimestamp = (value: string | null) => {
+    if (!value) return 'Never'
+    const timestamp = Date.parse(value)
+    if (!Number.isFinite(timestamp)) return 'Unknown'
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(timestamp)
+  }
+  const statusTone = (status: string) => {
+    if (status === 'ok') return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200'
+    if (status === 'error') return 'border-rose-400/30 bg-rose-400/10 text-rose-200'
+    if (status === 'running') return 'border-cyan-400/30 bg-cyan-400/10 text-cyan-200'
+    if (status === 'paused') return 'border-slate-500/30 bg-slate-500/10 text-slate-400'
+    return 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+  }
+
+  return (
+    <section
+      aria-label="Scheduler observatory"
+      className="mt-2 rounded-xl border border-white/10 bg-[#192b36] p-3 text-xs"
+    >
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="font-semibold tracking-[0.16em] text-[#f8ebc9]">SCHEDULER OBSERVATORY</p>
+          <p className="mt-1 text-[10px] text-slate-400">Hermes Cron · OpenClaw Cron · Windows Task Scheduler · read-only telemetry</p>
+        </div>
+        <p className="text-[10px] text-slate-500">Times shown in this browser&apos;s timezone</p>
+      </div>
+      <div className="grid gap-3 xl:grid-cols-3">
+        {state.nodes.map((node) => {
+          const jobs = node.schedulers
+            .flatMap((scheduler) => scheduler.jobs)
+            .sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? '').localeCompare(b.nextRunAt ?? ''))
+          const enabledJobs = jobs.filter((job) => job.enabled)
+          return (
+            <article key={node.id} className="min-w-0 rounded-lg border border-white/10 bg-slate-950/20 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-cyan-100">{node.shortLabel} TEAM</p>
+                  <p className="text-[10px] uppercase text-slate-500">{node.platform} · {node.presence}</p>
+                </div>
+                <span className="rounded border border-white/10 bg-black/20 px-2 py-1 text-[10px] text-slate-300">
+                  {enabledJobs.length} enabled / {jobs.length} total
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {node.schedulers.length ? node.schedulers.map((scheduler) => (
+                  <span key={scheduler.kind} className={`rounded border px-1.5 py-0.5 text-[9px] uppercase ${statusTone(scheduler.status)}`}>
+                    {scheduler.label}: {scheduler.status}
+                  </span>
+                )) : (
+                  <span className="rounded border border-slate-500/30 px-1.5 py-0.5 text-[9px] uppercase text-slate-500">No scheduler snapshot</span>
+                )}
+              </div>
+              {node.presence !== 'online' && (
+                <p className="mt-2 rounded border border-amber-400/20 bg-amber-400/5 px-2 py-1 text-[10px] text-amber-200">
+                  {node.presence.toUpperCase()} — schedules below are last-known only.
+                </p>
+              )}
+              <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto pr-1">
+                {jobs.length ? jobs.map((job) => (
+                  <div key={`${job.scheduler}:${job.id}`} className={`rounded border p-2 ${job.enabled ? 'border-white/10 bg-[#172832]' : 'border-white/5 bg-black/10 opacity-60'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 truncate font-medium text-slate-100" title={job.name}>{job.name}</p>
+                      <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] uppercase ${statusTone(job.lastStatus)}`}>{job.lastStatus}</span>
+                    </div>
+                    <p className="mt-1 truncate font-mono text-[9px] text-slate-400" title={job.schedule}>{job.schedule}</p>
+                    <div className="mt-1 grid grid-cols-2 gap-2 text-[9px]">
+                      <p><span className="text-slate-500">LAST</span><br /><span className="text-slate-300">{formatTimestamp(job.lastRunAt)}</span></p>
+                      <p><span className="text-slate-500">NEXT</span><br /><span className="text-cyan-200">{job.enabled ? formatTimestamp(job.nextRunAt) : 'Paused'}</span></p>
+                    </div>
+                    <p className="mt-1 text-[8px] uppercase tracking-wide text-slate-600">{job.scheduler.replaceAll('-', ' ')}</p>
+                  </div>
+                )) : (
+                  <p className="rounded border border-dashed border-white/10 p-3 text-center text-[10px] text-slate-500">
+                    {node.presence === 'online' ? 'No scheduler jobs reported' : 'Waiting for this node collector'}
+                  </p>
+                )}
+              </div>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function FleetScreen() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>('mini')
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -269,6 +361,8 @@ export function FleetScreen() {
           <p><span className="font-semibold text-[#f8ebc9]">Host:</span> {query.data.board.host.mode.replaceAll('_', ' ')} · epoch {query.data.board.host.leaseEpoch ?? 'none'} · {query.data.board.host.failoverReady ? 'failover ready' : 'failover not ready'}</p>
           <p className="text-slate-300 sm:col-span-3">Status uses text as well as color. Motion preference: {reducedMotion ? 'reduced' : 'standard'}.</p>
         </section>
+
+        <SchedulerObservatory state={state} />
 
         <p className="px-2 pt-2 text-center text-[9px] text-slate-600">
           ChatGPT/Codex scene provenance in{' '}

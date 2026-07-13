@@ -118,6 +118,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     gatewayHealthy: null,
     capabilities: ['orchestration', 'browser', 'review', 'publishing'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    schedulers: [],
     agents: DEFAULT_AGENTS.mini,
   },
   {
@@ -133,6 +134,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     gatewayHealthy: null,
     capabilities: ['local-models', 'coding', 'build', 'high-memory'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    schedulers: [],
     agents: DEFAULT_AGENTS['mac-studio'],
   },
   {
@@ -148,6 +150,7 @@ export const FLEET_NODE_MANIFEST: Array<FleetNode> = [
     gatewayHealthy: null,
     capabilities: ['windows', 'openclaw', 'coding', 'browser'],
     metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+    schedulers: [],
     agents: DEFAULT_AGENTS.ice,
   },
 ]
@@ -226,7 +229,7 @@ export function applyNodeSnapshot(
         (agent): FleetAgent => ({
           ...agent,
           activity: presence === 'online' ? 'idle' : 'offline',
-          lastSeen: snapshot.lastSeen ?? null,
+          lastSeen: snapshot.lastSeen,
         }),
       )
   return {
