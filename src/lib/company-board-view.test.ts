@@ -177,4 +177,75 @@ describe('company board read projection', () => {
       managerWorkerId: 'mini',
     })
   })
+
+  it.each(['approved', 'done', 'failed', 'cancelled'] as const)(
+    'treats %s tasks as terminal for worker assignment',
+    (status) => {
+      const source = fleet()
+      source.tasks = []
+      const at = '2026-07-11T01:00:02.000Z'
+      const task = {
+        id: `terminal-${status}`,
+        rootTaskId: `terminal-${status}`,
+        parentTaskId: null,
+        level: 'worker' as const,
+        source: 'recurring' as const,
+        title: 'Terminal work',
+        description: '',
+        teamId: 'mini' as const,
+        assignedWorkerId: 'mini',
+        createdBy: 'mini',
+        originNodeId: 'mini' as const,
+        homeNodeId: 'mini' as const,
+        executionNodeId: 'mini' as const,
+        runtime: null,
+        model: null,
+        provider: null,
+        acceptanceCriteria: [],
+        status,
+        revision: 0,
+        reviewReason: null,
+        createdAt: at,
+        updatedAt: at,
+      }
+      const worker = buildCompanyBoardState(source, 'mini', Date.parse(at), {
+        tasks: [task],
+      }).workers.find((item) => item.id === 'mini')
+
+      expect(worker?.currentTaskId).toBeNull()
+    },
+  )
+
+  it('does not let a heartbeat make a stale node worker live', () => {
+    const source = fleet()
+    source.nodes[0] = {
+      ...source.nodes[0],
+      presence: 'stale',
+      agents: source.nodes[0].agents.map((agent) => ({
+        ...agent,
+        activity: 'offline',
+      })),
+    }
+    const at = '2026-07-11T01:00:02.000Z'
+    const worker = buildCompanyBoardState(source, 'mini', Date.parse(at), {
+      recentEvents: [{
+        schemaVersion: 1,
+        eventId: 'mini:1:2',
+        companyId: 'minisoft-ai',
+        sequence: 2,
+        hostEpoch: 1,
+        eventType: 'worker.heartbeat',
+        actorId: 'mini',
+        teamId: 'mini',
+        nodeId: 'mini',
+        taskId: null,
+        runId: null,
+        occurredAt: at,
+        payload: { workerId: 'mini', status: 'working', lastSeen: at },
+        checksum: '0'.repeat(64),
+      }],
+    }).workers.find((item) => item.id === 'mini')
+
+    expect(worker).toMatchObject({ status: 'offline', currentTaskId: null })
+  })
 })

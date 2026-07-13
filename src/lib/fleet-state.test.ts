@@ -47,7 +47,10 @@ describe('fleet state', () => {
       apiCalls: 6,
       models: [],
     })
-    expect(projectLiveModelUsage(usage('2026-07-10T11:59:30Z'), 'online', now).status).toBe('ok')
+    expect(
+      projectLiveModelUsage(usage('2026-07-10T11:59:30Z'), 'online', now)
+        .status,
+    ).toBe('ok')
     for (const projected of [
       projectLiveModelUsage(usage('2026-07-10T11:57:00Z'), 'stale', now),
       projectLiveModelUsage(usage('2026-07-09T11:00:00Z'), 'offline', now),
@@ -125,5 +128,82 @@ describe('fleet state', () => {
         toAgentId: 'builder',
       }),
     ])
+  })
+
+  it('keeps failed and cancelled tasks terminal instead of assigning active work', () => {
+    const result = mergeFleetSources(
+      baseState(),
+      {
+        workers: [
+          {
+            workerId: 'builder',
+            humanLabel: 'Builder',
+            role: 'Coding worker',
+          },
+        ],
+      },
+      {
+        tasks: [
+          {
+            id: 'failed-task',
+            title: 'Failed task',
+            column: 'failed',
+            assignee: 'builder',
+          },
+          {
+            id: 'cancelled-task',
+            title: 'Cancelled task',
+            column: 'cancelled',
+            assignee: 'builder',
+          },
+        ],
+      },
+      null,
+    )
+
+    expect(result.tasks.map((task) => task.status)).toEqual([
+      'failed',
+      'cancelled',
+    ])
+    const builder = result.nodes
+      .find((node) => node.id === 'mini')!
+      .agents.find((agent) => agent.id === 'builder')!
+    expect(builder).toMatchObject({ activity: 'idle', currentTaskId: null })
+  })
+
+  it('does not synthesize lastSeen for a configured worker', () => {
+    const result = mergeFleetSources(
+      baseState(),
+      { workers: [{ workerId: 'configured', humanLabel: 'Configured' }] },
+      null,
+      null,
+    )
+
+    const worker = result.nodes
+      .find((node) => node.id === 'mini')!
+      .agents.find((agent) => agent.id === 'configured')!
+    expect(worker.lastSeen).toBeNull()
+  })
+
+  it('keeps stale metrics from making an offline node live', () => {
+    const now = Date.parse('2026-07-10T12:00:00Z')
+    const source = baseState()
+    source.nodes[0] = {
+      ...source.nodes[0],
+      presence: 'offline',
+      lastSeen: null,
+    }
+    const result = mergeFleetSources(
+      source,
+      null,
+      null,
+      {
+        checkedAt: Date.parse('2026-07-08T12:00:00Z'),
+        hermes: { health: true },
+      },
+      now,
+    )
+
+    expect(result.nodes[0]).toMatchObject({ presence: 'offline' })
   })
 })

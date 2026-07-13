@@ -119,7 +119,10 @@ export type FleetTaskStatus =
   | 'in_progress'
   | 'review'
   | 'blocked'
+  | 'approved'
   | 'done'
+  | 'failed'
+  | 'cancelled'
 
 export type FleetTask = {
   id: string

@@ -1,0 +1,42 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { SchedulerObservatory, selectSchedulerJobs } from './scheduler-observatory'
+
+const jobs = Array.from({ length: 45 }, (_, index) => ({
+  id: `job-${index}`, name: index === 30 ? 'Broken backup' : `Routine ${index}`,
+  teamId: 'mini', scheduler: 'hermes-cron', schedule: '* * * * *', enabled: true,
+  state: 'scheduled', lastRunAt: null, nextRunAt: null,
+  lastStatus: index === 30 ? 'error' : 'ok',
+}))
+const state = {
+  generatedAt: '2026-07-14T12:00:00Z', snapshotDirectory: '', tasks: [], lineage: [],
+  nodes: [{ id: 'mini', label: 'Mini', shortLabel: 'MINI', platform: 'macos', roomLabel: 'Ops', accent: 0,
+    presence: 'online', lastSeen: '2026-07-14T12:00:00Z', source: 'local', gatewayHealthy: true,
+    capabilities: [], metrics: { cpuPercent: 1, memoryPercent: 2, diskPercent: 3 }, agents: [],
+    usage: { status: 'unavailable', collectedAt: null, windowDays: 30, provenance: 'unavailable', sessions: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, apiCalls: 0, models: [] },
+    schedulers: [{ kind: 'hermes-cron', label: 'Hermes Cron', status: 'ok', collectedAt: '2026-07-14T12:00:00Z', jobs }],
+  }],
+}
+
+describe('SchedulerObservatory', () => {
+  it('is exception-first and bounds each node to 20 jobs before paging', () => {
+    const firstPage = selectSchedulerJobs(jobs as never, '', 20)
+    expect(firstPage.visible).toHaveLength(20)
+    expect(firstPage.visible[0].name).toBe('Broken backup')
+    expect(selectSchedulerJobs(jobs as never, '', 40).visible).toHaveLength(40)
+    const html = renderToStaticMarkup(createElement(SchedulerObservatory, { state: state as never }))
+    expect(html.match(/data-testid="scheduler-job"/g)).toHaveLength(20)
+    expect(html).toContain('Show 20 more')
+  })
+
+  it('filters jobs and has no nested vertical scroller', () => {
+    expect(selectSchedulerJobs(jobs as never, 'Broken', 20)).toMatchObject({
+      total: 1,
+      visible: [{ name: 'Broken backup' }],
+    })
+    const html = renderToStaticMarkup(createElement(SchedulerObservatory, { state: state as never }))
+    expect(html).not.toContain('overflow-y-auto')
+    expect(html).toContain('aria-label="Filter scheduler jobs"')
+  })
+})

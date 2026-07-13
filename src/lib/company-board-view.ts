@@ -61,7 +61,7 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
   const workers = DEFAULT_COMPANY_WORKERS.map((worker) => {
     const node = fleet.nodes.find((item) => item.id === worker.homeNodeId)
     const agent = agents.get(worker.id)
-    if (!agent || node?.presence === 'offline') {
+    if (!agent || node?.presence !== 'online') {
       return {
         ...worker,
         status: 'offline' as const,
@@ -79,7 +79,7 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
           ? ('needs_onboarding' as const)
           : statusForActivity(agent.activity),
       currentTaskId: agent.currentTaskId,
-      lastSeen: agent.lastSeen ?? node?.lastSeen ?? null,
+      lastSeen: agent.lastSeen ?? node.lastSeen ?? null,
     }
   })
 
@@ -134,7 +134,7 @@ function projectRuntimeWorkers(
   tasks: Array<CompanyTask>,
   events: Array<CompanyEventEnvelopeV1>,
 ): Array<CompanyWorker> {
-  const terminal = new Set(['done', 'failed', 'cancelled'])
+  const terminal = new Set(['approved', 'done', 'failed', 'cancelled'])
   const activeTasks = new Map<string, CompanyTask>()
   for (const task of tasks) {
     if (!task.assignedWorkerId || terminal.has(task.status)) continue
@@ -155,14 +155,19 @@ function projectRuntimeWorkers(
   return workers.map((worker) => {
     const heartbeat = heartbeats.get(worker.id)
     const task = activeTasks.get(worker.id)
+    const workerOffline = worker.status === 'offline'
     return {
       ...worker,
       status:
-        worker.onboardingCertifiedAt === null
+        workerOffline
+          ? 'offline'
+          : worker.onboardingCertifiedAt === null
           ? 'needs_onboarding'
           : (heartbeat?.payload.status ?? worker.status),
       currentTaskId: task?.id ?? null,
-      lastSeen: heartbeat?.payload.lastSeen ?? worker.lastSeen,
+      lastSeen: workerOffline
+        ? worker.lastSeen
+        : (heartbeat?.payload.lastSeen ?? worker.lastSeen),
     }
   })
 }

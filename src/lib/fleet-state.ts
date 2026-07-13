@@ -41,13 +41,15 @@ export function projectLiveModelUsage(
   presence: FleetPresence,
   now = Date.now(),
 ): FleetModelUsage {
-  if (!usage?.collectedAt || presence !== 'online') return unavailableModelUsage()
+  if (!usage?.collectedAt || presence !== 'online')
+    return unavailableModelUsage()
   const collectedAt = Date.parse(usage.collectedAt)
   if (
     !Number.isFinite(collectedAt) ||
     collectedAt > now + MAX_FUTURE_SKEW_MS ||
     now - collectedAt > ONLINE_WINDOW_MS
-  ) return unavailableModelUsage()
+  )
+    return unavailableModelUsage()
   return usage
 }
 
@@ -247,7 +249,8 @@ export function applyNodeSnapshot(
   now = Date.now(),
 ): FleetNode {
   if (!snapshot) {
-    const presence: FleetPresence = manifest.id === 'mini' ? 'unknown' : 'offline'
+    const presence: FleetPresence =
+      manifest.id === 'mini' ? 'unknown' : 'offline'
     return {
       ...manifest,
       presence,
@@ -296,11 +299,23 @@ function mapTaskStatus(value: string): FleetTaskStatus {
     value === 'in_progress' ||
     value === 'review' ||
     value === 'blocked' ||
-    value === 'done'
+    value === 'approved' ||
+    value === 'done' ||
+    value === 'failed' ||
+    value === 'cancelled'
   ) {
     return value
   }
   return 'backlog'
+}
+
+export function isTerminalFleetTaskStatus(status: FleetTaskStatus): boolean {
+  return (
+    status === 'approved' ||
+    status === 'done' ||
+    status === 'failed' ||
+    status === 'cancelled'
+  )
 }
 
 function activityForStatus(
@@ -326,6 +341,7 @@ export function mergeFleetSources(
   swarm: SwarmHealthSource | null,
   taskSource: TaskSource | null,
   metrics: MetricsSource | null,
+  now = Date.now(),
 ): FleetState {
   const tasks: Array<FleetTask> = (taskSource?.tasks ?? []).map((task) => ({
     id: task.id,
@@ -338,7 +354,11 @@ export function mergeFleetSources(
   }))
   const taskByAssignee = new Map<string, FleetTask>()
   for (const task of tasks) {
-    if (task.assignee && !['done', 'backlog'].includes(task.status)) {
+    if (
+      task.assignee &&
+      task.status !== 'backlog' &&
+      !isTerminalFleetTaskStatus(task.status)
+    ) {
       taskByAssignee.set(task.assignee, task)
     }
   }
@@ -360,7 +380,7 @@ export function mergeFleetSources(
           : 'idle',
         currentTaskId: task?.id ?? null,
         capabilities: worker.capabilities ?? [],
-        lastSeen: new Date().toISOString(),
+        lastSeen: null,
       }
     }),
   ]
@@ -377,11 +397,13 @@ export function mergeFleetSources(
           ? checkedAt
           : checkedAt * 1000
         : null
-    const metricsLastSeen = checkedAtMs ? new Date(checkedAtMs).toISOString() : null
+    const metricsLastSeen = checkedAtMs
+      ? new Date(checkedAtMs).toISOString()
+      : null
     return {
       ...node,
       presence: metricsLastSeen
-        ? presenceFromLastSeen(metricsLastSeen)
+        ? presenceFromLastSeen(metricsLastSeen, now)
         : node.presence,
       lastSeen: metricsLastSeen ?? node.lastSeen,
       source: metricsLastSeen ? ('local' as const) : node.source,
@@ -425,7 +447,7 @@ export function mergeFleetSources(
 
   return {
     ...base,
-    generatedAt: new Date().toISOString(),
+    generatedAt: new Date(now).toISOString(),
     nodes,
     tasks,
     lineage,
