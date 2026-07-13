@@ -144,7 +144,7 @@ export default function FleetGame({
         preload() {
           this.load.image(
             'fleet-lpc-bg',
-            '/assets/fleet/lpc/fleet-office-bg.png',
+            '/assets/fleet/production-art/fleet-office-production-bg.png',
           )
           this.load.spritesheet(
             'lpc-male',
@@ -179,8 +179,42 @@ export default function FleetGame({
             this.createLpcAnimations(texture),
           )
           this.createMiniTexture()
+          this.drawStaticLabels()
           this.syncState(this.fleet)
+        }
 
+        private drawStaticLabels() {
+          const add = (
+            x: number,
+            y: number,
+            value: string,
+            color = '#eef1e2',
+            size = 10,
+            bold = false,
+          ) => {
+            const label = this.add.text(x, y, value, {
+              fontFamily: 'monospace',
+              fontSize: `${size}px`,
+              color,
+              fontStyle: bold ? 'bold' : 'normal',
+            })
+            label.setResolution(2)
+          }
+
+          add(24, 24, 'AI FLEET OFFICE', '#ecebd0', 16, true)
+          add(24, 46, 'COMPANY TEAM ROSTER', '#5bbea5', 9)
+          add(24, 404, 'TASK ACTIVITY', '#efbe57', 11, true)
+          add(24, 588, 'WORLD STATE', '#69c5af', 11, true)
+          add(1086, 23, 'SELECTED AGENT', '#5cd3de', 9)
+          add(1086, 370, 'CURRENT TASK', '#efbe57', 11, true)
+          add(1086, 550, 'CAPABILITIES', '#6dcab2', 11, true)
+
+          add(231, 54, 'MINI · MACBOOK', '#f8ebc9', 11, true)
+          add(791, 54, 'MAC STUDIO · BUILD LAB', '#f8ebc9', 11, true)
+          add(456, 405, 'ICE · WINDOWS OPS', '#f8ebc9', 11, true)
+          add(341, 148, 'REVIEW BOARD', '#b9d8d4', 8)
+          add(818, 138, 'BUILD MATRIX', '#b9d8d4', 8)
+          add(578, 520, 'PAGE OPS', '#b9d8d4', 8)
         }
 
         updateFleet(next: FleetState) {
@@ -303,7 +337,7 @@ export default function FleetGame({
             ).length
             const suffix =
               node.presence === 'online'
-                ? `${node.agents.length} agents · ${running} running`
+                ? `${node.agents.length} agents · ${running} with task`
                 : `${node.agents.length} cached agents`
             this.text(24, y + 61, suffix, '#8fa1a4', 10)
           })
@@ -564,14 +598,6 @@ export default function FleetGame({
               targets: visual.sprite,
               alpha: 0.45,
               duration: 420,
-              yoyo: true,
-              repeat: -1,
-            })
-          } else if (visual.activity !== 'offline') {
-            this.tweens.add({
-              targets: visual.sprite,
-              y: -1,
-              duration: 850,
               yoyo: true,
               repeat: -1,
             })

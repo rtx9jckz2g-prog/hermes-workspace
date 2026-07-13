@@ -151,9 +151,52 @@ export function FleetScreen() {
     )
   }
 
+  const selectedAgent =
+    state.nodes
+      .flatMap((node) => node.agents)
+      .find((agent) => agent.id === selectedAgentId) ?? null
+  const activeTasks = query.data.board.tasks.filter(
+    (task) => task.status !== 'done',
+  ).length
+
   return (
     <div className="h-full overflow-y-auto bg-[#101c26] text-slate-100">
       <div className="relative mx-auto min-h-full max-w-[1700px] p-2 pb-24 sm:p-3">
+        <section
+          aria-label="Mobile fleet operational summary"
+          className="mb-2 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#192b36] p-3 text-xs sm:hidden"
+        >
+          <div>
+            <p className="font-semibold text-[#f8ebc9]">Selected worker</p>
+            <p className="mt-1 truncate text-cyan-200">
+              {selectedAgent?.label ?? 'None selected'}
+            </p>
+            <p className="uppercase text-slate-400">
+              {selectedAgent?.activity ?? 'unknown'}
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-[#f8ebc9]">Board truth</p>
+            <p className="mt-1">{activeTasks} active tasks</p>
+            <p className="text-slate-400">
+              {query.data.board.writeEnabled ? 'Writes enabled' : 'Read only'}
+            </p>
+          </div>
+          <div className="col-span-2 flex gap-2 overflow-x-auto pt-1">
+            {state.nodes.map((node) => (
+              <span
+                key={node.id}
+                className="shrink-0 rounded border border-white/10 bg-slate-950/30 px-2 py-1"
+              >
+                {node.label}: {node.agents.length} · {node.presence}
+              </span>
+            ))}
+          </div>
+          <p className="col-span-2 text-[10px] text-slate-400">
+            Swipe the office horizontally to inspect rooms. Operational state remains visible here.
+          </p>
+        </section>
+
         <section className="relative h-fit min-h-[420px] min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101c26] shadow-[0_24px_80px_rgba(0,0,0,0.4)]">
           <Suspense
             fallback={
@@ -198,7 +241,9 @@ export function FleetScreen() {
         </section>
 
         <p className="px-2 pt-2 text-center text-[9px] text-slate-600">
-          LPC pixel assets · attribution and licenses in{' '}
+          Production scene provenance in{' '}
+          <code>public/assets/fleet/production-art/ASSET-PROVENANCE.json</code>
+          {' · '}LPC licenses in{' '}
           <code>public/assets/fleet/lpc/ASSET-LICENSES.md</code>
         </p>
       </div>

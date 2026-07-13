@@ -57,10 +57,9 @@ def room(box,title,floor=(0,3),accent=(226,178,96)):
     tile_fill((x0+4,y0+20,x1-4,y1-4),floor,(1,4) if floor==(0,3) else None)
     # lower wall lip
     pxrect((x0,y1-6,x1,y1+6),(48,34,36),outline=(186,120,67),w=2)
-    # room sign
+    # room sign frame; runtime Phaser text supplies the accessible label.
     tw=max(140,len(title)*9+28)
     pxrect((x0+14,y0-30,x0+14+tw,y0-5),(22,31,40),outline=accent,w=2)
-    text(x0+26,y0-24,title,fill=(248,235,201),f=font_b)
 
 def desk(x,y,w=74,screen=(91,221,220)):
     pxrect((x,y,x+w,y+26),(113,67,48),outline=(48,35,35),w=2)
@@ -126,7 +125,6 @@ def wall_panel(x,y,w,title,color):
     pxrect((x+6,y+7,x+w-6,y+12),color)
     for i,height in enumerate((8,14,20,11,17)):
         pxrect((x+10+i*13,y+31-height,x+17+i*13,y+31),color)
-    text(x+8,y+41,title,fill=(206,219,210),f=font)
 
 def agent_frame(sheet,row=10,col=0):
     return sheet.crop((col*64,row*64,col*64+64,row*64+64))
@@ -217,23 +215,16 @@ for x,y in [(425,390),(765,390)]:
 # Empty UI frames; Phaser writes all live data and agents at runtime.
 pxrect((0,0,UI_W,H),(16,27,38),outline=(55,78,88),w=2)
 pxrect((12,14,178,58),(25,43,54),outline=(76,157,139),w=2)
-text(24,24,'AI FLEET OFFICE',fill=(236,237,208),f=font_h)
-text(24,46,'COMPANY TEAM ROSTER',fill=(91,190,165),f=font)
 for y,c in [(78,(73,210,222)),(178,(96,209,146)),(278,(180,141,238))]:
     pxrect((12,y,178,y+88),(25,39,50),outline=c,w=2)
 pxrect((12,392,178,548),(21,35,46),outline=(61,83,92),w=2)
-text(24,404,'TASK ACTIVITY',fill=(239,190,87),f=font_b)
 pxrect((12,575,178,697),(21,35,46),outline=(61,83,92),w=2)
-text(24,588,'WORLD STATE',fill=(105,197,175),f=font_b)
 rx=W-UI_W
 pxrect((rx,0,W,H),(16,27,38),outline=(55,78,88),w=2)
 pxrect((rx+12,14,W-12,66),(25,43,54),outline=(79,198,213),w=2)
-text(rx+24,23,'SELECTED AGENT',fill=(92,211,222),f=font)
 pxrect((rx+12,154,W-12,340),(22,36,47),outline=(55,79,89),w=2)
 pxrect((rx+12,356,W-12,520),(22,36,47),outline=(55,79,89),w=2)
-text(rx+24,370,'CURRENT TASK',fill=(239,190,87),f=font_b)
 pxrect((rx+12,536,W-12,697),(22,36,47),outline=(55,79,89),w=2)
-text(rx+24,550,'CAPABILITIES',fill=(109,202,178),f=font_b)
 out = ASSET_DIR / 'fleet-office-bg.png'
 img.convert('RGB').save(out, quality=96)
 print(out)

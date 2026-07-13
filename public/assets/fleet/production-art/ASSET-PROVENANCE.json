@@ -1,0 +1,35 @@
+{
+  "asset": "fleet-office-production-bg.png",
+  "createdAt": "2026-07-13T10:30:44+07:00",
+  "workflow": "production image generation -> independent visual QA -> deterministic crop/pixel-grid normalization -> Phaser integration",
+  "provider": {
+    "name": "Pollinations public image endpoint",
+    "model": "flux",
+    "cost": "verified unauthenticated free route at generation time",
+    "managedFalAttempt": "blocked: FAL_KEY absent; no paid fallback used"
+  },
+  "sources": [
+    {
+      "file": "source/mini-review-source.jpg",
+      "seed": 149,
+      "role": "Mini review coordination studio",
+      "promptConstraints": ["perfect overhead", "cyan/cream", "empty room", "no text", "no characters"]
+    },
+    {
+      "file": "source/mac-build-source.jpg",
+      "seed": 293,
+      "role": "Mac Studio build lab",
+      "promptConstraints": ["overhead", "green build lab", "server racks", "empty room", "no text", "no characters"]
+    },
+    {
+      "file": "source/ice-page-ops-source.jpg",
+      "seed": 811,
+      "role": "Ice page operations studio",
+      "promptConstraints": ["overhead", "purple page ops", "content equipment", "empty room", "no text", "no characters"]
+    }
+  ],
+  "deterministicBuilder": "scripts/build_production_fleet_scene.py",
+  "baseComposition": "public/assets/fleet/lpc/fleet-office-bg.png",
+  "outputSha256": "ffc941fe7608df70b1d2300a38a907e4ae1f3f5cdb158f1aa8e0d4ff6b0b3832",
+  "safety": ["original prompts", "no proprietary pixels copied", "no secrets", "no paid fallback", "runtime text remains outside the background"]
+}
