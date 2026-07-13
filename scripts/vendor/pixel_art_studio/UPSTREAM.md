@@ -1,8 +1,8 @@
 # Pixel Art Studio vendored subset
 
 Upstream: https://github.com/Gamezxz/pixel-art-studio
-Pinned commit: `b0f060b660a98fac93414c38d69a712afc4e2dc3`
-Imported: 2026-07-11
+Pinned commit: `f8c246635c4621a6c2b427833149afdc3dc3c719`
+Imported: 2026-07-13
 License: MIT — see `LICENSE`
 Copyright: 2026 Gamezxz
 

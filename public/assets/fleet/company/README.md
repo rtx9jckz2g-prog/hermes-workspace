@@ -1,6 +1,6 @@
 # Company AI Board worker sprites
 
-Generated deterministically by:
+Generated deterministically with the current Pixel Art Studio tall-tactical workflow:
 
 ```bash
 python3 scripts/build_company_worker_sprites.py
@@ -10,30 +10,20 @@ python3 scripts/validate_company_asset_manifest.py
 ## Upstream tool provenance
 
 - Pixel Art Studio: https://github.com/Gamezxz/pixel-art-studio
-- Pinned source commit: `b0f060b660a98fac93414c38d69a712afc4e2dc3`
+- Pinned source commit: `f8c246635c4621a6c2b427833149afdc3dc3c719`
 - Tool license: MIT, copyright 2026 Gamezxz
 - Vendored subset and license: `scripts/vendor/pixel_art_studio/`
 
-The worker artwork and build script are original to the Company AI Board. They use
-vendored deterministic drawing primitives and an LPC grid-layout adapter; no
-upstream example image or third-party LPC artwork is copied into these outputs.
+The artwork is original to the Company AI Board. The current workflow follows the linked studio rules: silhouette-first construction, 48–64px tall-tactical 4–5-head anatomy, fixed palettes, one-source cel shading, explicit paired anatomy, three visual review passes, parametric LPC movement and deterministic rebuilds. No upstream example pixels or third-party LPC artwork are copied.
 
 ## Outputs
 
-- `<team>-<role>-lpc.png` plus matching `.json` atlas metadata for each of the
-  three teams and seven canonical roles.
-- `company-worker-sprites-qa.png` — enlarged down-facing contact sheet for
-  silhouette/prop QA.
-- `ASSET-PROVENANCE.json` — machine-readable generator/tool/reference policy,
-  current output hashes, and QA/approval state.
+- `<team>-<role>-lpc.png` plus matching `.json` atlas metadata for each of three teams and seven canonical roles.
+- `company-worker-sprites-qa.png` — enlarged down-facing color/contact sheet.
+- `company-worker-silhouettes-qa.png` — color-free silhouette gate.
+- `company-worker-walk-qa.gif` — all seven roles walking together for pivot/pop/prop QA.
+- `ASSET-PROVENANCE.json` — machine-readable source pin, workflow, hashes and QA state.
 
-Roles are `senior-pm`, `pm`, `developer`, `reviewer`, `qa`, `researcher`, and
-`ops`. Each role has an attached, distinct role prop or silhouette cue (clipboard,
-headset/tablet, laptop, diff tablet/collar, scanner vest, source book/glasses, or
-monitor console); teams use their Art Bible palette without becoming palette-only
-clones. Mini remains the runtime `mini-robot` mascot; its generated Senior PM sheet
-is retained in the pilot asset set for contact-sheet and provenance coverage.
+Roles are `senior-pm`, `pm`, `developer`, `reviewer`, `qa`, `researcher`, and `ops`. Each role has a structural silhouette and prop rather than a palette-only cue: approval coat/clipboard, field jacket/headset tablet, hoodie/laptop pack, high collar/diff lens, hazard vest/scanner wand, long coat/source book, or utility rig/status console. Team palettes provide a secondary cue only. Mini remains the dedicated runtime robot mascot.
 
-Each sheet is 832×1344 with 64×64 LPC-compatible cells. Only walk rows are
-populated in this pilot. These are pilot assets: do not replace production
-characters until scene-level visual QA and user approval pass.
+Each sheet is 832×1344 with 64×64 LPC cells. The production candidate populates frame 0 standing idle and frames 1–8 of the four-direction walk cycle. Runtime animation is only played when truthful telemetry reports `walking`; idle agents remain still.
