@@ -51,6 +51,17 @@ switch (command) {
     print({ mode: 'local-intent-only', command, emitted: emitted.map((item) => item.intentId), pending: telemetry.pending().length })
     break
   }
+  case 'page-blocked': {
+    const emitted = telemetry.blockPageTask({
+      workerId: 'mini',
+      taskId: required(values, 'task-id'),
+      runId: required(values, 'run-id'),
+      occurredAt,
+      reason: required(values, 'reason'),
+    })
+    print({ mode: 'local-intent-only', command, emitted: emitted.map((item) => item.intentId), pending: telemetry.pending().length })
+    break
+  }
   case 'heartbeat': {
     const status = required(values, 'status')
     if (!['ready', 'working', 'reviewing', 'blocked', 'resting'].includes(status)) {
@@ -68,5 +79,5 @@ switch (command) {
     print({ mode: 'local-intent-only', pending: telemetry.pending().map((item) => ({ intentId: item.intentId, eventType: item.eventType, taskId: item.taskId })) })
     break
   default:
-    throw new Error('Usage: page-start | page-review | heartbeat | status')
+    throw new Error('Usage: page-start | page-review | page-blocked | heartbeat | status')
 }

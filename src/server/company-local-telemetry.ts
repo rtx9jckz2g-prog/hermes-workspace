@@ -103,6 +103,28 @@ export class CompanyLocalTelemetry {
     return emitted.map((intent) => this.spool.enqueue(intent))
   }
 
+  blockPageTask(
+    input: LocalTelemetryInput & { reason: string },
+  ): Array<CompanyWorkerIntentV1> {
+    if (!input.reason.trim() || input.reason.length > 500) {
+      throw new Error('reason must contain 1-500 characters')
+    }
+    const emitted = [
+      this.intent(input, '06-blocked', 'task.transitioned', {
+        from: 'working',
+        to: 'blocked',
+        revision: 0,
+        reason: input.reason.trim(),
+      }),
+      this.intent(input, '07-heartbeat-blocked', 'worker.heartbeat', {
+        workerId: input.workerId,
+        status: 'blocked',
+        lastSeen: input.occurredAt,
+      }),
+    ]
+    return emitted.map((intent) => this.spool.enqueue(intent))
+  }
+
   heartbeat(
     workerId: string,
     status: 'ready' | 'working' | 'reviewing' | 'blocked' | 'resting',

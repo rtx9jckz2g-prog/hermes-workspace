@@ -101,6 +101,24 @@ describe('CompanyLocalTelemetry', () => {
     ])
   })
 
+  it('records a real blocker instead of leaving false working activity', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-local-blocked-'))
+    const telemetry = new CompanyLocalTelemetry(root)
+    telemetry.startRecurringPageTask({
+      ...input(),
+      title: 'Prepare AI Creator morning post',
+    })
+    expect(
+      telemetry.blockPageTask({ ...input(), reason: 'Facebook session expired' }),
+    ).toMatchObject([
+      {
+        eventType: 'task.transitioned',
+        payload: { from: 'working', to: 'blocked', reason: 'Facebook session expired' },
+      },
+      { eventType: 'worker.heartbeat', payload: { status: 'blocked' } },
+    ])
+  })
+
   it('rejects non-Mini Page Ops ownership and malformed identifiers', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-local-telemetry-'))
     const telemetry = new CompanyLocalTelemetry(root)
