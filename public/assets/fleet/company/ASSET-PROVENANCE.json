@@ -1,18 +1,24 @@
 {
   "schemaVersion": 1,
   "status": "production-candidate-awaiting-user-approval",
+  "workflow": "ChatGPT/Codex identity/action masters -> pinned Pixel Art Studio cleanup -> deterministic worker atlas",
   "generator": "scripts/build_company_worker_sprites.py",
-  "workflow": "ChatGPT/Codex master -> Pixel Art Studio cleanup -> deterministic LPC export",
-  "provider": "openai-codex",
-  "model": "gpt-image-2-high",
   "pixelArtStudioUpstream": "f8c246635c4621a6c2b427833149afdc3dc3c719",
   "sources": {
-    "turnaround": "public/assets/fleet/chatgpt-art/source/character-turnaround-r2.png",
-    "turnaroundSha256": "3ef3ffbf32e55b06d4266d5838316747cebfd562a6e1bfc3149ae845102f5939",
-    "characterCastMaster": "public/assets/fleet/chatgpt-art/source/character-cast-master-r1.png",
-    "characterCastMasterSha256": "3dafb0751c48198498527ece8b185c8bb21b44d6013c8be1149ebacb9597c905",
-    "miniTurnaround": "public/assets/fleet/chatgpt-art/source/mini-mascot-turnaround-r1.png",
-    "miniTurnaroundSha256": "5399ef70cd25c4ffbe04a388df9718033c07a19d89485f424cfe976e007167b5",
+    "actionSheets": [
+      {
+        "path": "public/assets/fleet/chatgpt-art/source/ice-team-worker-actions-r1.png",
+        "sha256": "638111186d84f3617d1ecf91f2707f0f2ca05147c8e61870762c041e8a918936"
+      },
+      {
+        "path": "public/assets/fleet/chatgpt-art/source/mac-team-worker-actions-r1.png",
+        "sha256": "8881f03f44ed553684d85c0018791ba4035214a64b62203feca6c2504b0323d8"
+      },
+      {
+        "path": "public/assets/fleet/chatgpt-art/source/mini-team-worker-actions-r1.png",
+        "sha256": "38adeba990e8621662965d9f90758f4ac60f893166f95a776158f4e0af546920"
+      }
+    ],
     "styleReference": "public/assets/fleet/references/user-approved-ai-office-ops.jpg",
     "styleReferenceSha256": "7b0113c2116b920431422af16639036decae51d78913a0ef7052fe9666d96c03"
   },
@@ -30,247 +36,138 @@
       62
     ],
     "zOrder": "feet-y",
-    "collision": "none; presentation-only sprites",
-    "rendering": "nearest-neighbor; walk frames only when telemetry state is walking"
+    "collision": "none; presentation layer",
+    "rendering": "nearest-neighbor; rows 0 computer, 1 unique idle, 8-11 walk"
   },
+  "workerCount": 12,
+  "workerIds": [
+    "mini",
+    "builder-mini",
+    "reviewer-mini",
+    "qa-mini",
+    "researcher-mini",
+    "km-mini",
+    "mac-pm",
+    "codex-mac",
+    "ollama-mac",
+    "ice",
+    "ice-page-ops",
+    "codex-ice"
+  ],
   "qa": {
-    "requiredVisualPasses": 3,
-    "deterministicRebuildCompared": true,
-    "technicalQa": "approved-after-r2-provenance-manifest-team-hash-fix",
-    "sceneIntegration": "passed-desktop-mobile-reduced-no-page-errors",
-    "independentArtChecker": "approved-after-r2-team-identity-and-12-worker-visibility-fix",
-    "userVisualApproval": "pending-integrated-r4"
+    "deterministicRebuildCompared": false,
+    "technicalQa": "pending",
+    "independentArtChecker": "pending",
+    "userVisualApproval": "pending-worker-action-r1"
   },
   "assets": [
     {
-      "path": "public/assets/fleet/company/company-worker-silhouettes-qa.png",
-      "sha256": "daab1563e555f1e86dad8977d37d69e4af77f67244324f0e3c274a5a94615bd5",
-      "bytes": 5740
+      "path": "public/assets/fleet/company/company-worker-actions-qa.png",
+      "sha256": "b57369c961d9db302077bf53bb07d6de4edf4b2719bb78b5f0826bd2744f2c1a"
     },
     {
-      "path": "public/assets/fleet/company/company-worker-sprites-qa.png",
-      "sha256": "8385017f506d967bf385daa99858d5e59e4f60ae6ade789677203e0a51725257",
-      "bytes": 129563
+      "path": "public/assets/fleet/company/company-worker-silhouettes-qa.png",
+      "sha256": "0d3a8c247be96f0bdc3005a32c11e19fa63fbe8965c051f8fc6e2110495d7a9d"
     },
     {
       "path": "public/assets/fleet/company/company-worker-walk-qa.gif",
-      "sha256": "55ba5ed4ff459b4a740e60645b4649248cf6e4553194081b8ac18a88a90a8363",
-      "bytes": 451362
+      "sha256": "30272bc7c09a5115ce35c4887ccbf0361e6eab4502a852b17ca03cf32623f578"
     },
     {
-      "path": "public/assets/fleet/company/ice-developer-lpc.json",
-      "sha256": "2895d12e338aaa1584e9e8ddd8a0c675d5faa47c3e154453bf96864d254c997d",
-      "bytes": 707
+      "path": "public/assets/fleet/company/worker-builder-mini-lpc.json",
+      "sha256": "ab743a6322df24eec64b6a152a0bf737108346d0e9aefa16e093b0ef4f2212cb"
     },
     {
-      "path": "public/assets/fleet/company/ice-developer-lpc.png",
-      "sha256": "1893cd3f47cfc583b94f0350b5f253b3b0ff1712f317b09e99e9624baa84b700",
-      "bytes": 26300
+      "path": "public/assets/fleet/company/worker-builder-mini-lpc.png",
+      "sha256": "77e20cc350e53ff020d3d6e0564cd8f4dabc8b79b4ad79199c9b0b5b0a30e07d"
     },
     {
-      "path": "public/assets/fleet/company/ice-ops-lpc.json",
-      "sha256": "164e22ff95d1da6e81a0e770451b73acf8fc61c599f83f32f155f71b57fda9ec",
-      "bytes": 695
+      "path": "public/assets/fleet/company/worker-codex-ice-lpc.json",
+      "sha256": "f19d9a02a1489b76304e23aca45fd3a35e4148d8366d3afc7151dfe5fcc6e14e"
     },
     {
-      "path": "public/assets/fleet/company/ice-ops-lpc.png",
-      "sha256": "b6e817d36cc39d9b8bc8b79551cad3e033012a40bd75fb3325ee51ef3f32bb8a",
-      "bytes": 30492
+      "path": "public/assets/fleet/company/worker-codex-ice-lpc.png",
+      "sha256": "5e8919ebf94dc70745526b6398a2f138bc373416cd4c605a822e9dd32f6d2bf3"
     },
     {
-      "path": "public/assets/fleet/company/ice-pm-lpc.json",
-      "sha256": "c4c618cb37c21b70feda13312d40468ac089c3badcb25ad89c7e75a1f136c96c",
-      "bytes": 693
+      "path": "public/assets/fleet/company/worker-codex-mac-lpc.json",
+      "sha256": "b29dcf24e93a6231cb1d63f490dac540fcd316daa882012defb87893f4aa0a00"
     },
     {
-      "path": "public/assets/fleet/company/ice-pm-lpc.png",
-      "sha256": "77490a4eabaf80b6c92fb0c8fbe2d5bf871ccac257644ad6485b966ad82ce3bb",
-      "bytes": 24563
+      "path": "public/assets/fleet/company/worker-codex-mac-lpc.png",
+      "sha256": "e25f3861fec991242e65d49ad6d375749ca1565334388cc14351e7720decb141"
     },
     {
-      "path": "public/assets/fleet/company/ice-qa-lpc.json",
-      "sha256": "997d129eb9c5ed69e7b987b1c80f75b407a4cf377b682d4162ebe4ac5d6818ec",
-      "bytes": 693
+      "path": "public/assets/fleet/company/worker-ice-lpc.json",
+      "sha256": "56b2afd6bbb1abbfdcbe6b59b2ca02ba67b8ddd537117749664f57ce0783dd16"
     },
     {
-      "path": "public/assets/fleet/company/ice-qa-lpc.png",
-      "sha256": "bdba64348f48cab7cf10244cba72d8c0f7e0c2590389107822b3deb41a299ad1",
-      "bytes": 28351
+      "path": "public/assets/fleet/company/worker-ice-lpc.png",
+      "sha256": "6c362781510a142d1571e84e15be0025a22f3035694c3ef1e34c07514bed45b7"
     },
     {
-      "path": "public/assets/fleet/company/ice-researcher-lpc.json",
-      "sha256": "d551894cebc0441e8d8fdf7087ee64f75ef2e17f0d95afd0830df062612346ab",
-      "bytes": 709
+      "path": "public/assets/fleet/company/worker-ice-page-ops-lpc.json",
+      "sha256": "fd273f2e4b30ee2e5903ab27fb899cef96a626e23dceef5165731bfa9f9d091c"
     },
     {
-      "path": "public/assets/fleet/company/ice-researcher-lpc.png",
-      "sha256": "17c8606a2633ebb32161026ac293df79cbf77ce82dda061aad4c22c28a933f0e",
-      "bytes": 29660
+      "path": "public/assets/fleet/company/worker-ice-page-ops-lpc.png",
+      "sha256": "d81923845774f66648353201e3cd53ba7a81f0d22e65c2f0c2865a535d7aebd5"
     },
     {
-      "path": "public/assets/fleet/company/ice-reviewer-lpc.json",
-      "sha256": "e114945956a48cef1bb315628f64a6f5bc0664e5129feece982e82daf4f6d2f8",
-      "bytes": 705
+      "path": "public/assets/fleet/company/worker-km-mini-lpc.json",
+      "sha256": "c297c08f61772971929a8d4125ac247d9ed686975e6d114c6d083adb4150df0f"
     },
     {
-      "path": "public/assets/fleet/company/ice-reviewer-lpc.png",
-      "sha256": "93c142526245e64baae5500cbbe2cd906bd84299b7c26c0e7b2bbf3f37437350",
-      "bytes": 27112
+      "path": "public/assets/fleet/company/worker-km-mini-lpc.png",
+      "sha256": "95695a54e604a0ffe280c545ca09e82229dad009b95b8651c2f453e2d202f900"
     },
     {
-      "path": "public/assets/fleet/company/ice-senior-pm-lpc.json",
-      "sha256": "e48d3471032c2ad58d88d3386f8b654d8d751bd6be0cdd4bef49de7f863c2843",
-      "bytes": 707
+      "path": "public/assets/fleet/company/worker-mac-pm-lpc.json",
+      "sha256": "308321d1b4ac5a9821768724d911d7eae546dc3122bd1370aea970f7fcb55b61"
     },
     {
-      "path": "public/assets/fleet/company/ice-senior-pm-lpc.png",
-      "sha256": "2980da30b61dd5745cd952a6f8e575dc8f9b2b0aa3791628506735289f7016ca",
-      "bytes": 29592
+      "path": "public/assets/fleet/company/worker-mac-pm-lpc.png",
+      "sha256": "e0a188e136e4745e89890eb15438bd3378f499381bb2838c8a205353ebbe0c2e"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-developer-lpc.json",
-      "sha256": "a740e305b960525edb04ec42407d70e751bc7c129669259fa4a4de489ac044e4",
-      "bytes": 721
+      "path": "public/assets/fleet/company/worker-mini-lpc.json",
+      "sha256": "bee9a58f10e73182eef08543e1e83191b3b4aa996e2c03e0fb3d4864f8219376"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-developer-lpc.png",
-      "sha256": "a2a75b3acbaebd608c36c2d742d9460aa23cdb0fd1675ec0fa37f0ac409e7abe",
-      "bytes": 26295
+      "path": "public/assets/fleet/company/worker-mini-lpc.png",
+      "sha256": "30e79eb5d736db6d8617e4925ca6c70abb931a907583a114719cc029fb741dee"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-ops-lpc.json",
-      "sha256": "38e7832fa914401f08dadbd4ed60ad74aff1abdf6fa46e7e8c8edcaf8f771da4",
-      "bytes": 709
+      "path": "public/assets/fleet/company/worker-ollama-mac-lpc.json",
+      "sha256": "bdf086abf0256d9d1e41a9bdc789371efef9dd7a9d5b99a301c6b11a55aa19ad"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-ops-lpc.png",
-      "sha256": "67362a7374e76e73def61182a848fdfe551a0d48a4c92081c7b8879e84d8dd86",
-      "bytes": 30494
+      "path": "public/assets/fleet/company/worker-ollama-mac-lpc.png",
+      "sha256": "11158b2bf4a6b761d609df4bf8c90f2d2ff6f53a400dc76e57d5ea5ac8614406"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-pm-lpc.json",
-      "sha256": "12d26bb7dd8b339c7bb2350581bec5d895fa18f794b30ae2b92b86d967a9421a",
-      "bytes": 707
+      "path": "public/assets/fleet/company/worker-qa-mini-lpc.json",
+      "sha256": "66ed5a3d0658e0acd883700c2692b5d3e8549c74812548f39d0fa6705b0fa60e"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-pm-lpc.png",
-      "sha256": "f6309309a1e4ce12906600f08b3e19b23ac4175ffc9ebd7efebd95c1a67ee064",
-      "bytes": 24681
+      "path": "public/assets/fleet/company/worker-qa-mini-lpc.png",
+      "sha256": "bd7cf3157b440ff4db957f0fc0dc4478cae9fdc51a0809265bd35153923228a7"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-qa-lpc.json",
-      "sha256": "302657ddf31648ae0234d36596d707e96a1c59831b7f289788c0769469e705e7",
-      "bytes": 707
+      "path": "public/assets/fleet/company/worker-researcher-mini-lpc.json",
+      "sha256": "142b9caf7ffc4722a9ae4c1be9e74206c6ce8be3e147e6062fd30219505289a4"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-qa-lpc.png",
-      "sha256": "49cd740a032171cafc24ce549888e48b951f442136e1df3f663f7fe475227eb8",
-      "bytes": 28351
+      "path": "public/assets/fleet/company/worker-researcher-mini-lpc.png",
+      "sha256": "dd3529f3d41dd6f210dbe4a67f3d09ac6df845c4bc04e9f07c4b0be2d405a84f"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-researcher-lpc.json",
-      "sha256": "c62fd43c2f2632452c3c589b985731243edac641c0b630a9a6c3521e6f3332d6",
-      "bytes": 723
+      "path": "public/assets/fleet/company/worker-reviewer-mini-lpc.json",
+      "sha256": "df005276e77c4c6ccfd6628cceac320383025855b09f66111a59bd5dab542786"
     },
     {
-      "path": "public/assets/fleet/company/mac-studio-researcher-lpc.png",
-      "sha256": "a5ae704963c7a92cffaea9757e0b139747e713e778fbfe3f18e0bd4ad00a06db",
-      "bytes": 29713
-    },
-    {
-      "path": "public/assets/fleet/company/mac-studio-reviewer-lpc.json",
-      "sha256": "db33aea2eaaffda4db16662dd499fc00501ab671058c613dced5802e697fa202",
-      "bytes": 719
-    },
-    {
-      "path": "public/assets/fleet/company/mac-studio-reviewer-lpc.png",
-      "sha256": "90fab8f6adc49bf841bfa6c4e415e6931452b2fc07ce65bfb4b4a77e3cb549e2",
-      "bytes": 27033
-    },
-    {
-      "path": "public/assets/fleet/company/mac-studio-senior-pm-lpc.json",
-      "sha256": "527293d26f9f6082be91d8e2be7b912e2c1d0296d53fb227e0533a7def6ed812",
-      "bytes": 721
-    },
-    {
-      "path": "public/assets/fleet/company/mac-studio-senior-pm-lpc.png",
-      "sha256": "2c9c3e86dddb82312f37d989224f15ad33089350735e1f1589a6daf534775650",
-      "bytes": 29613
-    },
-    {
-      "path": "public/assets/fleet/company/mini-developer-lpc.json",
-      "sha256": "4358cbe151d960872d83d41844e58c449ebb8267104a864079dccce7d0642ca5",
-      "bytes": 709
-    },
-    {
-      "path": "public/assets/fleet/company/mini-developer-lpc.png",
-      "sha256": "77a0307185b21f10a5e434c0e2ac7fbcb137b6c4d71d7ca142786c320a726418",
-      "bytes": 26387
-    },
-    {
-      "path": "public/assets/fleet/company/mini-ops-lpc.json",
-      "sha256": "32b1910bbd76e92204c2f87f909048ee5f935436ed606f535cfd25ca04805c25",
-      "bytes": 697
-    },
-    {
-      "path": "public/assets/fleet/company/mini-ops-lpc.png",
-      "sha256": "bb1f7fe69ffc8a9409196c21460a14b492574755cd9d946a29f4072962276b97",
-      "bytes": 30468
-    },
-    {
-      "path": "public/assets/fleet/company/mini-pm-lpc.json",
-      "sha256": "3488ebfc8350b04da892d547b6b8d238831595aa45c7c43a6cb82e1487db8b93",
-      "bytes": 695
-    },
-    {
-      "path": "public/assets/fleet/company/mini-pm-lpc.png",
-      "sha256": "6c1c0a779cd1bb41ab5c269fac29217323858437131f14cd9f99b403d498a0b6",
-      "bytes": 24662
-    },
-    {
-      "path": "public/assets/fleet/company/mini-qa-lpc.json",
-      "sha256": "68a660657fb367e29c46bc01026cf633dfc43542f937e6368f2277ff941f6d50",
-      "bytes": 695
-    },
-    {
-      "path": "public/assets/fleet/company/mini-qa-lpc.png",
-      "sha256": "2d340e1384e6831beef874ba41b91be8f8d24a2e09c7ed8a70f2fa0638f4aaae",
-      "bytes": 28346
-    },
-    {
-      "path": "public/assets/fleet/company/mini-researcher-lpc.json",
-      "sha256": "a8b00a873e19c2830d50b02ee65213b03ebe6340e8a6646c3217fff1062f981a",
-      "bytes": 711
-    },
-    {
-      "path": "public/assets/fleet/company/mini-researcher-lpc.png",
-      "sha256": "cdc4e5d3f125d39cac04c9d2df24bd1b2d59188ee86f0b0d5466b4f976627f96",
-      "bytes": 29715
-    },
-    {
-      "path": "public/assets/fleet/company/mini-reviewer-lpc.json",
-      "sha256": "1c85b9bc3a07d44de8c024ea89ff093634cf0221fe8ee9742a79f70d317594c5",
-      "bytes": 707
-    },
-    {
-      "path": "public/assets/fleet/company/mini-reviewer-lpc.png",
-      "sha256": "1fe847f2c207b0a9179c8ffdc4ee1a468f57a9f251cd91cc6c7674e19de9b917",
-      "bytes": 27045
-    },
-    {
-      "path": "public/assets/fleet/company/mini-senior-pm-lpc.json",
-      "sha256": "7f839d0335fe8920f2449a4a38da9ea3d2023dbebdc7913a3941d7f3a5d76b72",
-      "bytes": 709
-    },
-    {
-      "path": "public/assets/fleet/company/mini-senior-pm-lpc.png",
-      "sha256": "16bab591493b0c3a8d7343dcb5c6eacbe7d12cb9343884f1e1abda374c8cfff9",
-      "bytes": 29568
-    },
-    {
-      "path": "public/assets/fleet/lpc/mini-robot.png",
-      "sha256": "bb6ecb4da4124ae747eee0abbbff451c039dad07b13e46dceeea860b01e7e10a",
-      "bytes": 25425
+      "path": "public/assets/fleet/company/worker-reviewer-mini-lpc.png",
+      "sha256": "eb7c8c85741c2a48eb02ecefd4f7cd3aa42b586c90e1b10d7b48c2803e754ace"
     }
   ]
 }

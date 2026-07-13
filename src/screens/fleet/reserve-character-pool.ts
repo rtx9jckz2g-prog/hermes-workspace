@@ -106,6 +106,13 @@ export function assignReserveCharacters(
   return assignments as Record<string, ReserveAssignment>
 }
 
+export function reserveTextureKey(
+  characterId: ReserveCharacterId,
+  pose: 'idle' | 'right',
+): string {
+  return `reserve-${characterId.replace(':', '-')}-${pose}`
+}
+
 export function reservePosePath(
   characterId: ReserveCharacterId,
   pose: 'idle' | 'front' | 'back' | 'left' | 'right' | 'computer',

@@ -1,31 +1,35 @@
-# Company AI Board worker sprites
+# Company AI Board worker action sprites
 
-Production sprites use a hybrid workflow:
+Every canonical worker now owns a unique identity/action atlas. The Dashboard no longer chooses art by role, so two developers on different machines do not appear as the same person.
 
-1. **ChatGPT/Codex OAuth + `gpt-image-2-high`** creates the original seven-role identity master and exact 7×4 directional turnaround.
-2. **Pixel Art Studio** pinned at `f8c246635c4621a6c2b427833149afdc3dc3c719` performs deterministic block recovery, alpha hardening, despeckling, color dedupe, dehalo and palette reduction.
-3. `scripts/build_company_worker_sprites.py` crops the master into 64×64 LPC cells and emits 21 role/team atlases.
-4. Runtime animation plays only when actual telemetry says `walking`; idle workers remain truthful and still.
+## Canonical cast
 
-```bash
-python3 scripts/build_company_worker_sprites.py
-python3 scripts/validate_company_asset_manifest.py
-```
+- Mini team: `mini`, `builder-mini`, `reviewer-mini`, `qa-mini`, `researcher-mini`, `km-mini`
+- Mac Studio: `mac-pm`, `codex-mac`, `ollama-mac`
+- Ice: `ice`, `ice-page-ops`, `codex-ice`
 
-## Runtime contract
+## Hybrid production workflow
 
-- 64×64 cells; 832×1344 LPC atlas.
-- Walk rows: up 8, left 9, down 10, right 11.
-- Standing frame: first frame of each walk row.
-- Seven distinct role identities: Senior PM, PM, Developer, Reviewer, QA, Researcher and Ops.
-- Only worker ID `mini` uses the dedicated cream-cyan ChatGPT Mini mascot.
-- Team placement comes from Board truth; no activity is invented.
+1. ChatGPT/Codex OAuth with `gpt-image-2-high` generated three original action masters in the user-approved anime-chibi visual language.
+2. The masters define six authored states per identity: distinctive idle, front, back, left, right and computer workstation.
+3. `scripts/build_company_worker_sprites.py` uses the vendored Pixel Art Studio block cleanup from pinned upstream commit `f8c246635c4621a6c2b427833149afdc3dc3c719`.
+4. The deterministic builder removes the white background, crops, normalizes anchors, palette-locks and exports 64×64 cells into 832×1344 atlases.
+5. Runtime mapping is stable by exact worker ID in `src/screens/fleet/company-worker-texture.ts`.
 
-## QA evidence
+## State truth contract
 
-- `company-worker-sprites-qa.png`
-- `company-worker-silhouettes-qa.png`
-- `company-worker-walk-qa.gif`
-- `ASSET-PROVENANCE.json`
+- `idle`, `resting`, `reviewing`, `offline`, `blocked`: authored identity-specific idle pose; no generic standing/bounce.
+- `working` in the furnished office: authored handheld/role pose beside the background-owned workstation; no duplicated desk/monitor.
+- Self-contained seated computer crops: retained losslessly for furniture-free scenes and QA only; they are not overlaid on the furnished office background.
+- `walking`: four-direction walk frames; played only for walking telemetry.
+- Reduced Motion: the matching static state frame remains visible, with animation disabled.
+- No random walking, fake typing, decorative bounce or invented task activity.
 
-Pixel Art Studio is MIT licensed; see `scripts/vendor/pixel_art_studio/LICENSE`.
+## QA artifacts
+
+- `company-worker-actions-qa.png`: all 12 idle and computer poses.
+- `company-worker-silhouettes-qa.png`: idle silhouette separation.
+- `company-worker-walk-qa.gif`: deterministic walk preview; this is a QA artifact, not runtime evidence of current work.
+- `ASSET-PROVENANCE.json`: source hashes, worker IDs, atlas contract and generated checksums.
+
+The generated masters are original project artwork. Pixel Art Studio tooling is MIT-licensed; its vendored license and upstream metadata remain under `scripts/vendor/pixel_art_studio/`.

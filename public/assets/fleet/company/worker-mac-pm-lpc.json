@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "production-candidate-awaiting-user-approval",
+  "workerId": "mac-pm",
+  "label": "Mac PM",
+  "team": "mac-studio",
+  "role": "pm",
+  "textureKey": "worker-mac-pm-lpc",
+  "source": "public/assets/fleet/chatgpt-art/source/mac-team-worker-actions-r1.png",
+  "sourceColumn": 0,
+  "sourceGrid": [
+    3,
+    6
+  ],
+  "cell": [
+    64,
+    64
+  ],
+  "atlas": [
+    832,
+    1344
+  ],
+  "actionRows": {
+    "computer": 0,
+    "idle": 1,
+    "up": 8,
+    "left": 9,
+    "down": 10,
+    "right": 11
+  },
+  "truthContract": "computer only with task; walk only walking telemetry; idle/offline use identity pose"
+}

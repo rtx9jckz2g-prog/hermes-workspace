@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "status": "production-candidate-awaiting-user-approval",
+  "workerId": "codex-mac",
+  "label": "Codex Mac",
+  "team": "mac-studio",
+  "role": "developer",
+  "textureKey": "worker-codex-mac-lpc",
+  "source": "public/assets/fleet/chatgpt-art/source/mac-team-worker-actions-r1.png",
+  "sourceColumn": 1,
+  "sourceGrid": [
+    3,
+    6
+  ],
+  "cell": [
+    64,
+    64
+  ],
+  "atlas": [
+    832,
+    1344
+  ],
+  "actionRows": {
+    "computer": 0,
+    "idle": 1,
+    "up": 8,
+    "left": 9,
+    "down": 10,
+    "right": 11
+  },
+  "truthContract": "computer only with task; walk only walking telemetry; idle/offline use identity pose"
+}

@@ -2,8 +2,18 @@ import { useEffect, useRef } from 'react'
 import {
   COMPANY_WORKER_TEXTURES,
   companyWorkerTexture,
-  fallbackWorkerTexture,
+  isCanonicalWorkerId,
 } from './company-worker-texture'
+import {
+  RESERVE_CHARACTER_IDS,
+  assignReserveCharacters,
+  reservePosePath,
+  reserveTextureKey,
+} from './reserve-character-pool'
+import type {
+  ReserveAssignment,
+  ReserveCharacterId,
+} from './reserve-character-pool'
 import type { CompanyWorkerTexture } from './company-worker-texture'
 import type Phaser from 'phaser'
 import type {
@@ -22,18 +32,21 @@ type FleetGameProps = {
 
 type AgentVisual = {
   container: Phaser.GameObjects.Container
-  sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image
+  sprite: Phaser.GameObjects.Sprite
+  ring: Phaser.GameObjects.Arc
   name: Phaser.GameObjects.Text
   dot: Phaser.GameObjects.Arc
   activity: FleetAgentActivity
   nodeId: FleetNodeId
-  texture: CompanyWorkerTexture
+  texture: string
+  reserveCharacterId?: ReserveCharacterId
 }
 
 const GAME_WIDTH = 1240
 const GAME_HEIGHT = 720
 const PANEL_WIDTH = 190
 const WALK_ROWS = { up: 8, left: 9, down: 10, right: 11 } as const
+const ACTION_ROWS = { computer: 0, idle: 1 } as const
 const ACTIVITY_COLORS: Record<FleetAgentActivity, number> = {
   idle: 0x5cdb97,
   walking: 0x7bd8f3,
@@ -134,6 +147,7 @@ export default function FleetGame({
         private fleet = stateRef.current
         private selectedId = selectionRef.current
         private agentVisuals = new Map<string, AgentVisual>()
+        private reserveAssignments: Partial<Record<string, ReserveAssignment>> = {}
         private uiObjects: Array<Phaser.GameObjects.GameObject> = []
         private lineageGraphics?: Phaser.GameObjects.Graphics
 
@@ -162,11 +176,6 @@ export default function FleetGame({
               frameHeight: 64,
             },
           )
-          this.load.spritesheet(
-            'mini-robot',
-            '/assets/fleet/lpc/mini-robot.png',
-            { frameWidth: 64, frameHeight: 64 },
-          )
           for (const texture of COMPANY_WORKER_TEXTURES) {
             this.load.spritesheet(
               texture,
@@ -174,17 +183,24 @@ export default function FleetGame({
               { frameWidth: 64, frameHeight: 64 },
             )
           }
+          for (const characterId of Object.values(RESERVE_CHARACTER_IDS).flat()) {
+            for (const pose of ['idle', 'right'] as const) {
+              this.load.image(
+                reserveTextureKey(characterId, pose),
+                reservePosePath(characterId, pose),
+              )
+            }
+          }
         }
 
         create() {
           this.add.image(0, 0, 'fleet-lpc-bg').setOrigin(0)
           this.createLpcAnimations('lpc-male')
           this.createLpcAnimations('lpc-sara')
-          this.createLpcAnimations('mini-robot')
           COMPANY_WORKER_TEXTURES.forEach((texture) =>
             this.createLpcAnimations(texture),
           )
-          this.createMiniTexture()
+          this.createArtPendingTexture()
           this.drawStaticLabels()
           this.syncState(this.fleet)
         }
@@ -265,7 +281,8 @@ export default function FleetGame({
           this.selectedId = agentId
           for (const [id, visual] of this.agentVisuals) {
             const selected = id === agentId
-            visual.container.setScale(selected ? 1.12 : 1)
+            visual.container.setScale(selected ? 1.06 : 1)
+            visual.ring.setVisible(selected)
             visual.name.setVisible(selected)
           }
           this.drawUi()
@@ -285,42 +302,34 @@ export default function FleetGame({
               repeat: -1,
             })
           }
+          const computerKey = `${texture}-computer`
+          if (!this.anims.exists(computerKey)) {
+            this.anims.create({
+              key: computerKey,
+              frames: this.anims.generateFrameNumbers(texture, {
+                start: ACTION_ROWS.computer * 13,
+                end: ACTION_ROWS.computer * 13 + 5,
+              }),
+              frameRate: 3,
+              repeat: -1,
+            })
+          }
         }
 
-        private createMiniTexture() {
-          if (this.textures.exists('mini-robot')) return
-          const g = this.add.graphics()
-          g.fillStyle(0x152937, 0.35)
-          g.fillEllipse(32, 56, 38, 9)
-          g.fillStyle(0x17334a, 1)
-          g.fillRoundedRect(12, 8, 40, 30, 8)
-          g.fillStyle(0xf2e5c5, 1)
-          g.fillRoundedRect(15, 11, 34, 24, 6)
-          g.fillStyle(0x153347, 1)
-          g.fillRoundedRect(20, 16, 24, 13, 4)
-          g.fillStyle(0x55dcf4, 1)
-          g.fillRect(23, 19, 6, 6)
-          g.fillRect(35, 19, 6, 6)
-          g.fillStyle(0xffffff, 1)
-          g.fillRect(25, 20, 2, 2)
-          g.fillRect(37, 20, 2, 2)
-          g.fillStyle(0xf2e5c5, 1)
-          g.fillRoundedRect(18, 38, 28, 16, 4)
-          g.fillStyle(0x55dcf4, 1)
-          g.fillRect(25, 41, 14, 5)
-          g.fillStyle(0x17334a, 1)
-          g.fillRect(20, 53, 9, 8)
-          g.fillRect(35, 53, 9, 8)
-          g.fillStyle(0x55dcf4, 1)
-          g.fillRect(17, 59, 13, 4)
-          g.fillRect(34, 59, 13, 4)
-          g.fillRect(29, 2, 6, 8)
-          g.fillStyle(0xffd977, 1)
-          g.fillRect(28, 43, 3, 3)
-          g.fillRect(34, 43, 3, 3)
-          g.fillRect(31, 40, 3, 9)
-          g.generateTexture('mini-robot', 64, 64)
-          g.destroy()
+        private createArtPendingTexture() {
+          if (this.textures.exists('art-pending')) return
+          const graphics = this.add.graphics()
+          graphics.fillStyle(0x172733, 0.95)
+          graphics.fillRoundedRect(8, 8, 48, 48, 8)
+          graphics.lineStyle(3, 0x82939c, 0.9)
+          graphics.strokeRoundedRect(8, 8, 48, 48, 8)
+          graphics.fillStyle(0xd7e2e6, 1)
+          graphics.fillRect(26, 20, 12, 5)
+          graphics.fillRect(34, 24, 5, 10)
+          graphics.fillRect(29, 32, 8, 5)
+          graphics.fillRect(29, 42, 7, 7)
+          graphics.generateTexture('art-pending', 64, 64)
+          graphics.destroy()
         }
 
         private text(
@@ -441,14 +450,20 @@ export default function FleetGame({
             true,
           )
 
-          const previewTexture = this.resolveTexture(companyWorkerTexture(agent))
+          const previewChoice = this.visualTextureFor(agent)
           const preview = this.add.sprite(
             1144,
             108,
-            previewTexture,
-            WALK_ROWS.down * 13,
+            previewChoice.texture,
+            previewChoice.reserveCharacterId || previewChoice.texture === 'art-pending'
+              ? undefined
+              : ACTION_ROWS.idle * 13,
           )
-          preview.setScale(1.35)
+          if (previewChoice.reserveCharacterId) {
+            preview.setScale(Math.min(82 / preview.width, 82 / preview.height))
+          } else {
+            preview.setScale(1.35)
+          }
           this.track(preview)
 
           const rows: Array<[string, string]> = [
@@ -502,8 +517,14 @@ export default function FleetGame({
         }
 
         private syncState(next: FleetState) {
-          const liveIds = new Set(
-            next.nodes.flatMap((node) => node.agents.map((agent) => agent.id)),
+          const allAgents = next.nodes.flatMap((node) => node.agents)
+          const liveIds = new Set(allAgents.map((agent) => agent.id))
+          const futureWorkers = allAgents
+            .filter((agent) => !isCanonicalWorkerId(agent.id))
+            .map((agent) => ({ id: agent.id, nodeId: agent.nodeId }))
+          this.reserveAssignments = assignReserveCharacters(
+            futureWorkers,
+            this.reserveAssignments,
           )
           for (const [id, visual] of this.agentVisuals) {
             if (!liveIds.has(id)) {
@@ -541,23 +562,32 @@ export default function FleetGame({
             return
           }
 
-          const texture = this.resolveTexture(companyWorkerTexture(agent))
-          const ring = this.add.ellipse(
+          const textureChoice = this.visualTextureFor(agent)
+          const texture = textureChoice.texture
+          const shadow = this.add.ellipse(
             0,
-            20,
-            42,
-            14,
-            NODE_COLORS[agent.nodeId],
-            0.3,
+            11,
+            30,
+            8,
+            0x071018,
+            0.62,
           )
-          ring.setStrokeStyle(2, NODE_COLORS[agent.nodeId], 0.9)
+          const ring = this.add.ellipse(0, 11, 40, 12, 0x000000, 0)
+          ring.setStrokeStyle(2, NODE_COLORS[agent.nodeId], 0.82)
+          ring.setVisible(agent.id === this.selectedId)
           const sprite = this.add.sprite(
             0,
             0,
             texture,
-            WALK_ROWS.down * 13,
+            textureChoice.reserveCharacterId || textureChoice.texture === 'art-pending'
+              ? undefined
+              : ACTION_ROWS.idle * 13,
           )
-          sprite.setScale(1.18)
+          if (textureChoice.reserveCharacterId) {
+            sprite.setScale(Math.min(60 / sprite.width, 60 / sprite.height))
+          } else {
+            sprite.setScale(1.18)
+          }
           sprite.setOrigin(0.5, 0.82)
           const name = this.add
             .text(0, 27, displayName(agent.label, 14), {
@@ -578,80 +608,90 @@ export default function FleetGame({
           )
           dot.setStrokeStyle(2, 0x13202a)
           const container = this.add
-            .container(target.x, target.y, [ring, sprite, dot, name])
+            .container(target.x, target.y, [shadow, ring, sprite, dot, name])
             .setSize(66, 72)
             .setInteractive({ useHandCursor: true })
           container.on('pointerdown', () => onSelectRef.current(agent.id))
-          container.on('pointerover', () => container.setScale(1.08))
+          container.on('pointerover', () => container.setScale(1.04))
           container.on('pointerout', () =>
-            container.setScale(this.selectedId === agent.id ? 1.12 : 1),
+            container.setScale(this.selectedId === agent.id ? 1.06 : 1),
           )
           const visual: AgentVisual = {
             container,
             sprite,
+            ring,
             name,
             dot,
             activity: agent.activity,
             nodeId: agent.nodeId,
             texture,
+            reserveCharacterId: textureChoice.reserveCharacterId,
           }
           this.agentVisuals.set(agent.id, visual)
           this.animateAgent(visual)
         }
 
-        private resolveTexture(texture: CompanyWorkerTexture): CompanyWorkerTexture {
-          return this.textures.exists(texture)
-            ? texture
-            : fallbackWorkerTexture(texture)
+        private visualTextureFor(
+          agent: FleetAgent,
+          pose: 'idle' | 'right' = 'idle',
+        ): { texture: string; reserveCharacterId?: ReserveCharacterId } {
+          if (isCanonicalWorkerId(agent.id)) {
+            return { texture: this.resolveTexture(companyWorkerTexture(agent)) }
+          }
+          const assignment = this.reserveAssignments[agent.id]
+          if (!assignment || assignment === 'art-pending') {
+            return { texture: 'art-pending' }
+          }
+          return {
+            texture: reserveTextureKey(assignment, pose),
+            reserveCharacterId: assignment,
+          }
+        }
+
+        private resolveTexture(texture: string): string {
+          return this.textures.exists(texture) ? texture : 'lpc-male'
         }
 
         private animateAgent(visual: AgentVisual) {
           this.tweens.killTweensOf(visual.sprite)
-          visual.sprite.setAlpha(visual.activity === 'offline' ? 0.45 : 1)
+          visual.sprite.stop()
+          visual.sprite.setAlpha(visual.activity === 'offline' ? 0.86 : 1)
           visual.sprite.setAngle(0)
-          if ('stop' in visual.sprite) visual.sprite.stop()
+          visual.sprite.setPosition(0, 0)
 
-          if (reducedMotionRef.current) return
-
-          if (
-            visual.activity === 'walking' &&
-            'play' in visual.sprite
-          ) {
-            visual.sprite.play(`${visual.texture}-walk-down`, true)
-          } else if (visual.activity === 'working') {
-            this.tweens.add({
-              targets: visual.sprite,
-              y: -2,
-              duration: 220,
-              yoyo: true,
-              repeat: -1,
-            })
-          } else if (visual.activity === 'reviewing') {
-            this.tweens.add({
-              targets: visual.sprite,
-              x: 2,
-              duration: 480,
-              yoyo: true,
-              repeat: -1,
-            })
-          } else if (visual.activity === 'resting') {
-            visual.sprite.setAngle(5)
-            this.tweens.add({
-              targets: visual.sprite,
-              y: 2,
-              duration: 900,
-              yoyo: true,
-              repeat: -1,
-            })
-          } else if (visual.activity === 'blocked') {
-            this.tweens.add({
-              targets: visual.sprite,
-              alpha: 0.45,
-              duration: 420,
-              yoyo: true,
-              repeat: -1,
-            })
+          if (visual.reserveCharacterId) {
+            const pose = visual.activity === 'walking' ? 'right' : 'idle'
+            const texture = reserveTextureKey(visual.reserveCharacterId, pose)
+            visual.sprite.setTexture(texture)
+            visual.texture = texture
+            visual.sprite.setScale(
+              Math.min(60 / visual.sprite.width, 60 / visual.sprite.height),
+            )
+            return
           }
+          if (visual.texture === 'art-pending') return
+
+          if (visual.activity === 'working') {
+            // The office background already owns desks, chairs and monitors.
+            // Use the worker's authored handheld/role pose here; the lossless
+            // self-contained workstation crop is reserved for furniture-free scenes.
+            visual.sprite.setFrame(ACTION_ROWS.idle * 13)
+            return
+          }
+
+          if (visual.activity === 'walking') {
+            if (reducedMotionRef.current) {
+              visual.sprite.setFrame(WALK_ROWS.right * 13)
+            } else {
+              visual.sprite.play(`${visual.texture}-walk-right`, true)
+            }
+            return
+          }
+
+          // Idle/review/rest/offline use each worker's authored identity pose.
+          // No decorative bounce or fake computer activity is synthesized.
+          visual.sprite.setFrame(ACTION_ROWS.idle * 13)
+          if (visual.activity === 'blocked') visual.sprite.setAlpha(0.45)
         }
 
 

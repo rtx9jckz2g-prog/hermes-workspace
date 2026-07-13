@@ -1,322 +1,328 @@
 #!/usr/bin/env python3
-"""Build ChatGPT/Codex character masters into deterministic LPC atlases.
+"""Build twelve unique ChatGPT/PAS worker action atlases deterministically.
 
-Concept and turnaround masters are generated with gpt-image-2-high using the
-user-approved AI Office style reference. Pixel Art Studio is then used for
-pixel recovery, alpha hardening, despeckling, color dedupe, palette reduction,
-inspection and export. Runtime animation is deliberately conservative and is
-only played when real telemetry reports ``walking``.
+ChatGPT/Codex supplies the identity/action masters. The pinned Pixel Art Studio
+helpers perform pixel cleanup/palette locking. Runtime atlases expose distinct
+idle, computer and four-direction walking states; Phaser chooses a state only
+from Board telemetry.
 """
-
 from __future__ import annotations
 
 import hashlib
 import json
 import sys
-from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "public/assets/fleet/company"
+SOURCE = ROOT / "public/assets/fleet/chatgpt-art/source"
+STYLE_REFERENCE = ROOT / "public/assets/fleet/references/user-approved-ai-office-ops.jpg"
 VENDOR = ROOT / "scripts/vendor/pixel_art_studio"
 sys.path.insert(0, str(VENDOR))
-from pixelstudio import Sprite  # noqa: E402
+from pixelstudio import block_downscale  # type: ignore[import-not-found]  # noqa: E402
 
-OUT = ROOT / "public/assets/fleet/company"
-SOURCE_DIR = ROOT / "public/assets/fleet/chatgpt-art/source"
-TURNAROUND = SOURCE_DIR / "character-turnaround-r2.png"
-CAST_MASTER = SOURCE_DIR / "character-cast-master-r1.png"
-MINI_TURNAROUND = SOURCE_DIR / "mini-mascot-turnaround-r1.png"
-STYLE_REFERENCE = ROOT / "public/assets/fleet/references/user-approved-ai-office-ops.jpg"
-UPSTREAM = "f8c246635c4621a6c2b427833149afdc3dc3c719"
-ROLES = ["senior-pm", "pm", "developer", "reviewer", "qa", "researcher", "ops"]
-TEAMS = ["mini", "mac-studio", "ice"]
-# LPC row order: up, left, down, right. Turnaround rows: down, left, up, right.
-ROW_MAP = {"up": 2, "left": 1, "down": 0, "right": 3}
-DIRECTIONS = ["up", "left", "down", "right"]
 CELL = 64
 ATLAS_COLS = 13
 ATLAS_ROWS = 21
+UPSTREAM = "f8c246635c4621a6c2b427833149afdc3dc3c719"
+DIRECTION_ROWS = {"up": 8, "left": 9, "down": 10, "right": 11}
+SOURCE_ROWS = {"idle": 0, "down": 1, "up": 2, "left": 3, "right": 4, "computer": 5}
+
+
+@dataclass(frozen=True)
+class WorkerSpec:
+    id: str
+    label: str
+    team: str
+    role: str
+    source: str
+    columns: int
+    column: int
+
+
+WORKERS = [
+    WorkerSpec("mini", "Mini", "mini", "senior-pm", "mini-team-worker-actions-r1.png", 6, 0),
+    WorkerSpec("builder-mini", "Codex Builder", "mini", "developer", "mini-team-worker-actions-r1.png", 6, 1),
+    WorkerSpec("reviewer-mini", "Independent Reviewer", "mini", "reviewer", "mini-team-worker-actions-r1.png", 6, 2),
+    WorkerSpec("qa-mini", "QA", "mini", "qa", "mini-team-worker-actions-r1.png", 6, 3),
+    WorkerSpec("researcher-mini", "Researcher", "mini", "researcher", "mini-team-worker-actions-r1.png", 6, 4),
+    WorkerSpec("km-mini", "KM & Kanban Secretary", "mini", "ops", "mini-team-worker-actions-r1.png", 6, 5),
+    WorkerSpec("mac-pm", "Mac PM", "mac-studio", "pm", "mac-team-worker-actions-r1.png", 3, 0),
+    WorkerSpec("codex-mac", "Codex Mac", "mac-studio", "developer", "mac-team-worker-actions-r1.png", 3, 1),
+    WorkerSpec("ollama-mac", "Local AI", "mac-studio", "developer", "mac-team-worker-actions-r1.png", 3, 2),
+    WorkerSpec("ice", "Ice PM", "ice", "pm", "ice-team-worker-actions-r1.png", 3, 0),
+    WorkerSpec("ice-page-ops", "Page Ops", "ice", "ops", "ice-team-worker-actions-r1.png", 3, 1),
+    WorkerSpec("codex-ice", "Codex Ice", "ice", "developer", "ice-team-worker-actions-r1.png", 3, 2),
+]
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _median(values: list[int]) -> int:
-    values = sorted(values)
-    return values[len(values) // 2]
-
-
-def remove_edge_background(im: Image.Image) -> Image.Image:
-    """Flood-remove the neutral generated backdrop without erasing cream clothes."""
-    rgb = im.convert("RGB")
-    w, h = rgb.size
-    px = rgb.load()
-    edge = []
-    step = max(1, min(w, h) // 80)
-    for x in range(0, w, step):
-        edge.extend([px[x, 0], px[x, h - 1]])
-    for y in range(0, h, step):
-        edge.extend([px[0, y], px[w - 1, y]])
-    bg = tuple(_median([c[i] for c in edge]) for i in range(3))
-
-    def is_bg(c: tuple[int, int, int]) -> bool:
-        spread = max(c) - min(c)
-        dist = sum((c[i] - bg[i]) ** 2 for i in range(3)) ** 0.5
-        return spread < 34 and min(c) > 170 and dist < 62
-
-    seen = bytearray(w * h)
-    q: deque[tuple[int, int]] = deque()
-    for x in range(w):
-        q.append((x, 0)); q.append((x, h - 1))
-    for y in range(h):
-        q.append((0, y)); q.append((w - 1, y))
-    while q:
-        x, y = q.popleft()
-        idx = y * w + x
-        if seen[idx] or not is_bg(px[x, y]):
+def remove_edge_background(im: Image.Image, tolerance: int = 38, smooth: bool = True) -> Image.Image:
+    rgba = im.convert("RGBA")
+    px = rgba.load()
+    width, height = rgba.size
+    corners = [px[0, 0], px[width - 1, 0], px[0, height - 1], px[width - 1, height - 1]]
+    bg = tuple(sum(c[i] for c in corners) // 4 for i in range(3))
+    seen: set[tuple[int, int]] = set()
+    stack = [(x, y) for x in range(width) for y in (0, height - 1)]
+    stack += [(x, y) for y in range(height) for x in (0, width - 1)]
+    while stack:
+        x, y = stack.pop()
+        if (x, y) in seen:
             continue
-        seen[idx] = 1
-        if x: q.append((x - 1, y))
-        if x + 1 < w: q.append((x + 1, y))
-        if y: q.append((x, y - 1))
-        if y + 1 < h: q.append((x, y + 1))
+        seen.add((x, y))
+        color = px[x, y]
+        if max(abs(color[i] - bg[i]) for i in range(3)) > tolerance:
+            continue
+        px[x, y] = (color[0], color[1], color[2], 0)
+        if x: stack.append((x - 1, y))
+        if x + 1 < width: stack.append((x + 1, y))
+        if y: stack.append((x, y - 1))
+        if y + 1 < height: stack.append((x, y + 1))
+    alpha = rgba.getchannel("A")
+    if smooth:
+        alpha = alpha.filter(ImageFilter.MedianFilter(3))
+    rgba.putalpha(alpha.point(lambda value: 255 if value >= 96 else 0))
+    return rgba
 
-    out = rgb.convert("RGBA")
-    op = out.load()
-    for y in range(h):
-        for x in range(w):
-            if seen[y * w + x]:
-                op[x, y] = (0, 0, 0, 0)
-            else:
-                r, g, b, _ = op[x, y]
-                op[x, y] = (r, g, b, 255)
+
+def prune_clipped_edge_components(im: Image.Image) -> Image.Image:
+    """Drop fragments cut from a neighboring generated row at a grid edge."""
+    out = im.copy()
+    alpha = out.getchannel("A")
+    width, height = out.size
+    pixels = alpha.load()
+    seen: set[tuple[int, int]] = set()
+    components: list[list[tuple[int, int]]] = []
+    for y in range(height):
+        for x in range(width):
+            if not pixels[x, y] or (x, y) in seen:
+                continue
+            component: list[tuple[int, int]] = []
+            stack = [(x, y)]
+            seen.add((x, y))
+            while stack:
+                cx, cy = stack.pop()
+                component.append((cx, cy))
+                for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                    if 0 <= nx < width and 0 <= ny < height and pixels[nx, ny] and (nx, ny) not in seen:
+                        seen.add((nx, ny)); stack.append((nx, ny))
+            components.append(component)
+    if not components:
+        return out
+    largest = max(len(component) for component in components)
+    for component in components:
+        ys = [point[1] for point in component]
+        touches_edge = min(ys) <= 1 or max(ys) >= height - 2
+        if touches_edge and len(component) < largest * 0.48:
+            for x, y in component:
+                out.putpixel((x, y), (0, 0, 0, 0))
     return out
 
 
-def crop_grid(master: Image.Image, col: int, row: int, cols: int, rows: int) -> Image.Image:
-    w, h = master.size
-    pad_x = int(w / cols * 0.04)
-    pad_y = int(h / rows * 0.03)
-    x0 = max(0, round(col * w / cols) + pad_x)
-    x1 = min(w, round((col + 1) * w / cols) - pad_x)
-    y0 = max(0, round(row * h / rows) + pad_y)
-    y1 = min(h, round((row + 1) * h / rows) - pad_y)
-    return remove_edge_background(master.crop((x0, y0, x1, y1)))
-
-
-def pixelstudio_clean(im: Image.Image, name: str, max_colors: int = 36) -> Image.Image:
-    tmp = OUT / ".tmp" / f"{name}.png"
-    tmp.parent.mkdir(parents=True, exist_ok=True)
-    im.save(tmp)
-    # AI pixel clusters are about 3 source pixels each. Pixel Art Studio's
-    # float block recovery is deterministic and robust to gpt-image resampling.
-    sprite = Sprite.from_png(str(tmp), scale=3.0, strip_bg=False)
-    sprite.clean(max_colors=max_colors, dither=False, harden=True,
-                 harden_steps=2, despeckle_min=2, dedupe_tol=8,
-                 dehalo=True, flatten=True)
-    cleaned = sprite.composite().convert("RGBA")
-    bbox = cleaned.getbbox()
+def fit_cell(im: Image.Image) -> Image.Image:
+    transparent = Image.new("RGBA", im.size)
+    bbox = ImageChops.difference(im, transparent).getbbox()
     if not bbox:
-        raise RuntimeError(f"empty cleaned sprite: {name}")
-    cleaned = cleaned.crop(bbox)
-    target_w, target_h = (52, 59)
-    scale = min(target_w / cleaned.width, target_h / cleaned.height)
-    size = (max(1, round(cleaned.width * scale)), max(1, round(cleaned.height * scale)))
-    cleaned = cleaned.resize(size, Image.Resampling.NEAREST)
-    cell = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
-    x = (CELL - cleaned.width) // 2
-    y = CELL - cleaned.height - 2
-    cell.alpha_composite(cleaned, (x, y))
+        raise ValueError("empty generated action cell")
+    subject = im.crop(bbox)
+    scale = min(60 / subject.width, 60 / subject.height)
+    size = (max(1, round(subject.width * scale)), max(1, round(subject.height * scale)))
+    subject = subject.resize(size, Image.Resampling.LANCZOS)
+    # Pixel Art Studio modal block pass removes interpolation noise while
+    # preserving the exact 64px export geometry.
+    subject = block_downscale(
+        subject.resize((subject.width * 2, subject.height * 2), Image.Resampling.NEAREST),
+        2,
+    ).convert("RGBA")
+    rgb = subject.convert("RGB").quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    rgb.putalpha(subject.getchannel("A"))
+    subject = rgb
+    subject.putalpha(subject.getchannel("A").point(lambda value: 255 if value >= 104 else 0))
+    cell = Image.new("RGBA", (CELL, CELL))
+    cell.alpha_composite(subject, ((CELL - subject.width) // 2, CELL - subject.height - 2))
     return cell
 
 
-def apply_team_accent(im: Image.Image, team: str) -> Image.Image:
-    """Add a small integrated team badge/trim without replacing role identity."""
-    accent = {
-        "mini": (73, 210, 222, 255),
-        "mac-studio": (96, 209, 146, 255),
-        "ice": (180, 141, 239, 255),
-    }[team]
-    out = im.copy()
-    bbox = out.getbbox()
-    if not bbox:
-        return out
-    x0, y0, x1, y1 = bbox
-    px = out.load()
-    by = max(y0 + 4, min(y1 - 3, y0 + round((y1 - y0) * 0.58)))
-    occupied = [x for x in range(x0, x1) if px[x, by][3] > 0]
-    if occupied:
-        # Choose the center of the widest occupied run so the badge is painted
-        # into the torso/tool—not added as a detached floating pixel island.
-        runs: list[list[int]] = []
-        for x in occupied:
-            if not runs or x != runs[-1][-1] + 1:
-                runs.append([x])
-            else:
-                runs[-1].append(x)
-        run = max(runs, key=len)
-        bx = run[len(run) // 2]
-        for y in range(max(y0, by - 1), min(y1, by + 3)):
-            for x in range(max(x0, bx - 2), min(x1, bx + 3)):
-                if px[x, y][3] > 0:
-                    px[x, y] = accent
-        if px[bx, by][3] > 0:
-            px[bx, by] = (235, 250, 246, 255)
-    return out
+def grid_boundaries(master: Image.Image, segments: int, axis: str) -> list[int]:
+    """Find true generated gutters near nominal grid boundaries."""
+    width, height = master.size
+    rgb = master.convert("RGB")
+    length = width if axis == "x" else height
+    cross = height if axis == "x" else width
+    occupancy: list[int] = []
+    for value in range(length):
+        count = 0
+        for other in range(cross):
+            pixel = rgb.getpixel((value, other) if axis == "x" else (other, value))
+            if min(pixel) < 235:
+                count += 1
+        occupancy.append(count)
+    boundaries = [0]
+    search = max(24, round(length / segments * 0.36))
+    for index in range(1, segments):
+        expected = round(index * length / segments)
+        start, end = max(1, expected - search), min(length - 1, expected + search)
+        boundaries.append(min(range(start, end), key=lambda pos: occupancy[pos]))
+    boundaries.append(length)
+    return boundaries
+
+
+def extract_actions(spec: WorkerSpec) -> dict[str, Image.Image]:
+    master = Image.open(SOURCE / spec.source).convert("RGBA")
+    x_bounds = grid_boundaries(master, spec.columns, "x")
+    y_bounds = grid_boundaries(master, 6, "y")
+    actions: dict[str, Image.Image] = {}
+    for action, row in SOURCE_ROWS.items():
+        x0, x1 = x_bounds[spec.column], x_bounds[spec.column + 1]
+        y0, y1 = y_bounds[row], y_bounds[row + 1]
+        raw = master.crop((x0, y0, x1, y1))
+        directional = action in {"up", "left", "down", "right"}
+        cleaned = prune_clipped_edge_components(
+            remove_edge_background(raw, smooth=not directional),
+        )
+        actions[action] = fit_cell(cleaned)
+    return actions
 
 
 def walk_frame(base: Image.Image, frame: int) -> Image.Image:
-    """Conservative 9-frame gait placeholder; never shown without walking truth."""
-    offsets = [(0, 0), (-1, 0), (-1, -1), (0, -1), (0, 0), (1, 0), (1, -1), (0, -1), (0, 0)]
-    dx, dy = offsets[frame]
-    out = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
-    out.alpha_composite(base, (dx, dy))
+    # Conservative gait: feet shift while torso remains anchored; no idle bounce.
+    out = Image.new("RGBA", base.size)
+    split = 49
+    torso = base.crop((0, 0, CELL, split))
+    feet = base.crop((0, split, CELL, CELL))
+    phase = (-1, 0, 1, 0, -1, 0, 1, 0, 0)[frame % 9]
+    out.alpha_composite(torso, (0, 0))
+    out.alpha_composite(feet, (phase, 0))
     return out
 
 
-def make_lpc_sheet(directional: dict[str, Image.Image]) -> Image.Image:
-    atlas = Image.new("RGBA", (ATLAS_COLS * CELL, ATLAS_ROWS * CELL), (0, 0, 0, 0))
-    for row_offset, direction in enumerate(DIRECTIONS):
-        row = 8 + row_offset
-        base = directional[direction]
-        frames = [base] + [walk_frame(base, i) for i in range(1, 9)]
-        for col, frame in enumerate(frames):
-            atlas.alpha_composite(frame, (col * CELL, row * CELL))
+def computer_frame(base: Image.Image, frame: int) -> Image.Image:
+    # Screen glow changes subtly while the seated body never bobs or slides.
+    if frame % 2 == 0:
+        return base.copy()
+    out = base.copy()
+    px = out.load()
+    for y in range(5, 35):
+        for x in range(2, 62):
+            r, g, b, a = px[x, y]
+            if a and ((b > r + 20 and b > g) or (g > r + 24 and g > b - 18)):
+                px[x, y] = (min(255, r + 10), min(255, g + 14), min(255, b + 18), a)
+    return out
+
+
+def build_atlas(actions: dict[str, Image.Image]) -> Image.Image:
+    atlas = Image.new("RGBA", (ATLAS_COLS * CELL, ATLAS_ROWS * CELL))
+    for col in range(ATLAS_COLS):
+        atlas.alpha_composite(computer_frame(actions["computer"], col), (col * CELL, 0))
+        atlas.alpha_composite(actions["idle"], (col * CELL, CELL))
+    for direction, row in DIRECTION_ROWS.items():
+        source_direction = "right" if direction == "down" else direction
+        for frame in range(9):
+            atlas.alpha_composite(walk_frame(actions[source_direction], frame), (frame * CELL, row * CELL))
+        for frame in range(9, ATLAS_COLS):
+            atlas.alpha_composite(actions[source_direction], (frame * CELL, row * CELL))
     return atlas
 
 
-def extract_people() -> dict[str, dict[str, Image.Image]]:
-    master = Image.open(TURNAROUND).convert("RGB")
-    result: dict[str, dict[str, Image.Image]] = {}
-    for col, role in enumerate(ROLES):
-        result[role] = {}
-        for direction, source_row in ROW_MAP.items():
-            crop = crop_grid(master, col, source_row, 7, 4)
-            result[role][direction] = pixelstudio_clean(crop, f"{role}-{direction}")
-    return result
-
-
-def extract_mini() -> dict[str, Image.Image]:
-    master = Image.open(MINI_TURNAROUND).convert("RGB")
-    # Mini turnaround columns are down, left, up, right.
-    col_map = {"down": 0, "left": 1, "up": 2, "right": 3}
-    return {
-        direction: pixelstudio_clean(crop_grid(master, col, 0, 4, 1), f"mini-mascot-{direction}", 32)
-        for direction, col in col_map.items()
-    }
-
-
-def contact_sheet(
-    team_people: dict[str, dict[str, dict[str, Image.Image]]],
-    mini: dict[str, Image.Image],
-) -> tuple[Path, Path, Path]:
+def build_qa(exports: dict[str, dict[str, Image.Image]]) -> tuple[Path, Path, Path]:
     font = ImageFont.load_default()
     scale = 3
     tile = CELL * scale
-    header = 24
-    labels = ["Mini"] + ROLES
-    row_h = header + tile
-    color = Image.new("RGB", (len(labels) * tile, len(TEAMS) * row_h), (22, 29, 43))
-    sil = Image.new("RGB", (len(labels) * tile, row_h), (22, 29, 43))
-    for row, team in enumerate(TEAMS):
-        for i, label in enumerate(labels):
-            sprite = mini["down"] if i == 0 else team_people[team][label]["down"]
-            display = sprite.resize((tile, tile), Image.Resampling.NEAREST)
-            oy = row * row_h
-            color.paste(display, (i * tile, oy + header), display)
-            ImageDraw.Draw(color).text(
-                (i * tile + 4, oy + 7),
-                f"{team}:{label}",
-                fill=(238, 244, 255),
-                font=font,
-            )
-            if row == 0:
-                mask = display.getchannel("A")
-                black = Image.new("RGB", display.size, (8, 10, 15))
-                sil.paste(black, (i * tile, header), mask)
-                ImageDraw.Draw(sil).text((i * tile + 4, 7), label, fill=(238, 244, 255), font=font)
-    color_path = OUT / "company-worker-sprites-qa.png"
-    sil_path = OUT / "company-worker-silhouettes-qa.png"
-    color.save(color_path); sil.save(sil_path)
+    columns = 6
+    row_h = tile + 24
+    contact = Image.new("RGB", (columns * tile, row_h * 4), (22, 29, 43))
+    silhouettes = Image.new("RGB", (columns * tile, row_h * 2), (22, 29, 43))
+    ordered = [worker.id for worker in WORKERS]
+    for index, worker_id in enumerate(ordered):
+        col, group = index % columns, index // columns
+        for action_row, action in enumerate(("idle", "computer")):
+            y_group = group * 2 + action_row
+            display = exports[worker_id][action].resize((tile, tile), Image.Resampling.NEAREST)
+            x, y = col * tile, y_group * row_h
+            contact.paste(display, (x, y + 24), display)
+            ImageDraw.Draw(contact).text((x + 4, y + 7), f"{worker_id}:{action}", fill=(238, 244, 255), font=font)
+        idle = exports[worker_id]["idle"].resize((tile, tile), Image.Resampling.NEAREST)
+        x, y = col * tile, group * row_h
+        mask = idle.getchannel("A")
+        silhouettes.paste(Image.new("RGB", idle.size, (8, 10, 15)), (x, y + 24), mask)
+        ImageDraw.Draw(silhouettes).text((x + 4, y + 7), worker_id, fill=(238, 244, 255), font=font)
+    contact_path = OUT / "company-worker-actions-qa.png"
+    silhouette_path = OUT / "company-worker-silhouettes-qa.png"
+    contact.save(contact_path)
+    silhouettes.save(silhouette_path)
 
-    frames = []
-    for f in range(9):
-        canvas = Image.new("RGB", (len(labels) * tile, row_h), (22, 29, 43))
-        for i, label in enumerate(labels):
-            base = mini["down"] if i == 0 else team_people["mini"][label]["down"]
-            sprite = walk_frame(base, f).resize((tile, tile), Image.Resampling.NEAREST)
-            canvas.paste(sprite, (i * tile, header), sprite)
-            ImageDraw.Draw(canvas).text((i * tile + 4, 7), label, fill=(238, 244, 255), font=font)
-        frames.append(canvas)
+    gif_frames = []
+    for frame in range(9):
+        canvas = Image.new("RGB", (columns * tile, row_h * 2), (22, 29, 43))
+        for index, worker_id in enumerate(ordered):
+            col, row = index % columns, index // columns
+            sprite = walk_frame(exports[worker_id]["right"], frame).resize((tile, tile), Image.Resampling.NEAREST)
+            x, y = col * tile, row * row_h
+            canvas.paste(sprite, (x, y + 24), sprite)
+            ImageDraw.Draw(canvas).text((x + 4, y + 7), worker_id, fill=(238, 244, 255), font=font)
+        gif_frames.append(canvas)
     gif_path = OUT / "company-worker-walk-qa.gif"
-    frames[0].save(gif_path, save_all=True, append_images=frames[1:], duration=120, loop=0, disposal=2)
-    return color_path, sil_path, gif_path
+    gif_frames[0].save(gif_path, save_all=True, append_images=gif_frames[1:], duration=120, loop=0)
+    return contact_path, silhouette_path, gif_path
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    people = extract_people()
-    mini = extract_mini()
-    team_people = {
-        team: {
-            role: {
-                direction: apply_team_accent(people[role][direction], team)
-                for direction in DIRECTIONS
-            }
-            for role in ROLES
-        }
-        for team in TEAMS
-    }
+    # Remove superseded role/team exports; runtime now maps stable worker IDs.
+    for path in OUT.glob("*-lpc.*"):
+        path.unlink()
+    old_contact = OUT / "company-worker-sprites-qa.png"
+    if old_contact.exists():
+        old_contact.unlink()
+
+    extracted: dict[str, dict[str, Image.Image]] = {}
     paths: list[Path] = []
-    for team in TEAMS:
-        for role in ROLES:
-            name = f"{team}-{role}-lpc"
-            png = OUT / f"{name}.png"
-            meta = OUT / f"{name}.json"
-            make_lpc_sheet(team_people[team][role]).save(png, optimize=True)
-            meta.write_text(json.dumps({
-                "schemaVersion": 1, "status": "production-candidate-awaiting-user-approval",
-                "team": team, "role": role, "textureKey": name,
-                "source": str(TURNAROUND.relative_to(ROOT)),
-                "sourceSha256": sha256(TURNAROUND),
-                "provider": "openai-codex", "model": "gpt-image-2-high",
-                "pixelArtStudioUpstream": UPSTREAM,
-                "cell": [64, 64], "atlas": [832, 1344],
-                "rows": {"up": 8, "left": 9, "down": 10, "right": 11},
-                "standingFrame": 0, "walkFrames": [1,2,3,4,5,6,7,8],
-            }, indent=2) + "\n", encoding="utf-8")
-            paths.extend([png, meta])
+    for spec in WORKERS:
+        actions = extract_actions(spec)
+        extracted[spec.id] = actions
+        key = f"worker-{spec.id}-lpc"
+        png = OUT / f"{key}.png"
+        meta = OUT / f"{key}.json"
+        build_atlas(actions).save(png, optimize=True)
+        meta.write_text(json.dumps({
+            "schemaVersion": 1,
+            "status": "production-candidate-awaiting-user-approval",
+            "workerId": spec.id,
+            "label": spec.label,
+            "team": spec.team,
+            "role": spec.role,
+            "textureKey": key,
+            "source": str((SOURCE / spec.source).relative_to(ROOT)),
+            "sourceColumn": spec.column,
+            "sourceGrid": [spec.columns, 6],
+            "cell": [64, 64],
+            "atlas": [832, 1344],
+            "actionRows": {"computer": 0, "idle": 1, **DIRECTION_ROWS},
+            "truthContract": "computer only with task; walk only walking telemetry; idle/offline use identity pose",
+        }, indent=2) + "\n")
+        paths.extend([png, meta])
+    paths.extend(build_qa(extracted))
 
-    mini_sheet = make_lpc_sheet(mini)
-    mini_path = ROOT / "public/assets/fleet/lpc/mini-robot.png"
-    mini_sheet.save(mini_path, optimize=True)
-    paths.append(mini_path)
-    paths.extend(contact_sheet(team_people, mini))
-
-    manifest_assets = []
-    for path in paths:
-        manifest_assets.append({
-            "path": str(path.relative_to(ROOT)),
-            "sha256": sha256(path),
-            "bytes": path.stat().st_size,
-        })
+    assets = [{"path": str(path.relative_to(ROOT)), "sha256": sha256(path)} for path in paths]
+    sources = sorted({spec.source for spec in WORKERS})
     manifest = {
         "schemaVersion": 1,
         "status": "production-candidate-awaiting-user-approval",
+        "workflow": "ChatGPT/Codex identity/action masters -> pinned Pixel Art Studio cleanup -> deterministic worker atlas",
         "generator": "scripts/build_company_worker_sprites.py",
-        "workflow": "ChatGPT/Codex master -> Pixel Art Studio cleanup -> deterministic LPC export",
-        "provider": "openai-codex", "model": "gpt-image-2-high",
         "pixelArtStudioUpstream": UPSTREAM,
         "sources": {
-            "turnaround": str(TURNAROUND.relative_to(ROOT)),
-            "turnaroundSha256": sha256(TURNAROUND),
-            "characterCastMaster": str(CAST_MASTER.relative_to(ROOT)),
-            "characterCastMasterSha256": sha256(CAST_MASTER),
-            "miniTurnaround": str(MINI_TURNAROUND.relative_to(ROOT)),
-            "miniTurnaroundSha256": sha256(MINI_TURNAROUND),
+            "actionSheets": [
+                {"path": str((SOURCE / source).relative_to(ROOT)), "sha256": sha256(SOURCE / source)}
+                for source in sources
+            ],
             "styleReference": str(STYLE_REFERENCE.relative_to(ROOT)),
             "styleReferenceSha256": sha256(STYLE_REFERENCE),
         },
@@ -325,25 +331,21 @@ def main() -> None:
             "atlas": [832, 1344],
             "anchor": [32, 62],
             "zOrder": "feet-y",
-            "collision": "none; presentation-only sprites",
-            "rendering": "nearest-neighbor; walk frames only when telemetry state is walking",
+            "collision": "none; presentation layer",
+            "rendering": "nearest-neighbor; rows 0 computer, 1 unique idle, 8-11 walk",
         },
+        "workerCount": len(WORKERS),
+        "workerIds": [spec.id for spec in WORKERS],
         "qa": {
-            "requiredVisualPasses": 3,
-            "deterministicRebuildCompared": True,
-            "technicalQa": "approved-after-r2-provenance-manifest-team-hash-fix",
-            "sceneIntegration": "passed-desktop-mobile-reduced-no-page-errors",
-            "independentArtChecker": "approved-after-r2-team-identity-and-12-worker-visibility-fix",
-            "userVisualApproval": "pending-integrated-r4",
+            "deterministicRebuildCompared": False,
+            "technicalQa": "pending",
+            "independentArtChecker": "pending",
+            "userVisualApproval": "pending-worker-action-r1",
         },
-        "assets": sorted(manifest_assets, key=lambda item: item["path"]),
+        "assets": sorted(assets, key=lambda item: item["path"]),
     }
-    (OUT / "ASSET-PROVENANCE.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    if (OUT / ".tmp").exists():
-        for child in (OUT / ".tmp").iterdir():
-            child.unlink()
-        (OUT / ".tmp").rmdir()
-    print(f"generated {len(paths)} tracked assets")
+    (OUT / "ASSET-PROVENANCE.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"generated {len(paths)} assets for {len(WORKERS)} unique workers")
 
 
 if __name__ == "__main__":

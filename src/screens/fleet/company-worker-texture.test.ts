@@ -24,34 +24,32 @@ function worker(overrides: Partial<FleetAgent>): FleetAgent {
 }
 
 describe('company worker textures', () => {
-  it('publishes a role sheet for every canonical team and role', () => {
-    expect(COMPANY_WORKER_TEXTURES).toHaveLength(21)
-    expect(COMPANY_WORKER_TEXTURES).toContain('mini-senior-pm-lpc')
-    expect(COMPANY_WORKER_TEXTURES).toContain('ice-ops-lpc')
+  it('publishes one unique action atlas for every canonical worker', () => {
+    expect(COMPANY_WORKER_TEXTURES).toHaveLength(12)
+    expect(new Set(COMPANY_WORKER_TEXTURES).size).toBe(12)
+    expect(COMPANY_WORKER_TEXTURES).toContain('worker-mini-lpc')
+    expect(COMPANY_WORKER_TEXTURES).toContain('worker-codex-ice-lpc')
   })
 
-  it('routes canonical worker roles to team-specific art', () => {
-    const roles = [
-      'senior-pm',
-      'pm',
-      'developer',
-      'reviewer',
-      'qa',
-      'researcher',
-      'ops',
-    ] as const
-    for (const role of roles) {
-      expect(companyWorkerTexture(worker({ id: `${role}-mac`, role }))).toBe(
-        `mac-studio-${role}-lpc`,
-      )
-    }
+  it('routes stable worker IDs to distinct art rather than role duplicates', () => {
+    expect(companyWorkerTexture(worker({ id: 'builder-mini' }))).toBe(
+      'worker-builder-mini-lpc',
+    )
+    expect(companyWorkerTexture(worker({ id: 'codex-mac' }))).toBe(
+      'worker-codex-mac-lpc',
+    )
+    expect(companyWorkerTexture(worker({ id: 'ollama-mac' }))).toBe(
+      'worker-ollama-mac-lpc',
+    )
+    expect(companyWorkerTexture(worker({ id: 'codex-ice' }))).toBe(
+      'worker-codex-ice-lpc',
+    )
   })
 
-  it('keeps only the Mini PM identity as the dedicated mascot and falls back safely', () => {
-    expect(companyWorkerTexture(worker({ id: 'mini', label: 'Mini', role: 'senior-pm', nodeId: 'mini' }))).toBe('mini-robot')
-    expect(companyWorkerTexture(worker({ id: 'builder-mini', label: 'Codex Builder', role: 'developer', nodeId: 'mini' }))).toBe('mini-developer-lpc')
-    expect(companyWorkerTexture(worker({ id: 'reviewer-mini', label: 'Independent Reviewer', role: 'reviewer', nodeId: 'mini' }))).toBe('mini-reviewer-lpc')
-    expect(fallbackWorkerTexture('ice-qa-lpc')).toBe('lpc-male')
+  it('keeps Mini as the dedicated robot and falls back safely', () => {
+    expect(companyWorkerTexture(worker({ id: 'mini' }))).toBe('worker-mini-lpc')
+    expect(companyWorkerTexture(worker({ id: 'unknown-ice' }))).toBe('lpc-sara')
+    expect(fallbackWorkerTexture('worker-qa-mini-lpc')).toBe('lpc-male')
     expect(fallbackWorkerTexture('lpc-sara')).toBe('lpc-sara')
   })
 })
