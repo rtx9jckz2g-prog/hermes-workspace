@@ -2,6 +2,16 @@
 
 `company_local_telemetry.ts` is a local, fail-closed producer for certified Mini worker intents. It does not publish a page, contact a broker, acquire a production host lease, ingest/ACK events, or enable Board writes.
 
+## Consumer
+
+```bash
+pnpm company:consumer
+```
+
+The consumer claims or renews a Mini-only local lease, drains pending intents in lexical lifecycle order, commits authoritative events, rebuilds `tasks.json` by replaying the complete event history, and ACKs intents idempotently. It refuses takeover while another host has an active lease. Remote dispatch and Board UI writes remain disabled.
+
+Run continuously with the installed `company-local-consumer-mini` Hermes cron watchdog; successful ticks are silent and failures alert the origin chat.
+
 ## Commands
 
 ```bash

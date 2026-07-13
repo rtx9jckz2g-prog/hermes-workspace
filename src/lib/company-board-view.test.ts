@@ -96,6 +96,62 @@ describe('company board read projection', () => {
     expect(state.writeEnabled).toBe(false)
   })
 
+  it('overlays durable Mini task and heartbeat truth onto the worker', () => {
+    const at = '2026-07-11T01:00:02.000Z'
+    const state = buildCompanyBoardState(fleet(), 'mini', Date.parse(at), {
+      tasks: [
+        {
+          id: 'page-ops-am',
+          rootTaskId: 'page-ops-am',
+          parentTaskId: null,
+          level: 'worker',
+          source: 'recurring',
+          title: 'Prepare AI Creator page draft',
+          description: '',
+          teamId: 'mini',
+          assignedWorkerId: 'mini',
+          createdBy: 'mini',
+          originNodeId: 'mini',
+          homeNodeId: 'mini',
+          executionNodeId: 'mini',
+          runtime: null,
+          model: null,
+          provider: null,
+          acceptanceCriteria: [],
+          status: 'working',
+          revision: 0,
+          reviewReason: null,
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+      recentEvents: [
+        {
+          schemaVersion: 1,
+          eventId: 'mini:1:1',
+          companyId: 'minisoft-ai',
+          sequence: 1,
+          hostEpoch: 1,
+          eventType: 'worker.heartbeat',
+          actorId: 'mini',
+          teamId: 'mini',
+          nodeId: 'mini',
+          taskId: 'page-ops-am',
+          runId: 'page-ops-am-r1',
+          occurredAt: at,
+          payload: { workerId: 'mini', status: 'working', lastSeen: at },
+          checksum: '0'.repeat(64),
+        },
+      ],
+    })
+
+    expect(state.workers.find((worker) => worker.id === 'mini')).toMatchObject({
+      status: 'working',
+      currentTaskId: 'page-ops-am',
+      lastSeen: at,
+    })
+  })
+
   it('marks uncategorized Fleet agents as needing PM onboarding', () => {
     const source = fleet()
     source.nodes[0].agents.push({

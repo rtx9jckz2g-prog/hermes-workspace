@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "company:telemetry": "tsx scripts/company_local_telemetry.ts",
+    "company:consumer": "tsx scripts/company_local_consumer.ts",
     "smoke:managed": "node scripts/managed-companion-smoke.mjs",
     "playground:ws": "node scripts/playground-ws.mjs",
     "lint": "eslint",

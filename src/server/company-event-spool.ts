@@ -167,10 +167,12 @@ export function assertCompanyEventPayload(
       assertIsoTimestamp(payload.lastSeen, 'payload.lastSeen')
       return
     case 'task.created':
-      exact(['level', 'parentTaskId', 'title'])
+      exact(['level', 'parentTaskId', 'source', 'title'])
       assertShortString(payload.level, 'payload.level', 16)
       if (payload.parentTaskId !== null)
         assertIdentifier(payload.parentTaskId, 'payload.parentTaskId')
+      if (!['telegram', 'dashboard', 'recurring', 'handoff'].includes(payload.source as string))
+        throw new InvalidCompanyEventError('payload.source is invalid')
       assertShortString(payload.title, 'payload.title', 160)
       return
     case 'task.assigned':

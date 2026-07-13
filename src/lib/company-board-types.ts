@@ -120,6 +120,7 @@ export type CompanyEventPayloadMap = {
   'task.created': {
     level: CompanyTaskLevel
     parentTaskId: string | null
+    source: CompanyTaskSource
     title: string
   }
   'task.assigned': {

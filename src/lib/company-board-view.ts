@@ -129,6 +129,44 @@ function projectTasks(fleet: FleetState, now: string): Array<CompanyTask> {
   })
 }
 
+function projectRuntimeWorkers(
+  workers: Array<CompanyWorker>,
+  tasks: Array<CompanyTask>,
+  events: Array<CompanyEventEnvelopeV1>,
+): Array<CompanyWorker> {
+  const terminal = new Set(['done', 'failed', 'cancelled'])
+  const activeTasks = new Map<string, CompanyTask>()
+  for (const task of tasks) {
+    if (!task.assignedWorkerId || terminal.has(task.status)) continue
+    const current = activeTasks.get(task.assignedWorkerId)
+    if (!current || current.updatedAt < task.updatedAt) {
+      activeTasks.set(task.assignedWorkerId, task)
+    }
+  }
+  const heartbeats = new Map<
+    string,
+    Extract<CompanyEventEnvelopeV1, { eventType: 'worker.heartbeat' }>
+  >()
+  for (const event of events) {
+    if (event.eventType === 'worker.heartbeat') {
+      heartbeats.set(event.payload.workerId, event)
+    }
+  }
+  return workers.map((worker) => {
+    const heartbeat = heartbeats.get(worker.id)
+    const task = activeTasks.get(worker.id)
+    return {
+      ...worker,
+      status:
+        worker.onboardingCertifiedAt === null
+          ? 'needs_onboarding'
+          : (heartbeat?.payload.status ?? worker.status),
+      currentTaskId: task?.id ?? null,
+      lastSeen: heartbeat?.payload.lastSeen ?? worker.lastSeen,
+    }
+  })
+}
+
 export type CompanyBoardRuntimeProjection = {
   tasks?: Array<CompanyTask>
   recentEvents?: Array<CompanyEventEnvelopeV1>
@@ -148,6 +186,11 @@ export function buildCompanyBoardState(
   const projectedFleetTasks = projectTasks(fleet, generatedAt)
   const durableTasks = runtime.tasks ?? []
   const durableIds = new Set(durableTasks.map((task) => task.id))
+  const tasks = [
+    ...durableTasks,
+    ...projectedFleetTasks.filter((task) => !durableIds.has(task.id)),
+  ]
+  const recentEvents = runtime.recentEvents ?? []
   return {
     schemaVersion: 1,
     generatedAt,
@@ -170,11 +213,8 @@ export function buildCompanyBoardState(
         : 'Observer only; no active authoritative host lease.',
     },
     teams: COMPANY_TEAMS,
-    workers: projectWorkers(fleet),
-    tasks: [
-      ...durableTasks,
-      ...projectedFleetTasks.filter((task) => !durableIds.has(task.id)),
-    ],
-    recentEvents: runtime.recentEvents ?? [],
+    workers: projectRuntimeWorkers(projectWorkers(fleet), tasks, recentEvents),
+    tasks,
+    recentEvents,
   }
 }

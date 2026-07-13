@@ -3,11 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getCompanyBoardPaths } from './company-board-paths'
-import { CompanyEventSpool } from './company-event-spool'
-import { CompanyEventWriter } from './company-event-writer'
+import { readAllCompanyEvents, readCompanyTasks } from './company-board-store'
 import { CompanyHostControlStore } from './company-host-control-store'
+import { CompanyLocalIntentConsumer } from './company-local-intent-consumer'
 import { CompanyLocalTelemetry } from './company-local-telemetry'
-import { CompanyWorkerIntentSpool } from './company-worker-event-intent'
 
 const START = '2026-07-13T11:00:00.000Z'
 
@@ -85,14 +84,21 @@ describe('CompanyLocalTelemetry', () => {
 
     const host = new CompanyHostControlStore(paths.hostControl)
     host.claim('mini', Date.parse(START), 60_000)
-    const writer = new CompanyEventWriter(root, host, 'mini', 1)
-    const intents = new CompanyWorkerIntentSpool(paths.workerIntentSpool)
-    for (const intent of intents.pending()) {
-      writer.ingestWorkerIntent(intent, intents, Date.parse(START) + 1_000)
-    }
+    const result = new CompanyLocalIntentConsumer(root, 1).drain(
+      Date.parse(START) + 1_000,
+    )
 
-    expect(intents.pending()).toEqual([])
-    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(9)
+    expect(result).toEqual({ ingested: 9, pending: 0, tasks: 1 })
+    expect(readAllCompanyEvents(root)).toHaveLength(9)
+    expect(readCompanyTasks(root)).toMatchObject([
+      {
+        id: 'page-ops-20260713-am',
+        source: 'recurring',
+        assignedWorkerId: 'mini',
+        status: 'pm_review',
+        title: 'Prepare AI Creator morning post',
+      },
+    ])
   })
 
   it('rejects non-Mini Page Ops ownership and malformed identifiers', () => {

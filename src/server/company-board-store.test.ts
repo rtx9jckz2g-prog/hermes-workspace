@@ -76,7 +76,12 @@ describe('Company Board durable read model', () => {
         nodeId: 'mini',
         taskId: 'task-1',
         runId: null,
-        payload: { level: 'company', parentTaskId: null, title: 'AI Board' },
+        payload: {
+          level: 'company',
+          parentTaskId: null,
+          source: 'dashboard',
+          title: 'AI Board',
+        },
       },
       1_100,
     )

@@ -1,4 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { validateCompanyEvent } from './company-event-spool'
 import type {
@@ -98,9 +107,40 @@ export function readCompanyTasks(
   return tasks
 }
 
-export function readCompanyEvents(
+export function writeCompanyTasks(
   workspaceStateDir: string,
-  limit = 100,
+  input: Array<CompanyTask>,
+): void {
+  const tasks = input.map(validateTask)
+  if (new Set(tasks.map((task) => task.id)).size !== tasks.length) {
+    throw new InvalidCompanyBoardStoreError('Duplicate Company task IDs')
+  }
+  const paths = getCompanyBoardPaths(workspaceStateDir)
+  const lockPath = `${paths.taskStore}.lock`
+  mkdirSync(paths.root, { recursive: true, mode: 0o700 })
+  try {
+    mkdirSync(lockPath, { mode: 0o700 })
+  } catch {
+    throw new InvalidCompanyBoardStoreError('Company task store is busy')
+  }
+  const temporary = `${paths.taskStore}.${randomUUID()}.tmp`
+  try {
+    writeFileSync(
+      temporary,
+      `${JSON.stringify({ schemaVersion: 1, tasks }, null, 2)}\n`,
+      { encoding: 'utf8', flag: 'wx', mode: 0o600 },
+    )
+    chmodSync(temporary, 0o600)
+    renameSync(temporary, paths.taskStore)
+    chmodSync(paths.taskStore, 0o600)
+  } finally {
+    rmSync(temporary, { force: true })
+    rmSync(lockPath, { recursive: true, force: true })
+  }
+}
+
+export function readAllCompanyEvents(
+  workspaceStateDir: string,
 ): Array<CompanyEventEnvelopeV1> {
   const path = getCompanyBoardPaths(workspaceStateDir).eventHistory
   if (!existsSync(path)) return []
@@ -123,5 +163,14 @@ export function readCompanyEvents(
       )
     }
   }
-  return events.slice(-Math.max(1, Math.min(500, limit)))
+  return events
+}
+
+export function readCompanyEvents(
+  workspaceStateDir: string,
+  limit = 100,
+): Array<CompanyEventEnvelopeV1> {
+  return readAllCompanyEvents(workspaceStateDir).slice(
+    -Math.max(1, Math.min(500, limit)),
+  )
 }

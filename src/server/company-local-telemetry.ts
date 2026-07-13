@@ -45,34 +45,35 @@ export class CompanyLocalTelemetry {
       throw new Error('title must contain 1-160 characters')
     }
     const emitted = [
-      this.intent(input, 'created', 'task.created', {
+      this.intent(input, '00-created', 'task.created', {
         level: 'worker',
         parentTaskId: null,
+        source: 'recurring',
         title: input.title.trim(),
       }),
-      this.intent(input, 'assigned', 'task.assigned', {
+      this.intent(input, '01-assigned', 'task.assigned', {
         workerId: input.workerId,
         executionNodeId: 'mini',
       }),
-      this.intent(input, 'claimed', 'task.transitioned', {
+      this.intent(input, '02-claimed', 'task.transitioned', {
         from: 'queued',
         to: 'claimed',
         revision: 0,
         reason: null,
       }),
-      this.intent(input, 'planning', 'task.transitioned', {
+      this.intent(input, '03-planning', 'task.transitioned', {
         from: 'claimed',
         to: 'planning',
         revision: 0,
         reason: null,
       }),
-      this.intent(input, 'working', 'task.transitioned', {
+      this.intent(input, '04-working', 'task.transitioned', {
         from: 'planning',
         to: 'working',
         revision: 0,
         reason: null,
       }),
-      this.intent(input, 'heartbeat-working', 'worker.heartbeat', {
+      this.intent(input, '05-heartbeat-working', 'worker.heartbeat', {
         workerId: input.workerId,
         status: 'working',
         lastSeen: input.occurredAt,
@@ -83,17 +84,17 @@ export class CompanyLocalTelemetry {
 
   requestPageReview(input: LocalTelemetryInput): Array<CompanyWorkerIntentV1> {
     const emitted = [
-      this.intent(input, 'review-requested', 'task.transitioned', {
+      this.intent(input, '06-review-requested', 'task.transitioned', {
         from: 'working',
         to: 'review_requested',
         revision: 0,
         reason: null,
       }),
-      this.intent(input, 'pm-review-requested', 'review.requested', {
+      this.intent(input, '07-pm-review-requested', 'review.requested', {
         stage: 'pm',
         revision: 0,
       }),
-      this.intent(input, 'heartbeat-reviewing', 'worker.heartbeat', {
+      this.intent(input, '08-heartbeat-reviewing', 'worker.heartbeat', {
         workerId: input.workerId,
         status: 'reviewing',
         lastSeen: input.occurredAt,

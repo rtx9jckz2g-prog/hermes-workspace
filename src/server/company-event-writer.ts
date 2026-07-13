@@ -161,43 +161,67 @@ export class CompanyEventWriter {
     nowMs = Date.now(),
   ): CompanyEventEnvelopeV1 {
     const intent = validateCompanyWorkerIntent(input)
+    return this.withWriterAuthority(nowMs, () =>
+      this.ingestWorkerIntentWithAuthority(intent, intentSpool, nowMs),
+    )
+  }
+
+  ingestPendingWorkerIntents(
+    intentSpool: CompanyWorkerIntentSpool,
+    afterCommit: (events: Array<CompanyEventEnvelopeV1>) => void,
+    nowMs = Date.now(),
+  ): Array<CompanyEventEnvelopeV1> {
     return this.withWriterAuthority(nowMs, () => {
-      const state = readSequenceState(this.paths.sequenceState)
-      if (Object.hasOwn(state.sourceIntents, intent.intentId)) {
-        const recorded = state.sourceIntents[intent.intentId]
-        if (recorded.checksum !== intent.checksum) {
-          throw new CompanyWorkerIntentConflictError(
-            'Worker intent ID already has different authoritative content',
-          )
-        }
-        this.project(recorded.event)
-        intentSpool.acknowledge(intent.intentId)
-        return recorded.event
-      }
-      if (this.hostEpoch < state.lastHostEpoch) {
-        throw new CompanySequenceStoreError(
-          'Host epoch is older than the authoritative sequence state',
+      const events = intentSpool
+        .pending()
+        .map((intent) =>
+          this.ingestWorkerIntentWithAuthority(intent, intentSpool, nowMs),
+        )
+      afterCommit(events)
+      return events
+    })
+  }
+
+  private ingestWorkerIntentWithAuthority(
+    intent: CompanyWorkerIntentV1,
+    intentSpool: CompanyWorkerIntentSpool,
+    nowMs: number,
+  ): CompanyEventEnvelopeV1 {
+    const state = readSequenceState(this.paths.sequenceState)
+    if (Object.hasOwn(state.sourceIntents, intent.intentId)) {
+      const recorded = state.sourceIntents[intent.intentId]
+      if (recorded.checksum !== intent.checksum) {
+        throw new CompanyWorkerIntentConflictError(
+          'Worker intent ID already has different authoritative content',
         )
       }
-      const sequence = state.lastSequence + 1
-      const event = this.createEvent(
-        this.draftFromIntent(intent),
-        nowMs,
-        sequence,
-      )
-      this.writeSequenceState({
-        schemaVersion: 1,
-        lastSequence: sequence,
-        lastHostEpoch: this.hostEpoch,
-        sourceIntents: {
-          ...state.sourceIntents,
-          [intent.intentId]: { checksum: intent.checksum, event },
-        },
-      })
-      this.project(event)
+      this.project(recorded.event)
       intentSpool.acknowledge(intent.intentId)
-      return event
+      return recorded.event
+    }
+    if (this.hostEpoch < state.lastHostEpoch) {
+      throw new CompanySequenceStoreError(
+        'Host epoch is older than the authoritative sequence state',
+      )
+    }
+    const sequence = state.lastSequence + 1
+    const event = this.createEvent(
+      this.draftFromIntent(intent),
+      nowMs,
+      sequence,
+    )
+    this.writeSequenceState({
+      schemaVersion: 1,
+      lastSequence: sequence,
+      lastHostEpoch: this.hostEpoch,
+      sourceIntents: {
+        ...state.sourceIntents,
+        [intent.intentId]: { checksum: intent.checksum, event },
+      },
     })
+    this.project(event)
+    intentSpool.acknowledge(intent.intentId)
+    return event
   }
 
   private withWriterAuthority<T>(nowMs: number, operation: () => T): T {
