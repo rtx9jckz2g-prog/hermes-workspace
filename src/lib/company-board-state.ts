@@ -17,17 +17,19 @@ export const COMPANY_TEAMS: Array<CompanyTeam> = [
       'company orchestration',
       'final review',
       'AI Board',
+      'AI Creator page operations',
       'publishing approval',
     ],
   },
   {
     id: 'mac-studio',
     label: 'Mac Studio Team',
-    roomLabel: 'Compute & Build Lab',
+    roomLabel: 'Compute & Trading Floor',
     pmWorkerId: 'mac-pm',
     homeNodeId: 'mac-studio',
     responsibilities: [
       'compute-heavy execution',
+      'stock trading and market analysis',
       'coding',
       'build and test',
       'local inference',
@@ -36,10 +38,11 @@ export const COMPANY_TEAMS: Array<CompanyTeam> = [
   {
     id: 'ice',
     label: 'Ice Team',
-    roomLabel: 'Page & Windows Ops',
+    roomLabel: 'Windows Trading Ops',
     pmWorkerId: 'ice',
     homeNodeId: 'ice',
     responsibilities: [
+      'stock trading and market monitoring',
       'AI Creator page operations',
       'OpenClaw workflows',
       'Windows QA',

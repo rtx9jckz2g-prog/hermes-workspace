@@ -85,17 +85,26 @@ const POSITIONS: Record<FleetNodeId, Array<{ x: number; y: number }>> = {
     { x: 465, y: 260 },
   ],
   'mac-studio': [
-    { x: 745, y: 185 },
-    { x: 850, y: 185 },
-    { x: 960, y: 235 },
-    { x: 745, y: 265 },
-    { x: 865, y: 265 },
+    { x: 420, y: 505 },
+    { x: 500, y: 505 },
+    { x: 580, y: 505 },
+    { x: 660, y: 505 },
+    { x: 740, y: 505 },
+    { x: 820, y: 505 },
+    { x: 420, y: 605 },
+    { x: 500, y: 605 },
+    { x: 580, y: 605 },
+    { x: 660, y: 605 },
+    { x: 740, y: 605 },
+    { x: 820, y: 605 },
   ],
   ice: [
-    { x: 500, y: 525 },
-    { x: 620, y: 525 },
-    { x: 745, y: 525 },
-    { x: 620, y: 610 },
+    { x: 735, y: 180 },
+    { x: 815, y: 180 },
+    { x: 895, y: 180 },
+    { x: 975, y: 180 },
+    { x: 775, y: 265 },
+    { x: 915, y: 265 },
   ],
 }
 
@@ -113,12 +122,12 @@ function targetFor(agent: FleetAgent, index: number): { x: number; y: number } {
         { x: 535, y: 356 },
       ],
       'mac-studio': [
-        { x: 770, y: 385 },
-        { x: 705, y: 356 },
-      ],
-      ice: [
         { x: 590, y: 404 },
         { x: 655, y: 404 },
+      ],
+      ice: [
+        { x: 770, y: 385 },
+        { x: 705, y: 356 },
       ],
     }
     return courtyard[agent.nodeId][index % courtyard[agent.nodeId].length]
@@ -271,14 +280,14 @@ export default function FleetGame({
           add(1086, 550, 'CAPABILITIES', '#6dcab2', 11, true)
 
           banner(210, 38, 350, 0x173b3d, 0x66d9d1)
-          banner(680, 38, 350, 0x17334a, 0x5ca8e8)
-          banner(350, 388, 540, 0x33204f, 0xc17cf0)
+          banner(680, 38, 350, 0x33204f, 0xc17cf0)
+          banner(350, 388, 540, 0x173c36, 0x60d192)
           addCentered(385, 52, 'MINI · PAGE OPS · COMPANY PM', '#fff2cf', 11)
-          addCentered(855, 52, 'MAC STUDIO · STOCK TRADING', '#e8f5ff', 11)
-          addCentered(620, 402, 'ICE · STOCK TRADING · WINDOWS', '#f3e6ff', 11)
+          addCentered(855, 52, 'ICE · WINDOWS · STOCK TRADING', '#f3e6ff', 11)
+          addCentered(620, 402, 'MAC STUDIO · COMPUTE + STOCK TRADING', '#e8fff1', 11)
           add(341, 148, 'CONTENT QUEUE', '#b9d8d4', 8)
-          add(818, 138, 'MARKET DESK', '#b9d8d4', 8)
-          add(578, 520, 'MARKET OPS', '#b9d8d4', 8)
+          add(818, 138, 'WINDOWS MARKET OPS', '#d9c8ef', 8)
+          add(578, 520, 'COMPUTE MARKET FLOOR', '#b9e5cf', 8)
         }
 
         updateFleet(next: FleetState) {
