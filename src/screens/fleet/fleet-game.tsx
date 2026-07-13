@@ -35,11 +35,20 @@ type AgentVisual = {
   sprite: Phaser.GameObjects.Sprite
   ring: Phaser.GameObjects.Arc
   name: Phaser.GameObjects.Text
+  taskBadge: Phaser.GameObjects.Text
   dot: Phaser.GameObjects.Arc
   activity: FleetAgentActivity
   nodeId: FleetNodeId
   texture: string
   reserveCharacterId?: ReserveCharacterId
+}
+
+function workstreamFor(agent: FleetAgent): string {
+  if (agent.id === 'mini') return 'PAGE OPS'
+  if (agent.nodeId === 'mac-studio') return 'STOCK TRADING'
+  if (agent.id === 'ice-page-ops') return 'PAGE OPS SUPPORT'
+  if (agent.nodeId === 'ice') return 'STOCK TRADING'
+  return agent.role.replaceAll('-', ' ').toUpperCase()
 }
 
 const GAME_WIDTH = 1240
@@ -264,12 +273,12 @@ export default function FleetGame({
           banner(210, 38, 350, 0x173b3d, 0x66d9d1)
           banner(680, 38, 350, 0x17334a, 0x5ca8e8)
           banner(350, 388, 540, 0x33204f, 0xc17cf0)
-          addCentered(385, 52, 'MINI · MACBOOK · REVIEW', '#fff2cf', 11)
-          addCentered(855, 52, 'MAC STUDIO · BUILD LAB', '#e8f5ff', 11)
-          addCentered(620, 402, 'ICE · WINDOWS · PAGE OPS', '#f3e6ff', 11)
-          add(341, 148, 'REVIEW BOARD', '#b9d8d4', 8)
-          add(818, 138, 'BUILD MATRIX', '#b9d8d4', 8)
-          add(578, 520, 'PAGE OPS', '#b9d8d4', 8)
+          addCentered(385, 52, 'MINI · PAGE OPS · COMPANY PM', '#fff2cf', 11)
+          addCentered(855, 52, 'MAC STUDIO · STOCK TRADING', '#e8f5ff', 11)
+          addCentered(620, 402, 'ICE · STOCK TRADING · WINDOWS', '#f3e6ff', 11)
+          add(341, 148, 'CONTENT QUEUE', '#b9d8d4', 8)
+          add(818, 138, 'MARKET DESK', '#b9d8d4', 8)
+          add(578, 520, 'MARKET OPS', '#b9d8d4', 8)
         }
 
         updateFleet(next: FleetState) {
@@ -467,6 +476,7 @@ export default function FleetGame({
           this.track(preview)
 
           const rows: Array<[string, string]> = [
+            ['JOB', workstreamFor(agent)],
             ['ROLE', agent.role],
             ['MACHINE', node?.label || agent.nodeId],
             ['RUNTIME', agent.runtime],
@@ -544,11 +554,17 @@ export default function FleetGame({
 
         private upsertAgent(agent: FleetAgent, index: number) {
           const target = targetFor(agent, index)
+          const taskTitle = agent.currentTaskId
+            ? this.fleet.tasks.find((task) => task.id === agent.currentTaskId)?.title ?? null
+            : null
           const existing = this.agentVisuals.get(agent.id)
           if (existing) {
             existing.activity = agent.activity
             existing.nodeId = agent.nodeId
             existing.dot.setFillStyle(ACTIVITY_COLORS[agent.activity])
+            existing.taskBadge
+              .setText(taskTitle ? displayName(taskTitle, 18) : '')
+              .setVisible(Boolean(taskTitle))
             this.tweens.killTweensOf(existing.container)
             this.tweens.add({
               targets: existing.container,
@@ -600,6 +616,17 @@ export default function FleetGame({
             .setOrigin(0.5)
             .setResolution(2)
             .setVisible(agent.id === this.selectedId)
+          const taskBadge = this.add
+            .text(0, -47, taskTitle ? displayName(taskTitle, 18) : '', {
+              fontFamily: 'monospace',
+              fontSize: '8px',
+              color: '#fff2cf',
+              backgroundColor: '#172733ee',
+              padding: { x: 4, y: 2 },
+            })
+            .setOrigin(0.5)
+            .setResolution(2)
+            .setVisible(Boolean(taskTitle))
           const dot = this.add.circle(
             22,
             -27,
@@ -608,7 +635,7 @@ export default function FleetGame({
           )
           dot.setStrokeStyle(2, 0x13202a)
           const container = this.add
-            .container(target.x, target.y, [shadow, ring, sprite, dot, name])
+            .container(target.x, target.y, [shadow, ring, sprite, dot, name, taskBadge])
             .setSize(66, 72)
             .setInteractive({ useHandCursor: true })
           container.on('pointerdown', () => onSelectRef.current(agent.id))
@@ -621,6 +648,7 @@ export default function FleetGame({
             sprite,
             ring,
             name,
+            taskBadge,
             dot,
             activity: agent.activity,
             nodeId: agent.nodeId,

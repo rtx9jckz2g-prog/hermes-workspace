@@ -4,14 +4,31 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowReloadHorizontalIcon } from '@hugeicons/core-free-icons'
 import type {
   FleetState,
+  FleetTaskStatus,
   MetricsSource,
   SwarmHealthSource,
   TaskSource,
 } from '@/lib/fleet-types'
-import type { CompanyBoardState } from '@/lib/company-board-types'
+import type {
+  CompanyBoardState,
+  CompanyTaskStatus,
+} from '@/lib/company-board-types'
 import { mergeFleetSources } from '@/lib/fleet-state'
 
 const FleetGame = lazy(() => import('./fleet-game'))
+
+function fleetTaskStatus(status: CompanyTaskStatus): FleetTaskStatus {
+  if (status === 'done' || status === 'approved') return 'done'
+  if (status === 'blocked' || status === 'failed') return 'blocked'
+  if (
+    status === 'review_requested' ||
+    status === 'pm_review' ||
+    status === 'mini_review'
+  ) return 'review'
+  if (status === 'queued') return 'backlog'
+  if (status === 'claimed' || status === 'planning') return 'todo'
+  return 'in_progress'
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: 'no-store' })
@@ -88,7 +105,20 @@ export function applyCompanyBoardRegistry(
     })
     return { ...node, agents: workers.length ? agents : node.agents }
   })
-  return { ...state, nodes }
+  const boardTaskIds = new Set(board.tasks.map((task) => task.id))
+  const tasks = [
+    ...state.tasks.filter((task) => !boardTaskIds.has(task.id)),
+    ...board.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      status: fleetTaskStatus(task.status),
+      assignee: task.assignedWorkerId,
+      createdBy: task.createdBy,
+      nodeId: task.executionNodeId,
+      updatedAt: task.updatedAt,
+    })),
+  ]
+  return { ...state, nodes, tasks }
 }
 
 export function FleetScreen() {

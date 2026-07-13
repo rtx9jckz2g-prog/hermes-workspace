@@ -70,15 +70,54 @@ describe('Company Board registry projection', () => {
           homeNodeId: 'mini',
           executionNodeId: 'mini',
           managerWorkerId: 'mini',
-          status: 'ready',
-          currentTaskId: null,
+          status: 'working',
+          currentTaskId: 'page-round',
           lastSeen: null,
           onboardingCertifiedAt: null,
         },
       ],
+      tasks: [
+        {
+          id: 'page-round',
+          rootTaskId: 'page-round',
+          parentTaskId: null,
+          level: 'worker',
+          source: 'recurring',
+          title: 'Prepare evening page post',
+          description: 'Recurring page operations round',
+          teamId: 'mini',
+          assignedWorkerId: 'builder-mini',
+          createdBy: 'mini',
+          originNodeId: 'mini',
+          homeNodeId: 'mini',
+          executionNodeId: 'mini',
+          runtime: 'Hermes',
+          model: null,
+          provider: null,
+          acceptanceCriteria: [],
+          status: 'working',
+          revision: 0,
+          reviewReason: null,
+          createdAt: '2026-07-12T00:00:00.000Z',
+          updatedAt: '2026-07-12T00:01:00.000Z',
+        },
+      ],
     } as never)
     expect(projected.nodes[0].agents).toMatchObject([
-      { id: 'builder-mini', role: 'developer', activity: 'idle' },
+      {
+        id: 'builder-mini',
+        role: 'developer',
+        activity: 'working',
+        currentTaskId: 'page-round',
+      },
+    ])
+    expect(projected.tasks).toMatchObject([
+      {
+        id: 'page-round',
+        title: 'Prepare evening page post',
+        status: 'in_progress',
+        assignee: 'builder-mini',
+      },
     ])
   })
 })
