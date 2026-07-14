@@ -20,6 +20,7 @@
     "test:fleet:e2e": "playwright test e2e/fleet-observatory.spec.ts",
     "test:fleet:standalone": "node scripts/fleet-e2e.mjs",
     "test:fleet:load": "node scripts/fleet-load-e2e.mjs",
+    "test:release-gates": "node --test scripts/tests/release-gates.test.mjs",
     "verify:fleet-assets": "node scripts/verify-fleet-assets.mjs",
     "verify:fleet-assets:technical": "node scripts/verify-fleet-assets.mjs --technical",
     "verify:bundle-budgets": "node scripts/verify-bundle-budgets.mjs",

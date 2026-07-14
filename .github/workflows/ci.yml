@@ -130,6 +130,7 @@ jobs:
           scripts/fleet-e2e.mjs
           scripts/fleet-load-e2e.mjs
           scripts/requirements-fleet-assets.txt
+          scripts/tests/release-gates.test.mjs
           scripts/tests/test_fleet_asset_builders.py
           scripts/verify-ai-office-baseline.mjs
           scripts/verify-bundle-budgets.mjs
@@ -172,6 +173,7 @@ jobs:
           scripts/verify-bundle-budgets.mjs
           scripts/verify-ai-office-baseline.mjs
           scripts/check-added-secrets.mjs
+          scripts/tests/release-gates.test.mjs
           vitest.ai-office.config.ts
 
       - name: AI Office typecheck
@@ -179,6 +181,9 @@ jobs:
 
       - name: Fleet runtime asset and technical provenance gate
         run: pnpm verify:fleet-assets:technical
+
+      - name: Release and security gate regression tests
+        run: pnpm test:release-gates
 
       - name: Added-line secret scan
         env:

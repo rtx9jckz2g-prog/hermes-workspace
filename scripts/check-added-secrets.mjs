@@ -42,28 +42,56 @@ const privateKeyHeader = new RegExp(
   `BEGIN (?:RSA |EC |OPENSSH )?PRIVATE${' '}KEY`,
 )
 const assignedSecret = new RegExp(
-  String.raw`(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{20,})`,
+  String.raw`(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s,;#]+))`,
   'i',
 )
+const secretLikeValue = /^[A-Za-z0-9_./+=-]{20,}$/
+const allowedPlaceholder = /^(?:\[(?:REDACTED|PLACEHOLDER)\]|<REDACTED>)$/i
+const environmentReference =
+  /^(?:process\.env|import\.meta\.env)\.[A-Za-z_][A-Za-z0-9_]*$/
 
 const findings = []
 for (const [index, line] of added.entries()) {
-  if (/\[(?:REDACTED|PLACEHOLDER)\]|example|fixture|dummy|pending/i.test(line)) continue
   if (privateKeyHeader.test(line) || serviceTokenPrefixes.test(line)) {
-    findings.push({ addedLine: index + 1, reason: 'private key or service-token pattern' })
+    findings.push({
+      addedLine: index + 1,
+      reason: 'private key or service-token pattern',
+    })
     continue
   }
   const assignment = line.match(assignedSecret)
-  if (assignment && !/process\.env|import\.meta\.env|String\.raw|RegExp/.test(line)) {
-    findings.push({ addedLine: index + 1, reason: 'literal secret-like assignment' })
+  const assignedValue = assignment
+    ?.slice(1)
+    .find((value) => value !== undefined)
+  if (
+    assignedValue &&
+    secretLikeValue.test(assignedValue) &&
+    !allowedPlaceholder.test(assignedValue) &&
+    !environmentReference.test(assignedValue)
+  ) {
+    findings.push({
+      addedLine: index + 1,
+      reason: 'literal secret-like assignment',
+    })
   }
 }
 
 if (findings.length) {
   console.error(
-    ['Added-line secret scan failed:', ...findings.map((finding) => `- added line ${finding.addedLine}: ${finding.reason}`)].join('\n'),
+    [
+      'Added-line secret scan failed:',
+      ...findings.map(
+        (finding) => `- added line ${finding.addedLine}: ${finding.reason}`,
+      ),
+    ].join('\n'),
   )
   process.exit(1)
 }
 
-console.log(JSON.stringify({ status: 'passed', base, addedLinesScanned: added.length }, null, 2))
+console.log(
+  JSON.stringify(
+    { status: 'passed', base, addedLinesScanned: added.length },
+    null,
+    2,
+  ),
+)
