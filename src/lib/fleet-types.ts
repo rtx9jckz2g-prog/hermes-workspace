@@ -66,6 +66,7 @@ export type FleetScheduler = {
   label: string
   status: FleetSchedulerStatus
   collectedAt: string
+  error?: string | null
   jobs: Array<FleetScheduledJob>
 }
 
@@ -84,6 +85,7 @@ export type FleetModelUsageLine = {
 export type FleetModelUsage = {
   status: 'ok' | 'unavailable' | 'error'
   collectedAt: string | null
+  error?: string | null
   windowDays: 30
   provenance: 'reported' | 'unavailable'
   sessions: number
@@ -165,6 +167,7 @@ export type FleetNodeSnapshot = Partial<
 }
 
 export type SwarmHealthSource = {
+  checkedAt?: number
   workers?: Array<{
     workerId: string
     displayName?: string
@@ -177,6 +180,7 @@ export type SwarmHealthSource = {
 }
 
 export type TaskSource = {
+  checkedAt?: number
   tasks?: Array<{
     id: string
     title: string

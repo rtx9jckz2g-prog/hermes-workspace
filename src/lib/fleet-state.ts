@@ -1,6 +1,5 @@
 import type {
   FleetAgent,
-  FleetAgentActivity,
   FleetLineageEdge,
   FleetModelUsage,
   FleetNode,
@@ -19,10 +18,14 @@ const ONLINE_WINDOW_MS = 2 * 60 * 1000
 const STALE_WINDOW_MS = 24 * 60 * 60 * 1000
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000
 
-function unavailableModelUsage(): FleetModelUsage {
+function unavailableModelUsage(
+  source?: FleetModelUsage,
+  error = 'Usage source unavailable',
+): FleetModelUsage {
   return {
     status: 'unavailable',
-    collectedAt: null,
+    collectedAt: source?.collectedAt ?? null,
+    error: source?.error ?? error,
     windowDays: 30,
     provenance: 'unavailable',
     sessions: 0,
@@ -41,15 +44,17 @@ export function projectLiveModelUsage(
   presence: FleetPresence,
   now = Date.now(),
 ): FleetModelUsage {
-  if (!usage?.collectedAt || presence !== 'online')
-    return unavailableModelUsage()
+  if (!usage?.collectedAt)
+    return unavailableModelUsage(usage, 'Usage timestamp not reported')
+  if (presence !== 'online')
+    return unavailableModelUsage(usage, `Node presence is ${presence}`)
   const collectedAt = Date.parse(usage.collectedAt)
-  if (
-    !Number.isFinite(collectedAt) ||
-    collectedAt > now + MAX_FUTURE_SKEW_MS ||
-    now - collectedAt > ONLINE_WINDOW_MS
-  )
-    return unavailableModelUsage()
+  if (!Number.isFinite(collectedAt))
+    return unavailableModelUsage(usage, 'Usage timestamp is invalid')
+  if (collectedAt > now + MAX_FUTURE_SKEW_MS)
+    return unavailableModelUsage(usage, 'Usage timestamp is future-skewed')
+  if (now - collectedAt > ONLINE_WINDOW_MS)
+    return unavailableModelUsage(usage, 'Usage snapshot is stale')
   return usage
 }
 
@@ -218,8 +223,9 @@ export function presenceFromLastSeen(
 function normalizeAgent(
   nodeId: FleetNodeId,
   agent: Partial<FleetAgent> & Pick<FleetAgent, 'id' | 'label'>,
-  presence: FleetPresence,
+  now: number,
 ): FleetAgent {
+  const presence = presenceFromLastSeen(agent.lastSeen, now)
   const activity =
     presence === 'online'
       ? (agent.activity ?? 'idle')
@@ -227,7 +233,9 @@ function normalizeAgent(
         ? agent.activity === 'working'
           ? 'idle'
           : (agent.activity ?? 'idle')
-        : 'offline'
+        : presence === 'offline'
+          ? 'offline'
+          : 'unknown'
   return {
     id: agent.id,
     label: agent.label,
@@ -265,14 +273,12 @@ export function applyNodeSnapshot(
   }
   const presence = presenceFromLastSeen(snapshot.lastSeen, now)
   const agents: Array<FleetAgent> = snapshot.agents?.length
-    ? snapshot.agents.map((agent) =>
-        normalizeAgent(manifest.id, agent, presence),
-      )
+    ? snapshot.agents.map((agent) => normalizeAgent(manifest.id, agent, now))
     : manifest.agents.map(
         (agent): FleetAgent => ({
           ...agent,
-          activity: presence === 'online' ? 'idle' : 'offline',
-          lastSeen: snapshot.lastSeen,
+          activity: 'unknown',
+          lastSeen: null,
         }),
       )
   return {
@@ -316,17 +322,6 @@ export function isTerminalFleetTaskStatus(status: FleetTaskStatus): boolean {
     status === 'failed' ||
     status === 'cancelled'
   )
-}
-
-function activityForStatus(
-  status: FleetTaskStatus,
-  role: string,
-): FleetAgentActivity {
-  if (status === 'blocked') return 'blocked'
-  if (status === 'review') return 'reviewing'
-  if (status === 'in_progress') return 'working'
-  if (/review|qa/i.test(role)) return 'reviewing'
-  return 'idle'
 }
 
 function inferNodeId(agentId: string | null): FleetNodeId | null {
@@ -374,9 +369,8 @@ export function mergeFleetSources(
     }
   }
 
-  const localAgents: Array<FleetAgent> = [
-    ...DEFAULT_AGENTS.mini,
-    ...(swarm?.workers ?? []).map((worker) => {
+  const configuredLocalAgents: Array<FleetAgent> = (swarm?.workers ?? []).map(
+    (worker) => {
       const task = taskByAssignee.get(worker.workerId) ?? null
       return {
         id: worker.workerId,
@@ -386,21 +380,46 @@ export function mergeFleetSources(
         model: worker.model || 'Unknown model',
         provider: worker.provider || 'unknown',
         nodeId: 'mini' as const,
-        activity: task
-          ? activityForStatus(task.status, worker.role || '')
-          : 'idle',
+        activity: 'unknown',
         currentTaskId: task?.id ?? null,
         capabilities: worker.capabilities ?? [],
         lastSeen: null,
       }
-    }),
-  ]
-  const uniqueLocalAgents = Array.from(
-    new Map(localAgents.map((agent) => [agent.id, agent])).values(),
+    },
   )
 
   const nodes = base.nodes.map((node) => {
     if (node.id !== 'mini') return node
+    const localAgents = new Map(node.agents.map((agent) => [agent.id, agent]))
+    for (const manifestAgent of DEFAULT_AGENTS.mini) {
+      if (!localAgents.has(manifestAgent.id)) {
+        localAgents.set(manifestAgent.id, {
+          ...manifestAgent,
+          activity: 'unknown',
+        })
+      }
+    }
+    for (const configured of configuredLocalAgents) {
+      const runtime = localAgents.get(configured.id)
+      localAgents.set(
+        configured.id,
+        runtime
+          ? {
+              ...runtime,
+              label: configured.label,
+              role: configured.role,
+              model: configured.model,
+              provider: configured.provider,
+              capabilities: configured.capabilities.length
+                ? configured.capabilities
+                : runtime.capabilities,
+              activity: runtime.activity,
+              currentTaskId: runtime.currentTaskId ?? configured.currentTaskId,
+              lastSeen: runtime.lastSeen,
+            }
+          : configured,
+      )
+    }
     const checkedAt = metrics?.checkedAt
     const checkedAtMs =
       typeof checkedAt === 'number' && Number.isFinite(checkedAt)
@@ -430,7 +449,7 @@ export function mergeFleetSources(
           ? clampPercent(metrics.disk.usedPercent)
           : node.metrics.diskPercent,
       },
-      agents: uniqueLocalAgents,
+      agents: Array.from(localAgents.values()),
     }
   })
 

@@ -52,20 +52,26 @@ describe('fleet state', () => {
       projectLiveModelUsage(usage('2026-07-10T11:59:30Z'), 'online', now)
         .status,
     ).toBe('ok')
-    for (const projected of [
+    const projected = [
       projectLiveModelUsage(usage('2026-07-10T11:57:00Z'), 'stale', now),
       projectLiveModelUsage(usage('2026-07-09T11:00:00Z'), 'offline', now),
       projectLiveModelUsage(usage('2026-07-10T12:06:00Z'), 'online', now),
-    ]) {
-      expect(projected).toMatchObject({
+    ]
+    for (const item of projected) {
+      expect(item).toMatchObject({
         status: 'unavailable',
-        collectedAt: null,
         provenance: 'unavailable',
         sessions: 0,
         inputTokens: 0,
         models: [],
       })
+      expect(item.error).toEqual(expect.any(String))
     }
+    expect(projected.map((item) => item.collectedAt)).toEqual([
+      '2026-07-10T11:57:00Z',
+      '2026-07-09T11:00:00Z',
+      '2026-07-10T12:06:00Z',
+    ])
   })
 
   it('keeps manifest agents visible but offline when no remote snapshot exists', () => {
@@ -82,7 +88,63 @@ describe('fleet state', () => {
     )
   })
 
-  it('maps live tasks onto local workers and records assignment lineage', () => {
+  it('does not turn a fresh node observation into worker heartbeats', () => {
+    const now = Date.parse('2026-07-10T12:00:00Z')
+    const mac = FLEET_NODE_MANIFEST.find((node) => node.id === 'mac-studio')!
+    const result = applyNodeSnapshot(
+      mac,
+      {
+        schemaVersion: 1,
+        id: 'mac-studio',
+        collectedAt: '2026-07-10T11:59:30Z',
+        lastSeen: '2026-07-10T11:59:30Z',
+      },
+      now,
+    )
+
+    expect(result.presence).toBe('online')
+    expect(result.agents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'mac-pm',
+          activity: 'unknown',
+          lastSeen: null,
+        }),
+      ]),
+    )
+    expect(result.agents.every((agent) => agent.lastSeen === null)).toBe(true)
+  })
+
+  it('keeps a stale individual worker stale when its node is fresh', () => {
+    const now = Date.parse('2026-07-10T12:00:00Z')
+    const mac = FLEET_NODE_MANIFEST.find((node) => node.id === 'mac-studio')!
+    const result = applyNodeSnapshot(
+      mac,
+      {
+        schemaVersion: 1,
+        id: 'mac-studio',
+        collectedAt: '2026-07-10T11:59:30Z',
+        lastSeen: '2026-07-10T11:59:30Z',
+        agents: [
+          {
+            ...mac.agents.find((agent) => agent.id === 'codex-mac')!,
+            activity: 'working',
+            lastSeen: '2026-07-10T08:00:00Z',
+          },
+        ],
+      },
+      now,
+    )
+
+    expect(result.presence).toBe('online')
+    expect(result.agents[0]).toMatchObject({
+      id: 'codex-mac',
+      activity: 'idle',
+      lastSeen: '2026-07-10T08:00:00Z',
+    })
+  })
+
+  it('maps task assignment without inventing worker liveness', () => {
     const result = mergeFleetSources(
       baseState(),
       {
@@ -119,7 +181,7 @@ describe('fleet state', () => {
     const mini = result.nodes.find((node) => node.id === 'mini')!
     const builder = mini.agents.find((agent) => agent.id === 'builder')!
     expect(mini.presence).toBe('unknown')
-    expect(builder.activity).toBe('working')
+    expect(builder.activity).toBe('unknown')
     expect(builder.currentTaskId).toBe('task-1')
     expect(mini.metrics.memoryPercent).toBe(44)
     expect(result.lineage).toEqual([
@@ -129,6 +191,47 @@ describe('fleet state', () => {
         toAgentId: 'builder',
       }),
     ])
+  })
+
+  it('keeps runtime activity authoritative when configuration enriches the same worker', () => {
+    const source = baseState()
+    const mini = source.nodes.find((node) => node.id === 'mini')!
+    mini.agents = [
+      {
+        ...mini.agents[0],
+        id: 'builder',
+        label: 'Runtime Builder',
+        activity: 'unknown',
+        lastSeen: null,
+      },
+    ]
+    const result = mergeFleetSources(
+      source,
+      { workers: [{ workerId: 'builder', humanLabel: 'Configured Builder' }] },
+      {
+        tasks: [
+          {
+            id: 'task-1',
+            title: 'Assigned without heartbeat',
+            column: 'in_progress',
+            assignee: 'builder',
+            created_by: 'mini',
+            updated_at: '2026-07-10T12:00:00Z',
+          },
+        ],
+      },
+      null,
+    )
+
+    const builder = result.nodes
+      .find((node) => node.id === 'mini')!
+      .agents.find((agent) => agent.id === 'builder')!
+    expect(builder).toMatchObject({
+      label: 'Configured Builder',
+      activity: 'unknown',
+      currentTaskId: 'task-1',
+      lastSeen: null,
+    })
   })
 
   it('keeps failed and cancelled tasks terminal instead of assigning active work', () => {
@@ -172,7 +275,7 @@ describe('fleet state', () => {
     const builder = result.nodes
       .find((node) => node.id === 'mini')!
       .agents.find((agent) => agent.id === 'builder')!
-    expect(builder).toMatchObject({ activity: 'idle', currentTaskId: null })
+    expect(builder).toMatchObject({ activity: 'unknown', currentTaskId: null })
   })
 
   it('selects the freshest active task independently of API array order', () => {

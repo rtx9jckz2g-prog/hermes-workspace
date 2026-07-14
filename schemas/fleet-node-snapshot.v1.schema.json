@@ -89,6 +89,7 @@
           "label": { "type": "string", "minLength": 1, "maxLength": 80 },
           "status": { "enum": ["ok", "unavailable", "error"] },
           "collectedAt": { "type": "string", "format": "date-time" },
+          "error": { "type": ["string", "null"], "maxLength": 160 },
           "jobs": {
             "type": "array",
             "maxItems": 128,
@@ -96,23 +97,49 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "id", "name", "teamId", "scheduler", "schedule", "enabled",
-                "state", "lastRunAt", "nextRunAt", "lastStatus"
+                "id",
+                "name",
+                "teamId",
+                "scheduler",
+                "schedule",
+                "enabled",
+                "state",
+                "lastRunAt",
+                "nextRunAt",
+                "lastStatus"
               ],
               "properties": {
                 "id": { "type": "string", "minLength": 1, "maxLength": 128 },
                 "name": { "type": "string", "minLength": 1, "maxLength": 120 },
                 "teamId": { "enum": ["mini", "mac-studio", "ice"] },
                 "scheduler": {
-                  "enum": ["hermes-cron", "openclaw-cron", "windows-task-scheduler"]
+                  "enum": [
+                    "hermes-cron",
+                    "openclaw-cron",
+                    "windows-task-scheduler"
+                  ]
                 },
                 "schedule": { "type": "string", "maxLength": 120 },
                 "enabled": { "type": "boolean" },
                 "state": { "type": "string", "maxLength": 40 },
-                "lastRunAt": { "type": ["string", "null"], "format": "date-time" },
-                "nextRunAt": { "type": ["string", "null"], "format": "date-time" },
+                "lastRunAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                },
+                "nextRunAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                },
                 "lastStatus": {
-                  "enum": ["ok", "error", "running", "scheduled", "paused", "never", "unknown"]
+                  "enum": [
+                    "ok",
+                    "error",
+                    "running",
+                    "scheduled",
+                    "paused",
+                    "never",
+                    "unknown"
+                  ]
                 }
               }
             }
@@ -124,22 +151,60 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "status", "collectedAt", "windowDays", "provenance", "sessions",
-        "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens",
-        "reasoningTokens", "apiCalls", "models"
+        "status",
+        "collectedAt",
+        "windowDays",
+        "provenance",
+        "sessions",
+        "inputTokens",
+        "outputTokens",
+        "cacheReadTokens",
+        "cacheWriteTokens",
+        "reasoningTokens",
+        "apiCalls",
+        "models"
       ],
       "properties": {
         "status": { "enum": ["ok", "unavailable", "error"] },
         "collectedAt": { "type": ["string", "null"], "format": "date-time" },
+        "error": { "type": ["string", "null"], "maxLength": 160 },
         "windowDays": { "const": 30 },
         "provenance": { "enum": ["reported", "unavailable"] },
-        "sessions": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "inputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "outputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "cacheReadTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "cacheWriteTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "reasoningTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-        "apiCalls": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+        "sessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "cacheReadTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "cacheWriteTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "reasoningTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
+        "apiCalls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000000
+        },
         "models": {
           "type": "array",
           "maxItems": 8,
@@ -147,8 +212,15 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "model", "provider", "sessions", "inputTokens", "outputTokens",
-              "cacheReadTokens", "cacheWriteTokens", "reasoningTokens", "apiCalls"
+              "model",
+              "provider",
+              "sessions",
+              "inputTokens",
+              "outputTokens",
+              "cacheReadTokens",
+              "cacheWriteTokens",
+              "reasoningTokens",
+              "apiCalls"
             ],
             "properties": {
               "model": {
@@ -159,17 +231,58 @@
               },
               "provider": {
                 "enum": [
-                  "anthropic", "codex", "custom", "gemini", "google", "kimi", "local", "minimax",
-                  "openai", "openai-codex", "openrouter", "other", "tokenrouter", "unknown", "zai"
+                  "anthropic",
+                  "codex",
+                  "custom",
+                  "gemini",
+                  "google",
+                  "kimi",
+                  "local",
+                  "minimax",
+                  "openai",
+                  "openai-codex",
+                  "openrouter",
+                  "other",
+                  "tokenrouter",
+                  "unknown",
+                  "zai"
                 ]
               },
-              "sessions": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "inputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "outputTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "cacheReadTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "cacheWriteTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "reasoningTokens": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
-              "apiCalls": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 }
+              "sessions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "inputTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "outputTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "cacheReadTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "cacheWriteTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "reasoningTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              },
+              "apiCalls": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000000
+              }
             }
           }
         }

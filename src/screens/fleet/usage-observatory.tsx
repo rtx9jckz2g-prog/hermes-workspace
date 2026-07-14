@@ -1,3 +1,5 @@
+import { classifyFleetSource, formatSourceAge } from './fleet-view-model'
+import type { FleetSourceObservation } from './fleet-view-model'
 import type { FleetState } from '@/lib/fleet-types'
 import type { ProviderUsageResponse } from '@/lib/provider-usage-types'
 
@@ -7,14 +9,63 @@ const compact = (value: number) =>
     maximumFractionDigits: 1,
   }).format(value)
 
+function sourceTone(status: FleetSourceObservation['status']) {
+  return status === 'live'
+    ? 'border-emerald-400/30 text-emerald-100'
+    : 'border-amber-400/30 text-amber-100'
+}
+
+function sourceDescription(
+  label: string,
+  source: FleetSourceObservation,
+): string {
+  return `${label} · ${source.status} · ${formatSourceAge(source.ageMs)}${source.timestamp ? ` · ${source.timestamp}` : ''}${source.error ? ` · ${source.error}` : ''}`
+}
+
 export function UsageObservatory({
   state,
   providerUsage,
+  now = Date.now(),
 }: {
   state: FleetState
   providerUsage: ProviderUsageResponse | null
+  now?: number
 }) {
-  const unavailable = state.nodes.filter((node) => node.usage.status !== 'ok')
+  const usageSources = new Map(
+    state.nodes.map((node) => [
+      node.id,
+      classifyFleetSource(
+        {
+          available: node.usage.status === 'ok',
+          timestamp: node.usage.collectedAt,
+          error:
+            node.usage.error ??
+            (node.usage.status === 'error'
+              ? 'Usage collector reported an error'
+              : node.usage.status === 'unavailable'
+                ? 'Usage source unavailable'
+                : null),
+        },
+        now,
+      ),
+    ]),
+  )
+  const unavailable = state.nodes.filter(
+    (node) => usageSources.get(node.id)?.status === 'unavailable',
+  )
+  const stale = state.nodes.filter(
+    (node) => usageSources.get(node.id)?.status === 'stale',
+  )
+  const providerSource = classifyFleetSource(
+    {
+      available: providerUsage?.ok === true,
+      timestamp: providerUsage?.updatedAt ?? null,
+      error:
+        providerUsage?.error ??
+        (providerUsage ? 'Provider usage source unavailable' : 'Not reported'),
+    },
+    now,
+  )
   const codex =
     providerUsage?.providers.find(
       (provider) => provider.provider === 'codex',
@@ -40,11 +91,13 @@ export function UsageObservatory({
         </div>
         <span
           role="status"
-          className={`rounded-lg border px-3 py-2 font-semibold ${unavailable.length ? 'border-amber-400/35 bg-amber-400/10 text-amber-100' : 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100'}`}
+          className={`rounded-lg border px-3 py-2 font-semibold ${unavailable.length || stale.length ? 'border-amber-400/35 bg-amber-400/10 text-amber-100' : 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100'}`}
         >
           {unavailable.length
             ? `${unavailable.length} usage source unavailable`
-            : 'All usage sources reporting'}
+            : stale.length
+              ? `${stale.length} usage source stale`
+              : 'All usage sources live'}
         </span>
       </div>
       {unavailable.length > 0 && (
@@ -53,9 +106,16 @@ export function UsageObservatory({
           No values are estimated.
         </p>
       )}
+      {stale.length > 0 && (
+        <p className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/5 p-3 text-xs text-amber-100">
+          Stale: {stale.map((node) => node.shortLabel).join(', ')}. Values are
+          last-known and are not presented as current.
+        </p>
+      )}
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {state.nodes.map((node) => {
           const usage = node.usage
+          const source = usageSources.get(node.id)!
           const total =
             usage.inputTokens + usage.outputTokens + usage.reasoningTokens
           return (
@@ -73,11 +133,14 @@ export function UsageObservatory({
                   </p>
                 </div>
                 <span
-                  className={`rounded border px-2 py-1 text-xs uppercase ${usage.status === 'ok' ? 'border-emerald-400/30 text-emerald-100' : 'border-amber-400/30 text-amber-100'}`}
+                  className={`rounded border px-2 py-1 text-xs uppercase ${sourceTone(source.status)}`}
                 >
-                  {usage.status}
+                  {source.status}
                 </span>
               </div>
+              <p className="mt-2 text-xs text-slate-300">
+                {sourceDescription('usage source', source)}
+              </p>
               {usage.status === 'ok' ? (
                 <>
                   <p className="mt-3 text-xs font-medium tracking-wide text-slate-400">
@@ -132,6 +195,9 @@ export function UsageObservatory({
             {codex?.plan ?? codex?.status ?? 'unavailable'}
           </span>
         </div>
+        <p className={`mt-2 text-xs ${sourceTone(providerSource.status)}`}>
+          {sourceDescription('provider usage', providerSource)}
+        </p>
         {quota.length ? (
           <div className="mt-3 grid gap-2 md:grid-cols-3">
             {quota.map((line) => {

@@ -173,6 +173,24 @@ class FleetNodeCollectorTest(unittest.TestCase):
         self.assertNotIn("SECRET", serialized)
         self.assertNotIn("system_prompt", serialized)
 
+    def test_degraded_sources_include_secret_safe_error_identity(self):
+        scheduler = collector._scheduler(
+            "hermes-cron",
+            "Hermes Cron",
+            "error",
+            "2026-07-13T12:00:00Z",
+            [],
+            "Hermes cron payload invalid",
+        )
+        usage = collector._usage_unavailable(
+            "2026-07-13T12:00:00Z",
+            "error",
+            "Hermes usage ledger schema incomplete",
+        )
+
+        self.assertEqual(scheduler["error"], "Hermes cron payload invalid")
+        self.assertEqual(usage["error"], "Hermes usage ledger schema incomplete")
+
     def test_generated_snapshot_keys_are_declared_by_published_schema(self):
         schema_path = MODULE_PATH.parents[1] / "schemas" / "fleet-node-snapshot.v1.schema.json"
         schema = json.loads(schema_path.read_text())

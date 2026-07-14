@@ -4,10 +4,13 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowReloadHorizontalIcon } from '@hugeicons/core-free-icons'
 import { FleetCommandStrip } from './fleet-command-strip'
 import { enterFleetFullscreen } from './fleet-fullscreen'
-import { buildFleetViewModel } from './fleet-view-model'
+import { buildFleetViewModel, formatSourceAge } from './fleet-view-model'
 import { SchedulerObservatory } from './scheduler-observatory'
 import { UsageObservatory } from './usage-observatory'
-import type { FleetRuntimeSourceAvailability } from './fleet-view-model'
+import type {
+  FleetRuntimeSourceAvailability,
+  FleetSourceEvidenceMap,
+} from './fleet-view-model'
 import type { ProviderUsageResponse } from '@/lib/provider-usage-types'
 import type {
   CompanyBoardState,
@@ -55,16 +58,30 @@ async function fetchJson<T>(url: string): Promise<T> {
 async function fetchOptionalJson<T>(
   url: string,
   fallback: T,
-): Promise<{ data: T; available: boolean }> {
+): Promise<{ data: T; available: boolean; error: string | null }> {
   try {
     const response = await fetch(url, {
       cache: 'no-store',
       signal: AbortSignal.timeout(3_000),
     })
-    if (!response.ok) return { data: fallback, available: false }
-    return { data: (await response.json()) as T, available: true }
-  } catch {
-    return { data: fallback, available: false }
+    if (!response.ok) {
+      return {
+        data: fallback,
+        available: false,
+        error: `${url} returned ${response.status}`,
+      }
+    }
+    return {
+      data: (await response.json()) as T,
+      available: true,
+      error: null,
+    }
+  } catch (error) {
+    return {
+      data: fallback,
+      available: false,
+      error: error instanceof Error ? error.message : String(error),
+    }
   }
 }
 
@@ -125,17 +142,18 @@ export async function fetchFleetSources(): Promise<{
   board: CompanyBoardState
   boardAvailable: boolean
   sourceAvailability: FleetRuntimeSourceAvailability
+  sourceEvidence: FleetSourceEvidenceMap
 }> {
   const [base, boardResult, swarmResult, taskResult, metricsResult] =
     await Promise.all([
-    fetchJson<FleetState>('/api/fleet-state'),
-    fetchOptionalJson<CompanyBoardState | null>(
-      '/api/company-board-state',
-      null,
-    ),
-    fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
-    fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
-    fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
+      fetchJson<FleetState>('/api/fleet-state'),
+      fetchOptionalJson<CompanyBoardState | null>(
+        '/api/company-board-state',
+        null,
+      ),
+      fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
+      fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
+      fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
     ])
   return {
     base,
@@ -148,6 +166,29 @@ export async function fetchFleetSources(): Promise<{
       swarm: swarmResult.available,
       tasks: taskResult.available,
       metrics: metricsResult.available,
+    },
+    sourceEvidence: {
+      fleet: { available: true, timestamp: base.generatedAt, error: null },
+      board: {
+        available: boardResult.available && boardResult.data !== null,
+        timestamp: boardResult.data?.generatedAt ?? null,
+        error: boardResult.error,
+      },
+      swarm: {
+        available: swarmResult.available,
+        timestamp: swarmResult.data.checkedAt ?? null,
+        error: swarmResult.error,
+      },
+      tasks: {
+        available: taskResult.available,
+        timestamp: taskResult.data.checkedAt ?? null,
+        error: taskResult.error,
+      },
+      metrics: {
+        available: metricsResult.available,
+        timestamp: metricsResult.data.checkedAt ?? null,
+        error: metricsResult.error,
+      },
     },
   }
 }
@@ -180,18 +221,18 @@ export function applyCompanyBoardRegistry(
           : !workerHeartbeatFresh && !runtimeHeartbeatFresh
             ? ('unknown' as const)
             : workerHeartbeatFresh && worker.status === 'working'
-            ? ('working' as const)
-            : workerHeartbeatFresh && worker.status === 'reviewing'
-              ? ('reviewing' as const)
-              : workerHeartbeatFresh && worker.status === 'blocked'
-                ? ('blocked' as const)
-                : workerHeartbeatFresh && worker.status === 'resting'
-                  ? ('resting' as const)
-                  : workerHeartbeatFresh && worker.status === 'offline'
-                    ? ('offline' as const)
-                    : runtimeHeartbeatFresh
-                      ? (current?.activity ?? ('unknown' as const))
-                      : ('idle' as const)
+              ? ('working' as const)
+              : workerHeartbeatFresh && worker.status === 'reviewing'
+                ? ('reviewing' as const)
+                : workerHeartbeatFresh && worker.status === 'blocked'
+                  ? ('blocked' as const)
+                  : workerHeartbeatFresh && worker.status === 'resting'
+                    ? ('resting' as const)
+                    : workerHeartbeatFresh && worker.status === 'offline'
+                      ? ('offline' as const)
+                      : runtimeHeartbeatFresh
+                        ? (current?.activity ?? ('unknown' as const))
+                        : ('idle' as const)
       return {
         id: worker.id,
         label: worker.label,
@@ -305,11 +346,7 @@ export function FleetScreen() {
 
   useEffect(() => {
     if (!state) return
-    const next = reconcileFleetSelection(
-      state,
-      selectedNodeId,
-      selectedAgentId,
-    )
+    const next = reconcileFleetSelection(state, selectedNodeId, selectedAgentId)
     if (next.selectedNodeId !== selectedNodeId)
       setSelectedNodeId(next.selectedNodeId)
     if (next.selectedAgentId !== selectedAgentId)
@@ -342,7 +379,11 @@ export function FleetScreen() {
 
   if (!state || !query.data) {
     return (
-      <div role="status" aria-live="polite" className="flex h-full items-center justify-center bg-[#101c26] text-sm text-slate-400">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex h-full items-center justify-center bg-[#101c26] text-sm text-slate-400"
+      >
         Loading pixel office…
       </div>
     )
@@ -352,8 +393,8 @@ export function FleetScreen() {
   const viewModel = buildFleetViewModel(
     state,
     data.board,
-    Date.parse(state.generatedAt),
-    data.sourceAvailability,
+    Date.now(),
+    data.sourceEvidence,
   )
   const handleSelectNode = (nodeId: FleetNodeId) => {
     setSelectedNodeId(nodeId)
@@ -393,8 +434,21 @@ export function FleetScreen() {
 
         <section
           aria-label="Fleet source health"
-          className="mt-2 grid gap-2 rounded-xl border border-white/10 bg-[#192b36] p-3 text-xs sm:grid-cols-3"
+          className="mt-2 grid gap-2 rounded-xl border border-white/10 bg-[#192b36] p-3 text-xs sm:grid-cols-2 xl:grid-cols-5"
         >
+          {Object.entries(viewModel.sources).map(([name, source]) => (
+            <p
+              key={name}
+              className={
+                source.status === 'live' ? 'text-emerald-100' : 'text-amber-100'
+              }
+            >
+              <span className="font-semibold capitalize">{name}:</span>{' '}
+              {source.status} · {formatSourceAge(source.ageMs)}
+              {source.timestamp ? ` · ${source.timestamp}` : ''}
+              {source.error ? ` · ${source.error}` : ''}
+            </p>
+          ))}
           {viewModel.nodes.map((node) => (
             <p
               key={node.id}
@@ -404,11 +458,14 @@ export function FleetScreen() {
                   : 'text-amber-100'
               }
             >
-              <span className="font-semibold">{node.shortLabel}:</span>{' '}
-              {node.sourceHealth} source · heartbeat {node.freshness} ·{' '}
+              <span className="font-semibold">{node.shortLabel} node:</span>{' '}
+              {node.sourceHealth} · node observation {node.freshness} ·{' '}
               {node.presence}
               {node.unavailableSources.length
                 ? ` · unavailable ${node.unavailableSources.join(', ')}`
+                : ''}
+              {node.staleSources.length
+                ? ` · stale ${node.staleSources.join(', ')}`
                 : ''}
             </p>
           ))}
@@ -420,8 +477,14 @@ export function FleetScreen() {
           aria-label="Pixel Office campus"
           className={`relative mt-2 h-fit min-h-[420px] min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101c26] shadow-[0_24px_80px_rgba(0,0,0,0.4)] ${campusMode ? 'block' : 'hidden sm:block'}`}
         >
-          <p aria-live="polite" className="relative z-10 mx-2 mt-14 rounded border border-cyan-300/20 bg-[#132634]/90 px-3 py-2 text-xs text-cyan-50 sm:hidden">
-            Room tabs reposition this campus. Showing {state.nodes.find((node) => node.id === selectedNodeId)?.shortLabel ?? selectedNodeId}.
+          <p
+            aria-live="polite"
+            className="relative z-10 mx-2 mt-14 rounded border border-cyan-300/20 bg-[#132634]/90 px-3 py-2 text-xs text-cyan-50 sm:hidden"
+          >
+            Room tabs reposition this campus. Showing{' '}
+            {state.nodes.find((node) => node.id === selectedNodeId)
+              ?.shortLabel ?? selectedNodeId}
+            .
           </p>
           {(desktopViewport || campusMode) && (
             <Suspense
@@ -452,7 +515,9 @@ export function FleetScreen() {
             <HugeiconsIcon
               icon={ArrowReloadHorizontalIcon}
               size={13}
-              className={query.isFetching && !reducedMotion ? 'animate-spin' : ''}
+              className={
+                query.isFetching && !reducedMotion ? 'animate-spin' : ''
+              }
             />
             {data.board.writeEnabled ? 'WRITES ENABLED' : 'READ ONLY'} · 30s
           </button>
@@ -464,13 +529,17 @@ export function FleetScreen() {
         >
           <p
             className={
-              data.boardAvailable ? 'text-emerald-100' : 'text-amber-100'
+              viewModel.sources.board.status === 'live'
+                ? 'text-emerald-100'
+                : 'text-amber-100'
             }
           >
             <span className="font-semibold">Board source:</span>{' '}
-            {data.boardAvailable
-              ? 'available'
-              : 'unavailable — node truth only'}
+            {viewModel.sources.board.status} ·{' '}
+            {formatSourceAge(viewModel.sources.board.ageMs)}
+            {viewModel.sources.board.error
+              ? ` · ${viewModel.sources.board.error}`
+              : ''}
           </p>
           <p>
             <span className="font-semibold text-[#f8ebc9]">Registry:</span>{' '}

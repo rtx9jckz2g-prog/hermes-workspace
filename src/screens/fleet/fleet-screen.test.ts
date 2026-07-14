@@ -4,6 +4,7 @@ import {
   fetchFleetSources,
   reconcileFleetSelection,
 } from './fleet-screen'
+import { mergeFleetSources } from '@/lib/fleet-state'
 
 const base = {
   generatedAt: '2026-07-12T00:00:00.000Z',
@@ -129,6 +130,72 @@ describe('Company Board registry projection', () => {
     ])
   })
 
+  it('preserves runtime-only Mini workers through the complete merge pipeline', () => {
+    const runtimeOnly = {
+      id: 'runtime-only',
+      label: 'Observed Runtime Worker',
+      role: 'Developer',
+      runtime: 'Hermes worker',
+      model: 'gpt-5.6-sol',
+      provider: 'openai-codex',
+      nodeId: 'mini',
+      activity: 'working',
+      currentTaskId: 'runtime-task',
+      capabilities: ['code'],
+      lastSeen: '2026-07-12T00:00:00.000Z',
+    }
+    const source = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: '2026-07-12T00:00:00.000Z',
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          schedulers: [],
+          usage: {
+            status: 'unavailable',
+            collectedAt: null,
+            windowDays: 30,
+            provenance: 'unavailable',
+            sessions: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            reasoningTokens: 0,
+            apiCalls: 0,
+            models: [],
+          },
+          agents: [runtimeOnly],
+        },
+      ],
+    }
+
+    const merged = mergeFleetSources(
+      source as never,
+      { workers: [{ workerId: 'configured', humanLabel: 'Configured' }] },
+      null,
+      null,
+    )
+    const projected = applyCompanyBoardRegistry(merged, board as never)
+
+    expect(projected.nodes[0].agents.map((agent) => agent.id)).toEqual([
+      'runtime-only',
+      'mini',
+      'configured',
+    ])
+    expect(projected.nodes[0].agents[0]).toEqual(runtimeOnly)
+  })
+
   it('retains runtime-only workers instead of replacing the live roster', () => {
     const liveAgent = {
       id: 'runtime-only',
@@ -163,29 +230,32 @@ describe('Company Board registry projection', () => {
         },
       ],
     }
-    const projected = applyCompanyBoardRegistry(state as never, {
-      ...board,
-      workers: [
-        {
-          id: 'builder-mini',
-          label: 'Builder',
-          teamId: 'mini',
-          role: 'developer',
-          expertise: [],
-          capabilities: ['code'],
-          runtime: 'Codex CLI',
-          model: 'gpt-5.6-sol',
-          provider: 'openai-codex',
-          homeNodeId: 'mini',
-          executionNodeId: 'mini',
-          managerWorkerId: 'mini',
-          status: 'ready',
-          currentTaskId: null,
-          lastSeen: null,
-          onboardingCertifiedAt: null,
-        },
-      ],
-    } as never)
+    const projected = applyCompanyBoardRegistry(
+      state as never,
+      {
+        ...board,
+        workers: [
+          {
+            id: 'builder-mini',
+            label: 'Builder',
+            teamId: 'mini',
+            role: 'developer',
+            expertise: [],
+            capabilities: ['code'],
+            runtime: 'Codex CLI',
+            model: 'gpt-5.6-sol',
+            provider: 'openai-codex',
+            homeNodeId: 'mini',
+            executionNodeId: 'mini',
+            managerWorkerId: 'mini',
+            status: 'ready',
+            currentTaskId: null,
+            lastSeen: null,
+            onboardingCertifiedAt: null,
+          },
+        ],
+      } as never,
+    )
 
     expect(projected.nodes[0].agents.map((agent) => agent.id)).toEqual([
       'builder-mini',
@@ -255,6 +325,64 @@ describe('Company Board registry projection', () => {
 })
 
 describe('fetchFleetSources', () => {
+  it('preserves stale-success timestamps instead of calling sources current', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-07-14T12:00:00Z')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        const url = String(input)
+        if (url === '/api/fleet-state')
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ...base,
+                generatedAt: '2026-07-14T11:00:00Z',
+              }),
+            ),
+          )
+        if (url === '/api/company-board-state')
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ ...board, generatedAt: '2026-07-14T11:00:00Z' }),
+            ),
+          )
+        if (url === '/api/swarm-health')
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ checkedAt: Date.parse('2026-07-14T11:00:00Z') }),
+            ),
+          )
+        if (url.includes('claude-tasks'))
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                tasks: [],
+                checkedAt: Date.parse('2026-07-14T11:00:00Z'),
+              }),
+            ),
+          )
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ checkedAt: Date.parse('2026-07-14T11:00:00Z') }),
+          ),
+        )
+      }),
+    )
+
+    const result = await fetchFleetSources()
+    expect(result.sourceEvidence).toMatchObject({
+      fleet: { available: true, timestamp: '2026-07-14T11:00:00Z' },
+      board: { available: true, timestamp: '2026-07-14T11:00:00Z' },
+      swarm: { available: true, timestamp: Date.parse('2026-07-14T11:00:00Z') },
+      tasks: { available: true, timestamp: Date.parse('2026-07-14T11:00:00Z') },
+      metrics: {
+        available: true,
+        timestamp: Date.parse('2026-07-14T11:00:00Z'),
+      },
+    })
+  })
+
   it('does not block Fleet and Board truth when an optional source hangs', async () => {
     vi.useFakeTimers()
     vi.stubGlobal(

@@ -168,12 +168,20 @@ def _normalized_job(
     }
 
 
-def _scheduler(kind: str, label: str, status: str, collected_at: str, jobs: list[dict[str, Any]]) -> dict[str, Any]:
+def _scheduler(
+    kind: str,
+    label: str,
+    status: str,
+    collected_at: str,
+    jobs: list[dict[str, Any]],
+    error: str | None = None,
+) -> dict[str, Any]:
     return {
         "kind": kind,
         "label": label,
         "status": status,
         "collectedAt": collected_at,
+        "error": _safe_text(error, 160, "") or None,
         "jobs": jobs[:SCHEDULER_JOB_LIMIT],
     }
 
@@ -189,9 +197,9 @@ def collect_hermes_cron(node_id: str, collected_at: str, path: Path | None = Non
         elif isinstance(payload, list):
             source = payload
         else:
-            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
+            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [], "Hermes cron document invalid")
         if not isinstance(source, list):
-            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
+            return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [], "Hermes cron jobs list invalid")
         jobs = []
         for item in source:
             if not isinstance(item, dict):
@@ -212,7 +220,7 @@ def collect_hermes_cron(node_id: str, collected_at: str, path: Path | None = Non
                 jobs.append(job)
         return _scheduler("hermes-cron", "Hermes Cron", "ok", collected_at, jobs)
     except (OSError, ValueError, TypeError):
-        return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [])
+        return _scheduler("hermes-cron", "Hermes Cron", "error", collected_at, [], "Hermes cron source unreadable")
 
 
 def _parse_json_output(text: str) -> Any:
@@ -234,7 +242,7 @@ def _parse_json_output(text: str) -> Any:
 def collect_openclaw_cron(node_id: str, collected_at: str) -> dict[str, Any] | None:
     executable = shutil.which("openclaw")
     if not executable:
-        return _scheduler("openclaw-cron", "OpenClaw Cron", "unavailable", collected_at, []) if node_id == "ice" else None
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "unavailable", collected_at, [], "OpenClaw executable unavailable") if node_id == "ice" else None
     payload = None
     for args in (
         [executable, "cron", "list", "--json"],
@@ -245,18 +253,18 @@ def collect_openclaw_cron(node_id: str, collected_at: str) -> dict[str, Any] | N
         if payload is not None:
             break
     if payload is None:
-        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [], "OpenClaw cron query failed")
     if isinstance(payload, dict):
         if isinstance(payload.get("jobs"), list):
             source = payload["jobs"]
         elif isinstance(payload.get("data"), list):
             source = payload["data"]
         else:
-            return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
+            return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [], "OpenClaw cron response invalid")
     elif isinstance(payload, list):
         source = payload
     else:
-        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [])
+        return _scheduler("openclaw-cron", "OpenClaw Cron", "error", collected_at, [], "OpenClaw cron response invalid")
     jobs = []
     for item in source:
         if not isinstance(item, dict):
@@ -287,7 +295,7 @@ def collect_windows_tasks(node_id: str, collected_at: str) -> dict[str, Any] | N
         return None
     powershell = shutil.which("powershell") or shutil.which("pwsh")
     if not powershell:
-        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "unavailable", collected_at, [])
+        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "unavailable", collected_at, [], "PowerShell unavailable")
     command = rf"""
 $items = Get-ScheduledTask | Where-Object {{
   $_.TaskPath -notlike '\Microsoft\*' -and
@@ -312,7 +320,7 @@ $items = Get-ScheduledTask | Where-Object {{
 """
     payload = _parse_json_output(_run([powershell, "-NoProfile", "-Command", command], timeout=12.0))
     if payload is None:
-        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "error", collected_at, [])
+        return _scheduler("windows-task-scheduler", "Windows Task Scheduler", "error", collected_at, [], "Windows Task Scheduler query failed")
     source = payload if isinstance(payload, list) else [payload]
     jobs = []
     for item in source:
@@ -344,10 +352,15 @@ def collect_schedulers(node_id: str, collected_at: str) -> list[dict[str, Any]]:
     return [scheduler for scheduler in schedulers if scheduler is not None]
 
 
-def _usage_unavailable(collected_at: str, status: str = "unavailable") -> dict[str, Any]:
+def _usage_unavailable(
+    collected_at: str,
+    status: str = "unavailable",
+    error: str = "Hermes usage ledger unavailable",
+) -> dict[str, Any]:
     return {
         "status": status,
         "collectedAt": collected_at,
+        "error": _safe_text(error, 160, "Hermes usage collector unavailable"),
         "windowDays": 30,
         "provenance": "unavailable",
         "sessions": 0,
@@ -375,7 +388,7 @@ def collect_model_usage(collected_at: str, path: Path | None = None) -> dict[str
         try:
             columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
             if not required.issubset(columns):
-                return _usage_unavailable(collected_at, "error")
+                return _usage_unavailable(collected_at, "error", "Hermes usage ledger schema incomplete")
             cutoff = time.time() - 30 * 24 * 60 * 60
             rows = list(connection.execute(
                 """
@@ -421,6 +434,7 @@ def collect_model_usage(collected_at: str, path: Path | None = None) -> dict[str
         return {
             "status": "ok",
             "collectedAt": collected_at,
+            "error": None,
             "windowDays": 30,
             "provenance": "reported",
             "sessions": max(0, int(total[0] or 0)),
@@ -433,7 +447,7 @@ def collect_model_usage(collected_at: str, path: Path | None = None) -> dict[str
             "models": models,
         }
     except (OSError, sqlite3.Error, TypeError, ValueError):
-        return _usage_unavailable(collected_at, "error")
+        return _usage_unavailable(collected_at, "error", "Hermes usage collector failed")
 
 
 def cpu_percent() -> float | None:
