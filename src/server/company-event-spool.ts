@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { isCompanyTaskStatus } from '../lib/company-board-state'
 import type {
   CompanyEventEnvelopeV1,
   CompanyEventType,
@@ -64,9 +65,9 @@ export function checksumCompanyEvent(event: UnsignedCompanyEventV1): string {
     .digest('hex')
 }
 
-export function signCompanyEvent(
-  event: UnsignedCompanyEventV1,
-): CompanyEventEnvelopeV1 {
+export function signCompanyEvent<T extends UnsignedCompanyEventV1>(
+  event: T,
+): T & { checksum: string } {
   return { ...event, checksum: checksumCompanyEvent(event) }
 }
 
@@ -172,7 +173,11 @@ export function assertCompanyEventPayload(
       assertShortString(payload.level, 'payload.level', 16)
       if (payload.parentTaskId !== null)
         assertIdentifier(payload.parentTaskId, 'payload.parentTaskId')
-      if (!['telegram', 'dashboard', 'recurring', 'handoff'].includes(payload.source as string))
+      if (
+        !['telegram', 'dashboard', 'recurring', 'handoff'].includes(
+          payload.source as string,
+        )
+      )
         throw new InvalidCompanyEventError('payload.source is invalid')
       assertShortString(payload.title, 'payload.title', 160)
       return
@@ -183,8 +188,14 @@ export function assertCompanyEventPayload(
       return
     case 'task.transitioned':
       exact(['from', 'to', 'revision', 'reason'])
-      assertShortString(payload.from, 'payload.from', 32)
-      assertShortString(payload.to, 'payload.to', 32)
+      if (!isCompanyTaskStatus(payload.from))
+        throw new InvalidCompanyEventError(
+          'payload.from must be a known task status',
+        )
+      if (!isCompanyTaskStatus(payload.to))
+        throw new InvalidCompanyEventError(
+          'payload.to must be a known task status',
+        )
       integer(payload.revision, 'payload.revision')
       if (payload.reason !== null)
         assertShortString(payload.reason, 'payload.reason', 500)

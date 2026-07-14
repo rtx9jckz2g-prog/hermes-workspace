@@ -51,11 +51,12 @@ It deliberately does not emit `approved`, `done`, or a publish result. Those req
 
 ## Safety boundary
 
-- Intents use HMAC-SHA256 with a 32-byte per-installation key at `local-intent.key`; the key and intent files are mode `0600`. Producers create the key, while consumers fail closed if it is absent, corrupt, or has unsafe permissions. There is no unkeyed checksum fallback.
+- Intents use HMAC-SHA256 with a distinct 32-byte key per worker under `worker-intent-keys/<workerId>.key`; key and intent files are mode `0600`. The consumer selects the verification key from the claimed worker identity, so a Builder key cannot authenticate an intent claiming to be Mini. Producers create only the key material they are authorized to hold, while consumers fail closed if a required key is absent, corrupt, or has unsafe permissions. There is no shared-key or unkeyed-checksum fallback.
 - Authenticated `actorId` must equal the registered worker. Team, execution node, certification, role, capability, task ownership, and review-stage authority are checked before durable commit. Team reviewers may decide the PM review stage; only Mini/Senior PM may decide the final Mini stage.
-- Invalid or unauthorized intents remain pending and cannot reserve a sequence, append history, update tasks, or be ACKed.
+- Invalid or unauthorized intents are moved to the non-ACK `rejected/` spool before sequence reservation; they cannot append history, update tasks, or block later valid intents.
 - The sequence writer lock records machine host, Board host, PID, lease epoch, and creation time. Fresh/live, foreign-host, or newer-epoch locks fence writers; only a stale lock from a dead PID on the same machine/host and an equal-or-older epoch is recoverable.
 - The CLI only queues local intents. A lease-authorized writer must ingest them later.
 - Mini is the only Page Ops owner accepted by this adapter.
 - Mac/Ice trading telemetry is not emitted from Mini. It must be produced on the owning node after onboarding.
+- The workspace owner account remains the installation-administrator trust boundary and can read all local key files. Untrusted worker code must receive only its own key and run under OS/process isolation; do not treat per-worker HMAC as a sandbox against compromise of that administrator account.
 - Live trading and broker credentials are out of scope. Start with market monitoring/paper trading after the remote worker contract is approved.

@@ -18,8 +18,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/assets/fleet/company"
-SOURCE = ROOT / "public/assets/fleet/chatgpt-art/source"
-STYLE_REFERENCE = ROOT / "public/assets/fleet/references/user-approved-ai-office-ops.jpg"
+SOURCE = ROOT / "assets/fleet-source/chatgpt-art/source"
+STYLE_REFERENCE = ROOT / "assets/fleet-source/references/user-approved-ai-office-ops.jpg"
+QA_OUT = ROOT / "assets/fleet-source/company-qa"
 VENDOR = ROOT / "scripts/vendor/pixel_art_studio"
 sys.path.insert(0, str(VENDOR))
 from pixelstudio import block_downscale  # type: ignore[import-not-found]  # noqa: E402
@@ -232,6 +233,7 @@ def build_atlas(actions: dict[str, Image.Image]) -> Image.Image:
 
 
 def build_qa(exports: dict[str, dict[str, Image.Image]]) -> tuple[Path, Path, Path]:
+    QA_OUT.mkdir(parents=True, exist_ok=True)
     font = ImageFont.load_default()
     scale = 3
     tile = CELL * scale
@@ -253,13 +255,15 @@ def build_qa(exports: dict[str, dict[str, Image.Image]]) -> tuple[Path, Path, Pa
         mask = idle.getchannel("A")
         silhouettes.paste(Image.new("RGB", idle.size, (8, 10, 15)), (x, y + 24), mask)
         ImageDraw.Draw(silhouettes).text((x + 4, y + 7), worker_id, fill=(238, 244, 255), font=font)
-    contact_path = OUT / "company-worker-actions-qa.png"
-    silhouette_path = OUT / "company-worker-silhouettes-qa.png"
+    contact_path = QA_OUT / "company-worker-actions-qa.png"
+    silhouette_path = QA_OUT / "company-worker-silhouettes-qa.png"
     contact.save(contact_path)
     silhouettes.save(silhouette_path)
 
     gif_frames = []
-    for frame in range(9):
+    # Export one intentional A-B-C-B ping-pong cycle. Ending on B avoids
+    # Pillow coalescing a terminal A with the loop's first A into a 240 ms hold.
+    for frame in range(4):
         canvas = Image.new("RGB", (columns * tile, row_h * 2), (22, 29, 43))
         for index, worker_id in enumerate(ordered):
             col, row = index % columns, index // columns
@@ -268,7 +272,7 @@ def build_qa(exports: dict[str, dict[str, Image.Image]]) -> tuple[Path, Path, Pa
             canvas.paste(sprite, (x, y + 24), sprite)
             ImageDraw.Draw(canvas).text((x + 4, y + 7), worker_id, fill=(238, 244, 255), font=font)
         gif_frames.append(canvas)
-    gif_path = OUT / "company-worker-walk-qa.gif"
+    gif_path = QA_OUT / "company-worker-walk-qa.gif"
     gif_frames[0].save(gif_path, save_all=True, append_images=gif_frames[1:], duration=120, loop=0)
     return contact_path, silhouette_path, gif_path
 

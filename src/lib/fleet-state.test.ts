@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   FLEET_NODE_MANIFEST,
   applyNodeSnapshot,
+  isTerminalFleetTaskStatus,
   mergeFleetSources,
   presenceFromLastSeen,
   projectLiveModelUsage,
@@ -165,10 +166,44 @@ describe('fleet state', () => {
       'failed',
       'cancelled',
     ])
+    expect(
+      result.tasks.every((task) => isTerminalFleetTaskStatus(task.status)),
+    ).toBe(true)
     const builder = result.nodes
       .find((node) => node.id === 'mini')!
       .agents.find((agent) => agent.id === 'builder')!
     expect(builder).toMatchObject({ activity: 'idle', currentTaskId: null })
+  })
+
+  it('selects the freshest active task independently of API array order', () => {
+    const result = mergeFleetSources(
+      baseState(),
+      { workers: [{ workerId: 'builder', humanLabel: 'Builder' }] },
+      {
+        tasks: [
+          {
+            id: 'newer',
+            title: 'Newer task',
+            column: 'in_progress',
+            assignee: 'builder',
+            updated_at: '2026-07-10T04:00:00Z',
+          },
+          {
+            id: 'older-with-later-clock-text',
+            title: 'Older task',
+            column: 'in_progress',
+            assignee: 'builder',
+            updated_at: '2026-07-10T10:00:00+07:00',
+          },
+        ],
+      },
+      null,
+    )
+
+    const builder = result.nodes
+      .find((node) => node.id === 'mini')!
+      .agents.find((agent) => agent.id === 'builder')!
+    expect(builder.currentTaskId).toBe('newer')
   })
 
   it('does not synthesize lastSeen for a configured worker', () => {

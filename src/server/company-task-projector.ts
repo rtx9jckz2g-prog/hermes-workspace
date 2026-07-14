@@ -1,3 +1,7 @@
+import {
+  InvalidTaskTransitionError,
+  assertCompanyTaskStatusTransition,
+} from '../lib/company-board-state'
 import type {
   CompanyEventEnvelopeV1,
   CompanyTask,
@@ -113,6 +117,18 @@ export function projectCompanyTasks(
           throw new InvalidCompanyTaskProjectionError(
             `Task ${task.id} transition expected ${event.payload.from}; found ${task.status}`,
           )
+        }
+        try {
+          assertCompanyTaskStatusTransition(
+            task.status,
+            event.payload.to,
+            event.payload.reason,
+          )
+        } catch (error) {
+          if (error instanceof InvalidTaskTransitionError) {
+            throw new InvalidCompanyTaskProjectionError(error.message)
+          }
+          throw error
         }
         tasks.set(task.id, {
           ...task,

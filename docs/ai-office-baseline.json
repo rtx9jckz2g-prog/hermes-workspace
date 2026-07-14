@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "description": "Known repository-wide debt at the AI Office integration base. The gate permits improvements but rejects increases.",
+  "vitest": {
+    "failedFiles": 10,
+    "failedTests": 38
+  },
+  "typescript": {
+    "diagnostics": 84
+  },
+  "eslint": {
+    "errors": 1590,
+    "warnings": 189
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "production-candidate-awaiting-user-approval",
+  "status": "approved-for-production",
   "workflow": "ChatGPT/Codex identity/action masters -> pinned Pixel Art Studio cleanup -> deterministic worker atlas",
   "generator": "scripts/build_company_worker_sprites.py",
   "pixelArtStudioUpstream": "f8c246635c4621a6c2b427833149afdc3dc3c719",
@@ -55,10 +55,10 @@
     "codex-ice"
   ],
   "qa": {
-    "deterministicRebuildCompared": false,
-    "technicalQa": "pending",
-    "independentArtChecker": "pending",
-    "userVisualApproval": "pending-worker-action-r1"
+    "deterministicRebuildCompared": true,
+    "technicalQa": "passed-2026-07-14",
+    "independentArtChecker": "passed-with-non-blocking-notes-art-qa-r3",
+    "userVisualApproval": "approved-by-user-2026-07-14"
   },
   "assets": [
     {
@@ -71,7 +71,7 @@
     },
     {
       "path": "assets/fleet-source/company-qa/company-worker-walk-qa.gif",
-      "sha256": "30272bc7c09a5115ce35c4887ccbf0361e6eab4502a852b17ca03cf32623f578"
+      "sha256": "35f0716aacd6af75f8f46cb105f494fb2258bdd9ad24cf898dc3128239cda10b"
     },
     {
       "path": "public/assets/fleet/company/worker-builder-mini-lpc.json",

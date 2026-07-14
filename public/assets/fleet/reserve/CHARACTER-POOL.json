@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "reserve-assets-ready-awaiting-user-review",
+  "status": "approved-for-production",
   "capacity": 48,
   "activeCharacterCount": 12,
   "reserveCharacterCount": 36,
@@ -134,7 +134,10 @@
     "detectedExactly": 216,
     "emptyAssets": 0,
     "contactSheet": "assets/fleet-source/reserve/reserve-character-idle-contact-sheet.png",
-    "userVisualApproval": "pending"
+    "deterministicRebuildCompared": true,
+    "technicalQa": "passed-2026-07-14",
+    "independentArtChecker": "passed-with-non-blocking-notes-art-qa-r2",
+    "userVisualApproval": "approved-by-user-2026-07-14"
   },
   "reserve": [
     {

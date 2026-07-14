@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyCompanyBoardRegistry, fetchFleetSources } from './fleet-screen'
+import {
+  applyCompanyBoardRegistry,
+  fetchFleetSources,
+  reconcileFleetSelection,
+} from './fleet-screen'
 
 const base = {
   generatedAt: '2026-07-12T00:00:00.000Z',
@@ -110,8 +114,9 @@ describe('Company Board registry projection', () => {
       {
         id: 'builder-mini',
         role: 'developer',
-        activity: 'working',
+        activity: 'unknown',
         currentTaskId: 'page-round',
+        lastSeen: null,
       },
     ])
     expect(projected.tasks).toMatchObject([
@@ -122,6 +127,86 @@ describe('Company Board registry projection', () => {
         assignee: 'builder-mini',
       },
     ])
+  })
+
+  it('retains runtime-only workers instead of replacing the live roster', () => {
+    const liveAgent = {
+      id: 'runtime-only',
+      label: 'Runtime Worker',
+      role: 'Developer',
+      runtime: 'Hermes worker',
+      model: 'gpt-5.6-sol',
+      provider: 'openai-codex',
+      nodeId: 'mini',
+      activity: 'working',
+      currentTaskId: 'runtime-task',
+      capabilities: ['code'],
+      lastSeen: '2026-07-12T00:00:00.000Z',
+    }
+    const state = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: '2026-07-12T00:00:00.000Z',
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          agents: [liveAgent],
+        },
+      ],
+    }
+    const projected = applyCompanyBoardRegistry(state as never, {
+      ...board,
+      workers: [
+        {
+          id: 'builder-mini',
+          label: 'Builder',
+          teamId: 'mini',
+          role: 'developer',
+          expertise: [],
+          capabilities: ['code'],
+          runtime: 'Codex CLI',
+          model: 'gpt-5.6-sol',
+          provider: 'openai-codex',
+          homeNodeId: 'mini',
+          executionNodeId: 'mini',
+          managerWorkerId: 'mini',
+          status: 'ready',
+          currentTaskId: null,
+          lastSeen: null,
+          onboardingCertifiedAt: null,
+        },
+      ],
+    } as never)
+
+    expect(projected.nodes[0].agents.map((agent) => agent.id)).toEqual([
+      'builder-mini',
+      'runtime-only',
+    ])
+    expect(projected.nodes[0].agents[1]).toEqual(liveAgent)
+  })
+
+  it('reselects a valid worker when a refresh removes the prior selection', () => {
+    const state = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          agents: [{ id: 'mini' }, { id: 'builder-mini' }],
+        },
+      ],
+    }
+    expect(
+      reconcileFleetSelection(state as never, 'mini', 'removed-worker'),
+    ).toEqual({ selectedNodeId: 'mini', selectedAgentId: 'mini' })
   })
 
   it('preserves approved, failed, and cancelled terminal task truth', () => {
@@ -193,7 +278,12 @@ describe('fetchFleetSources', () => {
 
     const result = fetchFleetSources()
     await vi.advanceTimersByTimeAsync(3_001)
-    await expect(result).resolves.toMatchObject({ base, board, tasks: {} })
+    await expect(result).resolves.toMatchObject({
+      base,
+      board,
+      tasks: {},
+      sourceAvailability: { swarm: true, tasks: false, metrics: true },
+    })
   })
 
   it('keeps the Fleet usable and marks Company Board unavailable', async () => {

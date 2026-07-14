@@ -37,6 +37,29 @@ describe('SchedulerObservatory', () => {
     })
     const html = renderToStaticMarkup(createElement(SchedulerObservatory, { state: state as never }))
     expect(html).not.toContain('overflow-y-auto')
+    expect(html).not.toContain('text-slate-500')
+    expect(html).toContain('<span class="text-slate-400">LAST</span>')
     expect(html).toContain('aria-label="Filter scheduler jobs"')
+  })
+
+  it('labels an online node with no scheduler snapshot as unavailable', () => {
+    const unavailableState = {
+      ...state,
+      nodes: state.nodes.map((node) => ({ ...node, schedulers: [] })),
+    }
+    const html = renderToStaticMarkup(
+      createElement(SchedulerObservatory, { state: unavailableState as never }),
+    )
+    expect(html).toContain('SCHEDULER UNAVAILABLE')
+    expect(html).toContain('No scheduler snapshot')
+  })
+
+  it('exposes per-scheduler source status and totals', () => {
+    const html = renderToStaticMarkup(
+      createElement(SchedulerObservatory, { state: state as never }),
+    )
+    expect(html).toContain('aria-label="Scheduler source summary"')
+    expect(html).toContain('45 total')
+    expect(html).toContain('Source: Hermes Cron')
   })
 })

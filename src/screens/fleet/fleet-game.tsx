@@ -15,9 +15,11 @@ import type {
   FleetNodeId,
   FleetState,
 } from '@/lib/fleet-types'
+import { isTerminalFleetTaskStatus } from '@/lib/fleet-state'
 
 type FleetGameProps = {
   state: FleetState
+  selectedNodeId: FleetNodeId
   selectedAgentId: string | null
   onSelectAgent: (agentId: string) => void
   reducedMotion?: boolean
@@ -50,6 +52,7 @@ const PANEL_WIDTH = 190
 const WALK_ROWS = { up: 8, left: 9, down: 10, right: 11 } as const
 const ACTION_ROWS = { computer: 0, idle: 1 } as const
 const ACTIVITY_COLORS: Record<FleetAgentActivity, number> = {
+  unknown: 0x88939c,
   idle: 0x5cdb97,
   walking: 0x7bd8f3,
   working: 0x4acbe6,
@@ -74,6 +77,7 @@ function displayName(value: string, max = 19): string {
 
 export default function FleetGame({
   state,
+  selectedNodeId,
   selectedAgentId,
   onSelectAgent,
   reducedMotion = false,
@@ -371,7 +375,7 @@ export default function FleetGame({
 
         private drawActivity() {
           const active = this.fleet.tasks
-            .filter((task) => task.status !== 'done')
+            .filter((task) => !isTerminalFleetTaskStatus(task.status))
             .slice(0, 4)
           if (!active.length) {
             this.track(this.add.circle(29, 439, 4, 0x67d6a0))
@@ -514,7 +518,10 @@ export default function FleetGame({
           canonicalTextures: Array<CompanyWorkerTexture>,
           assets: ReturnType<typeof planFleetAssets>['reserveAssets'],
         ) {
-          if ((!canonicalTextures.length && !assets.length) || this.load.isLoading())
+          if (
+            (!canonicalTextures.length && !assets.length) ||
+            this.load.isLoading()
+          )
             return
           for (const texture of canonicalTextures) {
             this.attemptedCanonicalTextures.add(texture)
@@ -530,7 +537,8 @@ export default function FleetGame({
           }
           this.load.once(PhaserRuntime.Loader.Events.COMPLETE, () => {
             for (const texture of canonicalTextures) {
-              if (this.textures.exists(texture)) this.createLpcAnimations(texture)
+              if (this.textures.exists(texture))
+                this.createLpcAnimations(texture)
             }
             if (this.scene.isActive()) this.syncState(this.fleet)
           })
@@ -793,6 +801,24 @@ export default function FleetGame({
       | undefined
     scene?.updateSelection?.(selectedAgentId)
   }, [selectedAgentId])
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const host = hostRef.current
+      if (!host || !window.matchMedia('(max-width: 639px)').matches) return
+      const maxScroll = Math.max(0, host.scrollWidth - host.clientWidth)
+      const roomPosition: Record<FleetNodeId, number> = {
+        mini: 0,
+        'mac-studio': 1,
+        ice: 0.5,
+      }
+      host.scrollTo({
+        left: maxScroll * roomPosition[selectedNodeId],
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [reducedMotion, selectedNodeId])
 
   useEffect(() => {
     const scene = gameRef.current?.scene.getScene('FleetLpcOffice') as

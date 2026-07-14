@@ -18,10 +18,10 @@ type Props = {
 }
 
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  const parent = event.currentTarget.parentElement
-  if (!parent) return false
+  const group = event.currentTarget.closest<HTMLElement>('[data-roving-group]')
+  if (!group) return false
   const available = Array.from(
-    parent.querySelectorAll<HTMLButtonElement>(':scope > button'),
+    group.querySelectorAll<HTMLButtonElement>('button'),
   )
   const current = available.findIndex(
     (button) => button === event.currentTarget,
@@ -63,14 +63,17 @@ export function FleetCommandStrip({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
-          aria-label="Fleet rooms"
+          aria-label="Office rooms"
+          data-roving-group
           className="flex min-w-0 flex-1 gap-2 overflow-x-auto"
         >
           {nodes.map((node) => (
             <button
               key={node.id}
+              id={`fleet-room-tab-${node.id}`}
               type="button"
               role="tab"
+              aria-controls="fleet-room-panel"
               aria-selected={node.id === selectedNodeId}
               aria-label={`${node.label}, ${node.presence}, ${node.sourceHealth ?? node.source} source, heartbeat ${node.freshness ?? 'unknown'}, ${node.agents.length} workers`}
               tabIndex={node.id === selectedNodeId ? 0 : -1}
@@ -109,44 +112,53 @@ export function FleetCommandStrip({
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(240px,.45fr)]">
-        <div
+      <div
+        id="fleet-room-panel"
+        role="tabpanel"
+        aria-labelledby={`fleet-room-tab-${selectedNodeId}`}
+        className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(240px,.45fr)]"
+      >
+        <ul
           aria-label="Worker roster"
           data-room-label={selectedNode?.label ?? 'Room'}
-          className="flex gap-2 overflow-x-auto pb-1"
+          data-roving-group
+          className="flex list-none gap-2 overflow-x-auto pb-1"
         >
           {workers.length ? (
             workers.map((worker) => (
-              <button
-                key={worker.id}
-                type="button"
-                aria-pressed={worker.id === selectedAgentId}
-                aria-label={`${worker.label}, ${worker.role}, ${worker.activity}${worker.currentTaskId ? `, task ${worker.currentTaskId}` : ', no active task'}`}
-                tabIndex={worker.id === selectedAgentId ? 0 : -1}
-                onClick={() => onSelectAgent(worker.id)}
-                onKeyDown={(event) => {
-                  if (moveFocus(event)) return
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    onSelectAgent(worker.id)
-                  }
-                }}
-                className={`min-h-11 min-w-36 shrink-0 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${worker.id === selectedAgentId ? 'border-cyan-300/60 bg-cyan-300/15 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/30'}`}
-              >
-                <span className="block font-semibold text-slate-100">
-                  {worker.label}
-                </span>
-                <span className="block text-slate-400">
-                  {worker.activity} · {worker.role}
-                </span>
-              </button>
+              <li key={worker.id} className="shrink-0">
+                <button
+                  type="button"
+                  aria-pressed={worker.id === selectedAgentId}
+                  aria-label={`${worker.label}, ${worker.role}, ${worker.activity}${worker.currentTaskId ? `, task ${worker.currentTaskId}` : ', no active task'}`}
+                  tabIndex={worker.id === selectedAgentId ? 0 : -1}
+                  onClick={() => onSelectAgent(worker.id)}
+                  onKeyDown={(event) => {
+                    if (moveFocus(event)) return
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      onSelectAgent(worker.id)
+                    }
+                  }}
+                  className={`min-h-11 min-w-36 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${worker.id === selectedAgentId ? 'border-cyan-300/60 bg-cyan-300/15 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/30'}`}
+                >
+                  <span className="block font-semibold text-slate-100">
+                    {worker.label}
+                  </span>
+                  <span className="block text-slate-400">
+                    {worker.activity} · {worker.role}
+                  </span>
+                </button>
+              </li>
             ))
           ) : (
-            <p className="py-3 text-slate-400">
-              No configured workers reported for this room.
-            </p>
+            <li>
+              <p className="py-3 text-slate-400">
+                No configured workers reported for this room.
+              </p>
+            </li>
           )}
-        </div>
+        </ul>
         <aside
           aria-label="Selected worker inspector"
           className="rounded-lg border border-white/10 bg-slate-950/25 p-3"

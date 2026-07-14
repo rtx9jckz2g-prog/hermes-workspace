@@ -6,9 +6,11 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname } from 'node:path'
+import { hostname } from 'node:os'
+import { dirname, join } from 'node:path'
 import {
   EMPTY_HOST_CONTROL_STATE,
   assertHostWriteAuthority,
@@ -23,6 +25,24 @@ import type {
 
 export class HostControlStoreBusyError extends Error {}
 export class InvalidHostControlStoreError extends Error {}
+
+type HostControlLockOwner = {
+  schemaVersion: 1
+  machineHost: string
+  pid: number
+  createdAtMs: number
+}
+
+const STALE_HOST_CONTROL_LOCK_MS = 30_000
+
+function processIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -93,8 +113,9 @@ export class CompanyHostControlStore {
   }
 
   claim(requesterId: BoardHostId, nowMs: number, ttlMs: number) {
-    return this.mutate((current) =>
-      claimHostLease(current, requesterId, nowMs, ttlMs),
+    return this.mutate(
+      (current) => claimHostLease(current, requesterId, nowMs, ttlMs),
+      nowMs,
     )
   }
 
@@ -104,14 +125,17 @@ export class CompanyHostControlStore {
     nowMs: number,
     ttlMs: number,
   ) {
-    return this.mutate((current) =>
-      renewHostLease(current, requesterId, expectedEpoch, nowMs, ttlMs),
+    return this.mutate(
+      (current) =>
+        renewHostLease(current, requesterId, expectedEpoch, nowMs, ttlMs),
+      nowMs,
     )
   }
 
   release(requesterId: BoardHostId, expectedEpoch: number) {
-    return this.mutate((current) =>
-      releaseHostLease(current, requesterId, expectedEpoch),
+    return this.mutate(
+      (current) => releaseHostLease(current, requesterId, expectedEpoch),
+      Date.now(),
     )
   }
 
@@ -125,48 +149,130 @@ export class CompanyHostControlStore {
     nowMs: number,
     operation: () => T,
   ): T {
-    return this.withLock(() => {
-      assertHostWriteAuthority(this.read(), hostId, epoch, nowMs)
-      return operation()
-    })
+    return this.withLock(
+      () => {
+        assertHostWriteAuthority(this.read(), hostId, epoch, nowMs)
+        return operation()
+      },
+      nowMs,
+    )
   }
 
   private mutate(
     update: (current: BoardHostControlState) => BoardHostControlState,
+    nowMs: number,
   ): BoardHostControlState {
-    return this.withLock(() => {
-      const next = validateHostControlState(update(this.read()))
-      const temporaryPath = `${this.statePath}.${randomUUID()}.tmp`
-      try {
-        writeFileSync(temporaryPath, `${JSON.stringify(next, null, 2)}\n`, {
-          encoding: 'utf8',
-          flag: 'wx',
-          mode: 0o600,
-        })
-        chmodSync(temporaryPath, 0o600)
-        renameSync(temporaryPath, this.statePath)
-        chmodSync(this.statePath, 0o600)
-      } finally {
-        rmSync(temporaryPath, { force: true })
-      }
-      return next
-    })
+    return this.withLock(
+      () => {
+        const next = validateHostControlState(update(this.read()))
+        const temporaryPath = `${this.statePath}.${randomUUID()}.tmp`
+        try {
+          writeFileSync(temporaryPath, `${JSON.stringify(next, null, 2)}\n`, {
+            encoding: 'utf8',
+            flag: 'wx',
+            mode: 0o600,
+          })
+          chmodSync(temporaryPath, 0o600)
+          renameSync(temporaryPath, this.statePath)
+          chmodSync(this.statePath, 0o600)
+        } finally {
+          rmSync(temporaryPath, { force: true })
+        }
+        return next
+      },
+      nowMs,
+    )
   }
 
-  private withLock<T>(operation: () => T): T {
+  private withLock<T>(operation: () => T, nowMs: number): T {
     mkdirSync(dirname(this.statePath), { recursive: true, mode: 0o700 })
-    try {
-      mkdirSync(this.lockPath, { mode: 0o700 })
-    } catch {
-      throw new HostControlStoreBusyError(
-        'Host control store lock is already held; refusing concurrent mutation',
-      )
-    }
-
+    this.acquireLock(nowMs)
     try {
       return operation()
     } finally {
       rmSync(this.lockPath, { recursive: true, force: true })
     }
+  }
+
+  private acquireLock(nowMs: number): void {
+    const owner: HostControlLockOwner = {
+      schemaVersion: 1,
+      machineHost: hostname(),
+      pid: process.pid,
+      createdAtMs: nowMs,
+    }
+    try {
+      mkdirSync(this.lockPath, { mode: 0o700 })
+    } catch {
+      if (!this.recoverLock(nowMs)) {
+        throw new HostControlStoreBusyError(
+          'Host control store lock is already held; refusing concurrent mutation',
+        )
+      }
+    }
+    try {
+      writeFileSync(
+        join(this.lockPath, 'owner.json'),
+        `${JSON.stringify(owner, null, 2)}\n`,
+        { encoding: 'utf8', flag: 'wx', mode: 0o600 },
+      )
+    } catch (error) {
+      rmSync(this.lockPath, { recursive: true, force: true })
+      throw new HostControlStoreBusyError(
+        `Unable to record host control lock owner: ${String(error)}`,
+      )
+    }
+  }
+
+  private recoverLock(nowMs: number): boolean {
+    const recoveryPath = `${this.lockPath}.recovery`
+    try {
+      mkdirSync(recoveryPath, { mode: 0o700 })
+    } catch {
+      return false
+    }
+    try {
+      if (!this.canRecoverLock(nowMs)) return false
+      rmSync(this.lockPath, { recursive: true, force: true })
+      try {
+        mkdirSync(this.lockPath, { mode: 0o700 })
+      } catch {
+        return false
+      }
+      return true
+    } finally {
+      rmSync(recoveryPath, { recursive: true, force: true })
+    }
+  }
+
+  private canRecoverLock(nowMs: number): boolean {
+    const ownerPath = join(this.lockPath, 'owner.json')
+    let owner: Record<string, unknown>
+    try {
+      const parsed = JSON.parse(readFileSync(ownerPath, 'utf8')) as unknown
+      if (!isRecord(parsed)) return false
+      owner = parsed
+    } catch {
+      try {
+        const touchedAtMs = Math.max(
+          statSync(this.lockPath).mtimeMs,
+          existsSync(ownerPath) ? statSync(ownerPath).mtimeMs : 0,
+        )
+        return nowMs - touchedAtMs >= STALE_HOST_CONTROL_LOCK_MS
+      } catch {
+        return false
+      }
+    }
+    return (
+      owner.schemaVersion === 1 &&
+      owner.machineHost === hostname() &&
+      typeof owner.pid === 'number' &&
+      Number.isSafeInteger(owner.pid) &&
+      owner.pid > 0 &&
+      typeof owner.createdAtMs === 'number' &&
+      Number.isFinite(owner.createdAtMs) &&
+      nowMs - owner.createdAtMs >= STALE_HOST_CONTROL_LOCK_MS &&
+      !processIsAlive(owner.pid)
+    )
   }
 }

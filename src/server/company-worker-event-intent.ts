@@ -11,7 +11,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
+import {
+  DEFAULT_COMPANY_WORKERS,
+  InvalidTaskTransitionError,
+  assertCompanyTaskStatusTransition,
+} from '../lib/company-board-state'
 import {
   InvalidCompanyEventError,
   assertCompanyEventPayload,
@@ -27,6 +31,23 @@ const IDENTIFIER = /^[A-Za-z0-9._:-]{1,128}$/
 const CHECKSUM = /^[a-f0-9]{64}$/
 const MAX_INTENT_BYTES = 24 * 1024
 const INTENT_KEY_BYTES = 32
+const DEVELOPER_TASK_TRANSITIONS = new Set([
+  'queued->claimed',
+  'claimed->planning',
+  'claimed->queued',
+  'planning->working',
+  'planning->blocked',
+  'working->review_requested',
+  'working->blocked',
+  'working->failed',
+  'blocked->working',
+  'rework->working',
+])
+const REVIEW_STATE_TRANSITIONS = new Set([
+  'review_requested',
+  'pm_review',
+  'mini_review',
+])
 const WORKER_EVENT_TYPES = new Set<WorkerEventType>([
   'worker.heartbeat',
   'task.created',
@@ -66,6 +87,10 @@ export type UnsignedCompanyWorkerIntentV1 = {
 export type CompanyWorkerIntentV1 = UnsignedCompanyWorkerIntentV1 & {
   checksum: string
 }
+
+export type CompanyWorkerIntentKeyResolver = (
+  workerId: string,
+) => Buffer | undefined
 
 export class InvalidCompanyWorkerIntentError extends Error {}
 export class CompanyWorkerIntentConflictError extends Error {}
@@ -111,6 +136,14 @@ function assertIdentifier(
   if (typeof value !== 'string' || !IDENTIFIER.test(value)) {
     throw new InvalidCompanyWorkerIntentError(`${field} is invalid`)
   }
+}
+
+export function getCompanyWorkerIntentKeyPath(
+  directory: string,
+  workerId: string,
+): string {
+  assertIdentifier(workerId, 'workerId')
+  return join(directory, `${workerId}.key`)
 }
 
 function unsignedJson(intent: UnsignedCompanyWorkerIntentV1): JsonValue {
@@ -249,6 +282,37 @@ function validateUnsignedWorkerIntent(
     )
   }
   const stage = (input.payload as { stage?: unknown }).stage
+  if (input.eventType === 'task.transitioned') {
+    const transition = input.payload as CompanyEventPayloadMap['task.transitioned']
+    try {
+      assertCompanyTaskStatusTransition(
+        transition.from,
+        transition.to,
+        transition.reason,
+      )
+    } catch (error) {
+      if (error instanceof InvalidTaskTransitionError) {
+        throw new InvalidCompanyWorkerIntentError(error.message)
+      }
+      throw error
+    }
+    if (
+      REVIEW_STATE_TRANSITIONS.has(transition.from) ||
+      ['pm_review', 'mini_review', 'approved'].includes(transition.to)
+    ) {
+      throw new InvalidCompanyWorkerIntentError(
+        'Review workflow transitions require dedicated review events',
+      )
+    }
+    if (
+      worker.role === 'developer' &&
+      !DEVELOPER_TASK_TRANSITIONS.has(`${transition.from}->${transition.to}`)
+    ) {
+      throw new InvalidCompanyWorkerIntentError(
+        'Developer task transition is not authorized',
+      )
+    }
+  }
   const roleAuthorized = Boolean(
     worker.role === 'senior-pm' ||
       input.eventType === 'worker.heartbeat' ||
@@ -319,26 +383,29 @@ export function validateCompanyWorkerIntent(
 export class CompanyWorkerIntentSpool {
   private readonly pendingDirectory: string
   private readonly acknowledgedDirectory: string
+  private readonly rejectedDirectory: string
 
-  constructor(rootDirectory: string, private readonly key: Buffer) {
+  constructor(
+    rootDirectory: string,
+    private readonly keyForWorker: CompanyWorkerIntentKeyResolver,
+  ) {
     this.pendingDirectory = join(rootDirectory, 'pending')
     this.acknowledgedDirectory = join(rootDirectory, 'acknowledged')
+    this.rejectedDirectory = join(rootDirectory, 'rejected')
     mkdirSync(this.pendingDirectory, { recursive: true, mode: 0o700 })
     mkdirSync(this.acknowledgedDirectory, { recursive: true, mode: 0o700 })
+    mkdirSync(this.rejectedDirectory, { recursive: true, mode: 0o700 })
   }
 
   validate(input: unknown): CompanyWorkerIntentV1 {
-    return validateCompanyWorkerIntent(input, this.key)
+    return validateCompanyWorkerIntent(input, this.resolveKey(input))
   }
 
   enqueue(intent: CompanyWorkerIntentV1): CompanyWorkerIntentV1 {
-    validateCompanyWorkerIntent(intent, this.key)
+    this.validate(intent)
     const path = join(this.pendingDirectory, `${intent.intentId}.json`)
     if (existsSync(path)) {
-      const existing = validateCompanyWorkerIntent(
-        JSON.parse(readFileSync(path, 'utf8')),
-        this.key,
-      )
+      const existing = this.validate(JSON.parse(readFileSync(path, 'utf8')))
       if (existing.checksum !== intent.checksum) {
         throw new CompanyWorkerIntentConflictError(
           'Worker intent ID already exists with different content',
@@ -366,9 +433,8 @@ export class CompanyWorkerIntentSpool {
       .filter((name) => name.endsWith('.json'))
       .sort()
       .map((name) =>
-        validateCompanyWorkerIntent(
+        this.validate(
           JSON.parse(readFileSync(join(this.pendingDirectory, name), 'utf8')),
-          this.key,
         ),
       )
   }
@@ -380,5 +446,28 @@ export class CompanyWorkerIntentSpool {
     const target = join(this.acknowledgedDirectory, `${intentId}.json`)
     renameSync(source, target)
     chmodSync(target, 0o600)
+  }
+
+  reject(intentId: string): void {
+    assertIdentifier(intentId, 'intentId')
+    const source = join(this.pendingDirectory, `${intentId}.json`)
+    if (!existsSync(source)) return
+    const target = join(this.rejectedDirectory, `${intentId}.json`)
+    if (existsSync(target)) {
+      if (readFileSync(source, 'utf8') !== readFileSync(target, 'utf8')) {
+        throw new CompanyWorkerIntentConflictError(
+          'Rejected worker intent ID already has different content',
+        )
+      }
+      rmSync(source, { force: true })
+      return
+    }
+    renameSync(source, target)
+    chmodSync(target, 0o600)
+  }
+
+  private resolveKey(input: unknown): Buffer | undefined {
+    if (!isRecord(input) || typeof input.workerId !== 'string') return undefined
+    return this.keyForWorker(input.workerId)
   }
 }

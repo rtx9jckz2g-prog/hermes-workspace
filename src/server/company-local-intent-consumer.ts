@@ -1,3 +1,4 @@
+import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
 import { getCompanyBoardPaths } from './company-board-paths'
 import {
   readCompanyTasks,
@@ -8,6 +9,7 @@ import { CompanyHostControlStore } from './company-host-control-store'
 
 import {
   CompanyWorkerIntentSpool,
+  getCompanyWorkerIntentKeyPath,
   readCompanyWorkerIntentKey,
 } from './company-worker-event-intent'
 
@@ -28,9 +30,21 @@ export class CompanyLocalIntentConsumer {
     hostEpoch: number,
   ) {
     this.paths = getCompanyBoardPaths(workspaceStateDir)
+    const keys = new Map<string, Buffer>()
     this.intents = new CompanyWorkerIntentSpool(
       this.paths.workerIntentSpool,
-      readCompanyWorkerIntentKey(this.paths.localIntentKey),
+      (workerId) => {
+        if (!DEFAULT_COMPANY_WORKERS.some((worker) => worker.id === workerId)) {
+          return undefined
+        }
+        const cached = keys.get(workerId)
+        if (cached) return cached
+        const key = readCompanyWorkerIntentKey(
+          getCompanyWorkerIntentKeyPath(this.paths.workerIntentKeys, workerId),
+        )
+        keys.set(workerId, key)
+        return key
+      },
     )
     this.host = new CompanyHostControlStore(this.paths.hostControl)
     this.writer = new CompanyEventWriter(

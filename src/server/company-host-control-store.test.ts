@@ -1,11 +1,13 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -106,5 +108,53 @@ describe('CompanyHostControlStore', () => {
     expect(() => store.claim('mac-studio', 1_000, 1_000)).toThrow(
       HostControlStoreBusyError,
     )
+  })
+
+  it('recovers stale host-control locks from a dead local owner', () => {
+    const path = fixturePath()
+    const lockPath = `${path}.lock`
+    mkdirSync(lockPath, { recursive: true, mode: 0o700 })
+    writeFileSync(
+      join(lockPath, 'owner.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        machineHost: hostname(),
+        pid: 999_999_999,
+        createdAtMs: 0,
+      }),
+      { mode: 0o600 },
+    )
+
+    const state = new CompanyHostControlStore(path).claim(
+      'mac-studio',
+      60_001,
+      5_000,
+    )
+    expect(state.lease).toMatchObject({ holderId: 'mac-studio', epoch: 1 })
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
+  it('recovers an ownerless host-control lock only after it is stale', () => {
+    const stalePath = fixturePath()
+    const staleLock = `${stalePath}.lock`
+    mkdirSync(staleLock, { recursive: true, mode: 0o700 })
+    utimesSync(staleLock, new Date(0), new Date(0))
+    expect(
+      new CompanyHostControlStore(stalePath).claim(
+        'mac-studio',
+        60_001,
+        5_000,
+      ).lease,
+    ).toMatchObject({ holderId: 'mac-studio', epoch: 1 })
+
+    const freshPath = fixturePath()
+    mkdirSync(`${freshPath}.lock`, { recursive: true, mode: 0o700 })
+    expect(() =>
+      new CompanyHostControlStore(freshPath).claim(
+        'mac-studio',
+        Date.now(),
+        5_000,
+      ),
+    ).toThrow(HostControlStoreBusyError)
   })
 })

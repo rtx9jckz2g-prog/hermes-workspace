@@ -5,6 +5,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { hostname, tmpdir  } from 'node:os'
@@ -145,7 +146,7 @@ describe('CompanyEventWriter', () => {
 
   it('replays a crash after authoritative intent commit without duplication', () => {
     const { root, paths, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), () => TEST_KEY)
     const intent = workerIntent()
     intents.enqueue(intent)
     mkdirSync(paths.taskStore, { recursive: true })
@@ -175,7 +176,7 @@ describe('CompanyEventWriter', () => {
 
   it('rejects conflicting source replays and stale writer epochs', () => {
     const { root, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), () => TEST_KEY)
     const first = workerIntent()
     intents.enqueue(first)
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
@@ -199,7 +200,7 @@ describe('CompanyEventWriter', () => {
 
   it('fails closed before authority or ACK for unknown and uncertified workers', () => {
     const { root, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), () => TEST_KEY)
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     expect(() =>
       writer.ingestWorkerIntent(
@@ -220,7 +221,7 @@ describe('CompanyEventWriter', () => {
 
   it('validates candidate task semantics before reserving sequence or history', () => {
     const { root, paths, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), () => TEST_KEY)
     const invalid = signCompanyWorkerIntent(
       {
         schemaVersion: 1,
@@ -240,21 +241,96 @@ describe('CompanyEventWriter', () => {
     )
     intents.enqueue(invalid)
 
-    expect(() =>
+    expect(
       new CompanyEventWriter(root, hostStore, 'mac-studio', 1).ingestPendingWorkerIntents(
         intents,
         () => undefined,
         1_100,
       ),
-    ).toThrow('does not exist')
+    ).toEqual([])
     expect(existsSync(paths.sequenceState)).toBe(false)
     expect(existsSync(paths.eventHistory)).toBe(false)
-    expect(intents.pending()).toEqual([invalid])
+    expect(intents.pending()).toEqual([])
+    expect(
+      existsSync(
+        join(
+          root,
+          'worker-intents',
+          'rejected',
+          `${invalid.intentId}.json`,
+        ),
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects an invalid batch member without partially committing or blocking later intents', () => {
+    const { root, paths, hostStore } = fixture()
+    const spoolRoot = join(root, 'worker-intents')
+    const intents = new CompanyWorkerIntentSpool(spoolRoot, () => TEST_KEY)
+    const first = workerIntent({
+      intentId: 'batch-01-create-a',
+      taskId: 'batch-task-a',
+    })
+    const invalid = signCompanyWorkerIntent(
+      {
+        schemaVersion: 1,
+        intentId: 'batch-02-orphan-transition',
+        companyId: 'minisoft-ai',
+        workerId: 'builder-mini',
+        actorId: 'builder-mini',
+        teamId: 'mini',
+        nodeId: 'mini',
+        taskId: 'missing-batch-task',
+        runId: 'batch-run',
+        occurredAt: '2026-07-12T02:17:00.000Z',
+        eventType: 'task.transitioned',
+        payload: {
+          from: 'working',
+          to: 'review_requested',
+          revision: 0,
+          reason: null,
+        },
+      },
+      TEST_KEY,
+    )
+    const last = workerIntent({
+      intentId: 'batch-03-create-b',
+      taskId: 'batch-task-b',
+    })
+    ;[first, invalid, last].forEach((intent) => intents.enqueue(intent))
+
+    let projected: Array<string> = []
+    const events = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+    ).ingestPendingWorkerIntents(
+      intents,
+      (_events, tasks) => {
+        projected = tasks.map((task) => task.id)
+      },
+      1_100,
+    )
+
+    expect(events.map((event) => event.taskId)).toEqual([
+      'batch-task-a',
+      'batch-task-b',
+    ])
+    expect(projected).toEqual(['batch-task-a', 'batch-task-b'])
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(2)
+    expect(intents.pending()).toEqual([])
+    expect(
+      existsSync(join(spoolRoot, 'rejected', `${invalid.intentId}.json`)),
+    ).toBe(true)
+    expect(
+      existsSync(join(spoolRoot, 'acknowledged', `${invalid.intentId}.json`)),
+    ).toBe(false)
   })
 
   it('ACKs only after task projection is durable and recovers callback failure idempotently', () => {
     const { root, paths, hostStore } = fixture()
-    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), TEST_KEY)
+    const intents = new CompanyWorkerIntentSpool(join(root, 'worker-intents'), () => TEST_KEY)
     const intent = workerIntent()
     intents.enqueue(intent)
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
@@ -336,11 +412,29 @@ describe('CompanyEventWriter', () => {
     expect(existsSync(lockPath)).toBe(false)
   })
 
+  it('recovers an ownerless sequence lock only after the stale threshold', () => {
+    const { root, paths, hostStore } = fixture()
+    const lockPath = `${paths.sequenceState}.lock`
+    mkdirSync(lockPath, { recursive: true, mode: 0o700 })
+    utimesSync(lockPath, new Date(0), new Date(0))
+    hostStore.renew('mac-studio', 1, 2_000, 100_000)
+
+    expect(
+      new CompanyEventWriter(
+        root,
+        hostStore,
+        'mac-studio',
+        1,
+      ).append(transitionDraft(), 60_001),
+    ).toMatchObject({ sequence: 1 })
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
   it('records the five-role workflow and Mini final gate without duplicate replay', () => {
     const { root, paths, hostStore } = fixture()
     const intentSpool = new CompanyWorkerIntentSpool(
       join(root, 'five-role-intents'),
-      TEST_KEY,
+      () => TEST_KEY,
     )
     const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
     const base = {

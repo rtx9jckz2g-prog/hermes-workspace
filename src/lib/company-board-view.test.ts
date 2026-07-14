@@ -152,6 +152,119 @@ describe('company board read projection', () => {
     })
   })
 
+  it('ignores a stale heartbeat instead of overriding an offline worker', () => {
+    const source = fleet()
+    const miniNode = source.nodes.find((node) => node.id === 'mini')!
+    miniNode.presence = 'offline'
+    miniNode.lastSeen = '2026-07-11T00:30:00.000Z'
+    const miniWorker = miniNode.agents.find((worker) => worker.id === 'mini')!
+    miniWorker.activity = 'offline'
+    miniWorker.lastSeen = '2026-07-11T00:30:00.000Z'
+
+    const heartbeatAt = '2026-07-11T00:45:00.000Z'
+    const state = buildCompanyBoardState(
+      source,
+      'mini',
+      Date.parse('2026-07-11T01:00:00.000Z'),
+      {
+        tasks: [],
+        recentEvents: [
+          {
+            schemaVersion: 1,
+            eventId: 'mini:1:2',
+            companyId: 'minisoft-ai',
+            sequence: 2,
+            hostEpoch: 1,
+            eventType: 'worker.heartbeat',
+            actorId: 'mini',
+            teamId: 'mini',
+            nodeId: 'mini',
+            taskId: null,
+            runId: null,
+            occurredAt: heartbeatAt,
+            payload: {
+              workerId: 'mini',
+              status: 'working',
+              lastSeen: heartbeatAt,
+            },
+            checksum: '0'.repeat(64),
+          },
+        ],
+      },
+    )
+
+    expect(state.workers.find((worker) => worker.id === 'mini')).toMatchObject({
+      status: 'offline',
+      lastSeen: '2026-07-11T00:30:00.000Z',
+    })
+  })
+
+  it('selects the newest active task by parsed time rather than timestamp text', () => {
+    const source = fleet()
+    source.tasks = []
+    const task = {
+      id: 'newer-utc',
+      rootTaskId: 'newer-utc',
+      parentTaskId: null,
+      level: 'worker' as const,
+      source: 'recurring' as const,
+      title: 'Newest work',
+      description: '',
+      teamId: 'mini' as const,
+      assignedWorkerId: 'mini',
+      createdBy: 'mini',
+      originNodeId: 'mini' as const,
+      homeNodeId: 'mini' as const,
+      executionNodeId: 'mini' as const,
+      runtime: null,
+      model: null,
+      provider: null,
+      acceptanceCriteria: [],
+      status: 'working' as const,
+      revision: 0,
+      reviewReason: null,
+      createdAt: '2026-07-12T04:00:00.000Z',
+      updatedAt: '2026-07-12T04:00:00.000Z',
+    }
+    const olderOffset = {
+      ...task,
+      id: 'older-offset',
+      rootTaskId: 'older-offset',
+      createdAt: '2026-07-12T10:00:00.000+07:00',
+      updatedAt: '2026-07-12T10:00:00.000+07:00',
+    }
+    const worker = buildCompanyBoardState(
+      source,
+      'mini',
+      Date.parse('2026-07-12T04:01:00.000Z'),
+      { tasks: [task, olderOffset] },
+    ).workers.find((item) => item.id === 'mini')
+
+    expect(worker?.currentTaskId).toBe('newer-utc')
+  })
+
+  it.each(['approved', 'done', 'failed', 'cancelled'] as const)(
+    'preserves Fleet %s terminal truth in the Board projection',
+    (status) => {
+      const source = fleet()
+      source.tasks = [
+        {
+          id: `fleet-${status}`,
+          title: 'Terminal Fleet task',
+          status,
+          assignee: 'mini',
+          createdBy: 'mini',
+          nodeId: 'mini',
+          updatedAt: source.generatedAt,
+        },
+      ]
+
+      expect(buildCompanyBoardState(source, 'mini').tasks[0]?.status).toBe(
+        status,
+      )
+    },
+  )
+
   it('marks uncategorized Fleet agents as needing PM onboarding', () => {
     const source = fleet()
     source.nodes[0].agents.push({
@@ -175,6 +288,38 @@ describe('company board read projection', () => {
       role: 'researcher',
       status: 'needs_onboarding',
       managerWorkerId: 'mini',
+    })
+  })
+
+  it('keeps an uncategorized worker offline when its node is stale', () => {
+    const source = fleet()
+    source.nodes[0] = {
+      ...source.nodes[0],
+      presence: 'stale',
+      agents: [
+        ...source.nodes[0].agents,
+        {
+          id: 'stale-new-worker',
+          label: 'Stale New Worker',
+          role: 'Research worker',
+          runtime: 'OpenCode CLI',
+          model: 'gpt-5.6-sol',
+          provider: 'openai-codex',
+          nodeId: 'mini',
+          activity: 'working',
+          currentTaskId: null,
+          capabilities: ['research'],
+          lastSeen: source.generatedAt,
+        },
+      ],
+    }
+
+    const worker = buildCompanyBoardState(source, 'mini').workers.find(
+      (item) => item.id === 'stale-new-worker',
+    )
+    expect(worker).toMatchObject({
+      status: 'offline',
+      onboardingCertifiedAt: null,
     })
   })
 
@@ -228,22 +373,24 @@ describe('company board read projection', () => {
     }
     const at = '2026-07-11T01:00:02.000Z'
     const worker = buildCompanyBoardState(source, 'mini', Date.parse(at), {
-      recentEvents: [{
-        schemaVersion: 1,
-        eventId: 'mini:1:2',
-        companyId: 'minisoft-ai',
-        sequence: 2,
-        hostEpoch: 1,
-        eventType: 'worker.heartbeat',
-        actorId: 'mini',
-        teamId: 'mini',
-        nodeId: 'mini',
-        taskId: null,
-        runId: null,
-        occurredAt: at,
-        payload: { workerId: 'mini', status: 'working', lastSeen: at },
-        checksum: '0'.repeat(64),
-      }],
+      recentEvents: [
+        {
+          schemaVersion: 1,
+          eventId: 'mini:1:2',
+          companyId: 'minisoft-ai',
+          sequence: 2,
+          hostEpoch: 1,
+          eventType: 'worker.heartbeat',
+          actorId: 'mini',
+          teamId: 'mini',
+          nodeId: 'mini',
+          taskId: null,
+          runId: null,
+          occurredAt: at,
+          payload: { workerId: 'mini', status: 'working', lastSeen: at },
+          checksum: '0'.repeat(64),
+        },
+      ],
     }).workers.find((item) => item.id === 'mini')
 
     expect(worker).toMatchObject({ status: 'offline', currentTaskId: null })

@@ -3,6 +3,7 @@ export type FleetNodeId = 'mini' | 'mac-studio' | 'ice'
 export type FleetPresence = 'online' | 'stale' | 'offline' | 'unknown'
 
 export type FleetAgentActivity =
+  | 'unknown'
   | 'idle'
   | 'walking'
   | 'working'

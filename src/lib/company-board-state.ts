@@ -234,9 +234,9 @@ export const DEFAULT_COMPANY_WORKERS: Array<CompanyWorker> = [
   },
 ]
 
-const ALLOWED_TRANSITIONS: Record<
+export const ALLOWED_COMPANY_TASK_TRANSITIONS: Record<
   CompanyTaskStatus,
-  Array<CompanyTaskStatus>
+  ReadonlyArray<CompanyTaskStatus>
 > = {
   queued: ['claimed', 'cancelled'],
   claimed: ['planning', 'queued', 'cancelled'],
@@ -253,7 +253,40 @@ const ALLOWED_TRANSITIONS: Record<
   cancelled: [],
 }
 
+const COMPANY_TASK_STATUSES = new Set<CompanyTaskStatus>(
+  Object.keys(ALLOWED_COMPANY_TASK_TRANSITIONS) as Array<CompanyTaskStatus>,
+)
+
+export function isCompanyTaskStatus(value: unknown): value is CompanyTaskStatus {
+  return (
+    typeof value === 'string' &&
+    COMPANY_TASK_STATUSES.has(value as CompanyTaskStatus)
+  )
+}
+
 export class InvalidTaskTransitionError extends Error {}
+
+export function assertCompanyTaskStatusTransition(
+  from: CompanyTaskStatus,
+  to: CompanyTaskStatus,
+  reason?: string | null,
+): void {
+  if (!isCompanyTaskStatus(from) || !isCompanyTaskStatus(to)) {
+    throw new InvalidTaskTransitionError(
+      `Invalid task transition status: ${String(from)} -> ${String(to)}`,
+    )
+  }
+  if (!ALLOWED_COMPANY_TASK_TRANSITIONS[from].includes(to)) {
+    throw new InvalidTaskTransitionError(
+      `Invalid task transition: ${from} -> ${to}`,
+    )
+  }
+  if (requiresReason(to) && !reason?.trim()) {
+    throw new InvalidTaskTransitionError(
+      `${to} transition requires a review reason`,
+    )
+  }
+}
 
 export type TransitionTaskInput = {
   to: CompanyTaskStatus
@@ -295,16 +328,7 @@ export function transitionCompanyTask(
   task: CompanyTask,
   input: TransitionTaskInput,
 ): CompanyTask {
-  if (!ALLOWED_TRANSITIONS[task.status].includes(input.to)) {
-    throw new InvalidTaskTransitionError(
-      `Invalid task transition: ${task.status} -> ${input.to}`,
-    )
-  }
-  if (requiresReason(input.to) && !input.reason?.trim()) {
-    throw new InvalidTaskTransitionError(
-      `${input.to} transition requires a review reason`,
-    )
-  }
+  assertCompanyTaskStatusTransition(task.status, input.to, input.reason)
   assertReviewAuthority(task, input.to, input.actor)
 
   return {

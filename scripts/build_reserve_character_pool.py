@@ -20,8 +20,9 @@ from extract_game_assets import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "public/assets/fleet/chatgpt-art/source"
+SOURCE = ROOT / "assets/fleet-source/chatgpt-art/source"
 OUT = ROOT / "public/assets/fleet/reserve"
+ARCHIVE_OUT = ROOT / "assets/fleet-source/reserve"
 PADDING = 6
 POSES = ("idle", "front", "back", "left", "right", "computer")
 ACTIVE_WORKERS = (
@@ -45,6 +46,11 @@ PACKS = (
     Pack("ice-reserve-actions-a-r1.png", "ice", ("nova", "orion", "petra", "quin", "rhea", "vex")),
     Pack("ice-reserve-actions-b-r1.png", "ice", ("yuki", "zane", "aria", "boris", "ciel", "dima")),
 )
+
+
+def output_path(team: str, character_id: str, pose: str) -> Path:
+    root = OUT if pose in {"idle", "right"} else ARCHIVE_OUT
+    return root / team / character_id / f"{pose}.png"
 
 
 def sha256(path: Path) -> str:
@@ -89,6 +95,11 @@ def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+    ARCHIVE_OUT.mkdir(parents=True, exist_ok=True)
+    for team in {pack.team for pack in PACKS}:
+        team_archive = ARCHIVE_OUT / team
+        if team_archive.exists():
+            shutil.rmtree(team_archive)
     registry: List[Dict[str, object]] = []
     source_records = []
     idle_assets: List[tuple[str, Path]] = []
@@ -109,13 +120,12 @@ def main() -> None:
             "detectedBackgroundColors": checker_colors,
         })
         for column, character_id in enumerate(pack.ids):
-            character_dir = OUT / pack.team / character_id
-            character_dir.mkdir(parents=True, exist_ok=True)
             pose_records: Dict[str, Dict[str, object]] = {}
             for row, pose in enumerate(POSES):
                 region = rows[row][column]
                 crop, (x, y, width, height) = padded_crop(cleaned, region, PADDING)
-                path = character_dir / f"{pose}.png"
+                path = output_path(pack.team, character_id, pose)
+                path.parent.mkdir(parents=True, exist_ok=True)
                 crop.save(path, format="PNG", optimize=False)
                 errors = validate_asset(path, PADDING)
                 if errors:
@@ -140,7 +150,7 @@ def main() -> None:
 
     if len(registry) != 36 or len({item["characterId"] for item in registry}) != 36:
         raise ValueError("reserve pool must contain 36 unique character IDs")
-    contact = OUT / "reserve-character-idle-contact-sheet.png"
+    contact = ARCHIVE_OUT / "reserve-character-idle-contact-sheet.png"
     make_contact(idle_assets, contact)
     pool = {
         "schemaVersion": 1,

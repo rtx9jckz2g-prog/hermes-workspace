@@ -17,8 +17,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "public/assets/fleet/chatgpt-art"
-SOURCE = ART / "source/office-master-r1.png"
-REFERENCE = ROOT / "public/assets/fleet/references/user-approved-ai-office-ops.jpg"
+SOURCE = ROOT / "assets/fleet-source/chatgpt-art/source/office-master-r1.png"
+REFERENCE = ROOT / "assets/fleet-source/references/user-approved-ai-office-ops.jpg"
 OUTPUT = ART / "fleet-office-chatgpt-bg.png"
 PROVENANCE = ART / "SCENE-PROVENANCE.json"
 SIZE = (1240, 720)

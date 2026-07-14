@@ -43,4 +43,23 @@ describe('Fleet truthful view model', () => {
       { sourceHealth: 'unavailable', freshness: 'unknown', isLive: false },
     ])
   })
+
+  it('degrades source health when optional runtime truth is unavailable', () => {
+    const result = buildFleetViewModel(
+      {
+        generatedAt: '2026-07-14T12:00:00Z',
+        nodes: [node()],
+        tasks: [],
+        lineage: [],
+        snapshotDirectory: '',
+      } as never,
+      board([]) as never,
+      Date.parse('2026-07-14T12:00:00Z'),
+      { swarm: false, tasks: false, metrics: true },
+    )
+    expect(result.nodes[0]).toMatchObject({
+      sourceHealth: 'degraded',
+      unavailableSources: ['swarm', 'tasks'],
+    })
+  })
 })

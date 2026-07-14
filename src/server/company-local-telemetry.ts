@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs'
+import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
 import { getCompanyBoardPaths } from './company-board-paths'
 import {
   CompanyWorkerIntentSpool,
   createCompanyWorkerIntentKey,
+  getCompanyWorkerIntentKeyPath,
   readCompanyWorkerIntentKey,
   signCompanyWorkerIntent,
 } from './company-worker-event-intent'
 import type {
+  CompanyWorkerIntentKeyResolver,
   CompanyWorkerIntentV1,
   UnsignedCompanyWorkerIntentV1,
   WorkerEventType,
@@ -28,14 +31,31 @@ function assertLocalIdentifier(value: string, field: string): void {
 
 export class CompanyLocalTelemetry {
   private readonly spool: CompanyWorkerIntentSpool
-  private readonly key: Buffer
+  private readonly keyForWorker: CompanyWorkerIntentKeyResolver
 
   constructor(workspaceStateDir: string) {
     const paths = getCompanyBoardPaths(workspaceStateDir)
-    this.key = existsSync(paths.localIntentKey)
-      ? readCompanyWorkerIntentKey(paths.localIntentKey)
-      : createCompanyWorkerIntentKey(paths.localIntentKey)
-    this.spool = new CompanyWorkerIntentSpool(paths.workerIntentSpool, this.key)
+    const keys = new Map<string, Buffer>()
+    this.keyForWorker = (workerId) => {
+      if (!DEFAULT_COMPANY_WORKERS.some((worker) => worker.id === workerId)) {
+        return undefined
+      }
+      const cached = keys.get(workerId)
+      if (cached) return cached
+      const keyPath = getCompanyWorkerIntentKeyPath(
+        paths.workerIntentKeys,
+        workerId,
+      )
+      const key = existsSync(keyPath)
+        ? readCompanyWorkerIntentKey(keyPath)
+        : createCompanyWorkerIntentKey(keyPath)
+      keys.set(workerId, key)
+      return key
+    }
+    this.spool = new CompanyWorkerIntentSpool(
+      paths.workerIntentSpool,
+      this.keyForWorker,
+    )
   }
 
   pending(): Array<CompanyWorkerIntentV1> {
@@ -171,6 +191,8 @@ export class CompanyLocalTelemetry {
     const identity = input.runId ?? `${input.workerId}-${input.occurredAt}`
     const intentId = `${identity}:${step}`.replaceAll(/[^A-Za-z0-9._:-]/g, '-')
     assertLocalIdentifier(intentId, 'intentId')
+    const key = this.keyForWorker(input.workerId)
+    if (!key) throw new Error('Worker signing key is unavailable')
     return signCompanyWorkerIntent({
       schemaVersion: 1,
       intentId,
@@ -184,6 +206,6 @@ export class CompanyLocalTelemetry {
       occurredAt: input.occurredAt,
       eventType,
       payload,
-    } as UnsignedCompanyWorkerIntentV1, this.key)
+    } as UnsignedCompanyWorkerIntentV1, key)
   }
 }

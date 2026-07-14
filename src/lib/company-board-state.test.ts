@@ -3,6 +3,7 @@ import {
   COMPANY_TEAMS,
   DEFAULT_COMPANY_WORKERS,
   InvalidTaskTransitionError,
+  assertCompanyTaskStatusTransition,
   transitionCompanyTask,
 } from './company-board-state'
 import type { CompanyReviewActor, CompanyTask } from './company-board-types'
@@ -146,5 +147,33 @@ describe('company review state machine', () => {
         at: now,
       }),
     ).toThrow('working -> done')
+  })
+
+  it('rejects unknown transition status values before graph lookup', () => {
+    expect(() =>
+      assertCompanyTaskStatusTransition('unknown' as never, 'working'),
+    ).toThrow('Invalid task transition status')
+  })
+
+  it('requires PM authority to enter and decide PM review', () => {
+    expect(() =>
+      transitionCompanyTask(task('review_requested'), {
+        to: 'pm_review',
+        actor: {
+          workerId: 'codex-mac',
+          role: 'developer',
+          teamId: 'mac-studio',
+        },
+        at: now,
+      }),
+    ).toThrow('PM review requires a PM actor')
+
+    expect(() =>
+      transitionCompanyTask(task('pm_review'), {
+        to: 'mini_review',
+        actor: mini,
+        at: now,
+      }),
+    ).toThrow('Only the owning team PM')
   })
 })

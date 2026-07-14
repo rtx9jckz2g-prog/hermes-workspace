@@ -1,4 +1,4 @@
-import { mkdtempSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -49,6 +49,11 @@ describe('CompanyLocalTelemetry', () => {
       `${first[0].intentId}.json`,
     )
     expect(statSync(pending).mode & 0o777).toBe(0o600)
+    const paths = getCompanyBoardPaths(root)
+    expect(statSync(join(paths.workerIntentKeys, 'mini.key')).mode & 0o777).toBe(
+      0o600,
+    )
+    expect(existsSync(join(paths.root, 'local-intent.key'))).toBe(false)
   })
 
   it('ends execution at review_requested and never claims publish/done', () => {

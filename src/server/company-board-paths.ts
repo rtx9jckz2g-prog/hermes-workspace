@@ -5,7 +5,7 @@ export type CompanyBoardPaths = {
   root: string
   eventSpool: string
   workerIntentSpool: string
-  localIntentKey: string
+  workerIntentKeys: string
   eventHistory: string
   sequenceState: string
   hostControl: string
@@ -20,7 +20,7 @@ export function getCompanyBoardPaths(
     root,
     eventSpool: join(root, 'spool'),
     workerIntentSpool: join(root, 'worker-intents'),
-    localIntentKey: join(root, 'local-intent.key'),
+    workerIntentKeys: join(root, 'worker-intent-keys'),
     eventHistory: join(root, 'events.jsonl'),
     sequenceState: join(root, 'event-sequence.json'),
     hostControl: join(root, 'host-control.json'),

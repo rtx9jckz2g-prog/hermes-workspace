@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/screens/fleet/**/*.ts",
+    "src/screens/fleet/**/*.tsx",
+    "src/lib/company-*.ts",
+    "src/lib/fleet-*.ts",
+    "src/server/company-*.ts",
+    "scripts/company_local_*.ts"
+  ],
+  "exclude": ["dist", "node_modules"]
+}

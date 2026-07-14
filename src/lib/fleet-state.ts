@@ -359,7 +359,18 @@ export function mergeFleetSources(
       task.status !== 'backlog' &&
       !isTerminalFleetTaskStatus(task.status)
     ) {
-      taskByAssignee.set(task.assignee, task)
+      const current = taskByAssignee.get(task.assignee)
+      const taskUpdatedAt = task.updatedAt ? Date.parse(task.updatedAt) : NaN
+      const currentUpdatedAt = current?.updatedAt
+        ? Date.parse(current.updatedAt)
+        : NaN
+      const taskIsNewer =
+        !current ||
+        (Number.isFinite(taskUpdatedAt) &&
+          (!Number.isFinite(currentUpdatedAt) ||
+            taskUpdatedAt > currentUpdatedAt ||
+            (taskUpdatedAt === currentUpdatedAt && task.id < current.id)))
+      if (taskIsNewer) taskByAssignee.set(task.assignee, task)
     }
   }
 

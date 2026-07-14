@@ -16,6 +16,8 @@ import { canonicalJson } from './company-event-spool'
 import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
 
 const TEST_KEY = Buffer.alloc(32, 7)
+const MINI_KEY = Buffer.alloc(32, 9)
+const BUILDER_KEY = Buffer.alloc(32, 11)
 
 function transitionIntent(
   overrides: Partial<
@@ -35,10 +37,10 @@ function transitionIntent(
     occurredAt: '2026-07-12T02:17:00.000Z',
     eventType: 'task.transitioned',
     payload: {
-      from: 'pm_review',
-      to: 'rework',
-      revision: 1,
-      reason: 'Authority commit was not serialized with lease mutation',
+      from: 'working',
+      to: 'review_requested',
+      revision: 0,
+      reason: null,
     },
     ...overrides,
   }
@@ -71,6 +73,35 @@ describe('CompanyWorkerIntentSpool', () => {
     expect(() =>
       validateCompanyWorkerIntent(signed, Buffer.alloc(32, 8)),
     ).toThrow(InvalidCompanyWorkerIntentError)
+  })
+
+  it('binds spool authentication to the claimed worker identity', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-worker-keyring-'))
+    const keyForWorker = (workerId: string) =>
+      workerId === 'mini'
+        ? MINI_KEY
+        : workerId === 'builder-mini'
+          ? BUILDER_KEY
+          : undefined
+    const spool = new CompanyWorkerIntentSpool(root, keyForWorker)
+    const impersonated = signCompanyWorkerIntent(
+      {
+        ...transitionIntent(),
+        intentId: 'builder-impersonates-mini',
+        workerId: 'mini',
+        actorId: 'mini',
+        eventType: 'task.created',
+        payload: {
+          level: 'worker',
+          parentTaskId: null,
+          source: 'recurring',
+          title: 'Unauthorized Mini task',
+        },
+      } as UnsignedCompanyWorkerIntentV1,
+      BUILDER_KEY,
+    )
+
+    expect(() => spool.enqueue(impersonated)).toThrow('checksum mismatch')
   })
 
   it('rejects task.created without a taskId before signing', () => {
@@ -126,17 +157,61 @@ describe('CompanyWorkerIntentSpool', () => {
     ).toThrow('not authorized')
   })
 
+  it('rejects unknown, forbidden, and review-bypass task transitions before signing', () => {
+    expect(() =>
+      signCompanyWorkerIntent(
+        transitionIntent({
+          payload: {
+            from: 'queued',
+            to: 'not-a-status',
+            revision: 0,
+            reason: null,
+          } as never,
+        }),
+        TEST_KEY,
+      ),
+    ).toThrow('payload.to')
+
+    expect(() =>
+      signCompanyWorkerIntent(
+        transitionIntent({
+          payload: {
+            from: 'queued',
+            to: 'approved',
+            revision: 0,
+            reason: null,
+          },
+        }),
+        TEST_KEY,
+      ),
+    ).toThrow('Invalid task transition')
+
+    expect(() =>
+      signCompanyWorkerIntent(
+        transitionIntent({
+          payload: {
+            from: 'pm_review',
+            to: 'rework',
+            revision: 1,
+            reason: 'Attempt to bypass the owning PM review event',
+          },
+        }),
+        TEST_KEY,
+      ),
+    ).toThrow(/review workflow/i)
+  })
+
   it('does not fabricate worker activity when no intent was emitted', () => {
     const spool = new CompanyWorkerIntentSpool(
       mkdtempSync(join(tmpdir(), 'company-worker-intent-empty-')),
-      TEST_KEY,
+      () => TEST_KEY,
     )
     expect(spool.pending()).toEqual([])
   })
 
   it('durably spools a certified worker intent with private permissions', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-'))
-    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const spool = new CompanyWorkerIntentSpool(root, () => TEST_KEY)
     const intent = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     expect(spool.enqueue(intent)).toEqual(intent)
     expect(spool.pending()).toEqual([intent])
@@ -160,10 +235,10 @@ describe('CompanyWorkerIntentSpool', () => {
       signCompanyWorkerIntent(
         transitionIntent({
           payload: {
-            from: 'pm_review',
-            to: 'rework',
-            revision: 1,
-            reason: 'rework',
+            from: 'working',
+            to: 'review_requested',
+            revision: 0,
+            reason: null,
             rawPrompt: 'must never enter durable state',
           } as never,
         }),
@@ -174,7 +249,7 @@ describe('CompanyWorkerIntentSpool', () => {
 
   it('rejects checksum tampering and conflicting reuse of an intent ID', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-conflict-'))
-    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const spool = new CompanyWorkerIntentSpool(root, () => TEST_KEY)
     const first = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     spool.enqueue(first)
 
@@ -189,9 +264,9 @@ describe('CompanyWorkerIntentSpool', () => {
     const conflict = signCompanyWorkerIntent(
       transitionIntent({
         payload: {
-          from: 'pm_review',
-          to: 'rework',
-          revision: 1,
+          from: 'working',
+          to: 'blocked',
+          revision: 0,
           reason: 'different valid content',
         },
       }),
@@ -204,7 +279,7 @@ describe('CompanyWorkerIntentSpool', () => {
 
   it('acknowledges an intent idempotently', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-intent-ack-'))
-    const spool = new CompanyWorkerIntentSpool(root, TEST_KEY)
+    const spool = new CompanyWorkerIntentSpool(root, () => TEST_KEY)
     const intent = signCompanyWorkerIntent(transitionIntent(), TEST_KEY)
     spool.enqueue(intent)
     spool.acknowledge(intent.intentId)

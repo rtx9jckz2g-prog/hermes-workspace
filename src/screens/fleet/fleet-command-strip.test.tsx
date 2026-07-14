@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FleetCommandStrip } from './fleet-command-strip'
 
@@ -73,12 +79,14 @@ describe('FleetCommandStrip', () => {
     expect(
       screen.getByRole('region', { name: 'Fleet command controls' }),
     ).toBeTruthy()
-    expect(screen.getByLabelText('Worker roster')).toBeTruthy()
-    expect(
-      screen
-        .getByRole('tab', { name: /Mini.*online/i })
-        .getAttribute('aria-selected'),
-    ).toBe('true')
+    expect(screen.getByRole('tablist', { name: 'Office rooms' })).toBeTruthy()
+    const roster = screen.getByRole('list', { name: 'Worker roster' })
+    expect(within(roster).getAllByRole('listitem')).toHaveLength(2)
+    const selectedRoom = screen.getByRole('tab', { name: /Mini.*online/i })
+    const roomPanel = screen.getByRole('tabpanel')
+    expect(selectedRoom.getAttribute('aria-controls')).toBe(roomPanel.id)
+    expect(roomPanel.getAttribute('aria-labelledby')).toBe(selectedRoom.id)
+    expect(selectedRoom.getAttribute('aria-selected')).toBe('true')
     expect(
       screen.getByRole('button', { name: /Explore Campus/i }).className,
     ).toContain('min-h-11')
