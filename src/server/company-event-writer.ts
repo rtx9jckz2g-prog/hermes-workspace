@@ -173,7 +173,24 @@ export class CompanyEventWriter {
 
   append(draft: CompanyEventDraft, nowMs = Date.now()): CompanyEventEnvelopeV1 {
     return this.withWriterAuthority(nowMs, () => {
-      const event = this.createEvent(draft, nowMs, this.reserveSequence())
+      const history = readAllCompanyEvents(this.workspaceStateDir)
+      const state = readSequenceState(this.paths.sequenceState)
+      if (this.hostEpoch < state.lastHostEpoch) {
+        throw new CompanySequenceStoreError(
+          'Host epoch is older than the authoritative sequence state',
+        )
+      }
+      const sequence = state.lastSequence + 1
+      const event = validateCompanyEvent(
+        this.createEvent(draft, nowMs, sequence),
+      )
+      projectCompanyTasks(this.candidateHistory(history, event))
+      this.writeSequenceState({
+        schemaVersion: 1,
+        lastSequence: sequence,
+        lastHostEpoch: this.hostEpoch,
+        sourceIntents: state.sourceIntents,
+      })
       this.project(event)
       return event
     })
@@ -209,7 +226,7 @@ export class CompanyEventWriter {
     nowMs = Date.now(),
   ): Array<CompanyEventEnvelopeV1> {
     return this.withWriterAuthority(nowMs, () => {
-      const intents = intentSpool.pending()
+      const pendingEntries = intentSpool.pendingEntries()
       let history = readAllCompanyEvents(this.workspaceStateDir)
       let state = readSequenceState(this.paths.sequenceState)
       const recordedIds = new Set(history.map((event) => event.eventId))
@@ -222,7 +239,12 @@ export class CompanyEventWriter {
       // Validate and project the whole batch in memory before reserving sequence
       // state or appending history. A permanently invalid intent is quarantined
       // without blocking later valid intents.
-      for (const intent of intents) {
+      for (const entry of pendingEntries) {
+        if (entry.status === 'rejected') {
+          intentSpool.rejectPendingFile(entry.fileName)
+          continue
+        }
+        const intent = entry.intent
         try {
           const prepared = this.prepareIntent(intent, state, nowMs)
           this.assertIntentAuthority(intent, tasks)
@@ -261,7 +283,9 @@ export class CompanyEventWriter {
       // accepted intents remain replayable until it succeeds; rejected intents
       // are never ACKed or entered into authoritative sequence/history.
       afterCommit(events, tasks)
-      acceptedIntents.forEach((intent) => intentSpool.acknowledge(intent.intentId))
+      acceptedIntents.forEach((intent) =>
+        intentSpool.acknowledge(intent.intentId),
+      )
       return events
     })
   }
@@ -286,7 +310,11 @@ export class CompanyEventWriter {
       )
     }
     const sequence = state.lastSequence + 1
-    const event = this.createEvent(this.draftFromIntent(intent), nowMs, sequence)
+    const event = this.createEvent(
+      this.draftFromIntent(intent),
+      nowMs,
+      sequence,
+    )
     return {
       event,
       nextState: {
@@ -321,7 +349,9 @@ export class CompanyEventWriter {
     intent: CompanyWorkerIntentV1,
     tasks: Array<CompanyTask>,
   ): void {
-    const worker = DEFAULT_COMPANY_WORKERS.find((item) => item.id === intent.workerId)
+    const worker = DEFAULT_COMPANY_WORKERS.find(
+      (item) => item.id === intent.workerId,
+    )
     if (
       !worker ||
       worker.teamId !== intent.teamId ||
@@ -347,10 +377,7 @@ export class CompanyEventWriter {
         'Worker may not mutate another team task',
       )
     }
-    if (
-      worker.role === 'developer' &&
-      task.assignedWorkerId !== worker.id
-    ) {
+    if (worker.role === 'developer' && task.assignedWorkerId !== worker.id) {
       throw new InvalidCompanyWorkerIntentAuthorityError(
         'Developer may only mutate a task assigned to that worker',
       )
@@ -534,7 +561,10 @@ export class CompanyEventWriter {
       alreadyRecorded = history.split('\n').some((line) => {
         if (!line) return false
         try {
-          return (JSON.parse(line) as { eventId?: unknown }).eventId === event.eventId
+          return (
+            (JSON.parse(line) as { eventId?: unknown }).eventId ===
+            event.eventId
+          )
         } catch {
           throw new CompanySequenceStoreError(
             'Unable to read Company event history',
@@ -550,23 +580,6 @@ export class CompanyEventWriter {
       )
       chmodSync(this.paths.eventHistory, 0o600)
     }
-  }
-
-  private reserveSequence(): number {
-    const current = readSequenceState(this.paths.sequenceState)
-    if (this.hostEpoch < current.lastHostEpoch) {
-      throw new CompanySequenceStoreError(
-        'Host epoch is older than the authoritative sequence state',
-      )
-    }
-    const next = current.lastSequence + 1
-    this.writeSequenceState({
-      schemaVersion: 1,
-      lastSequence: next,
-      lastHostEpoch: this.hostEpoch,
-      sourceIntents: current.sourceIntents,
-    })
-    return next
   }
 
   private writeSequenceState(state: SequenceState): void {

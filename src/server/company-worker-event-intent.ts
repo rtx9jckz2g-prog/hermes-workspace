@@ -1,4 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto'
 import {
   chmodSync,
   existsSync,
@@ -10,7 +15,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
   DEFAULT_COMPANY_WORKERS,
   InvalidTaskTransitionError,
@@ -87,6 +92,10 @@ export type UnsignedCompanyWorkerIntentV1 = {
 export type CompanyWorkerIntentV1 = UnsignedCompanyWorkerIntentV1 & {
   checksum: string
 }
+
+export type PendingCompanyWorkerIntent =
+  | { status: 'accepted'; fileName: string; intent: CompanyWorkerIntentV1 }
+  | { status: 'rejected'; fileName: string; error: unknown }
 
 export type CompanyWorkerIntentKeyResolver = (
   workerId: string,
@@ -283,7 +292,8 @@ function validateUnsignedWorkerIntent(
   }
   const stage = (input.payload as { stage?: unknown }).stage
   if (input.eventType === 'task.transitioned') {
-    const transition = input.payload as CompanyEventPayloadMap['task.transitioned']
+    const transition =
+      input.payload as CompanyEventPayloadMap['task.transitioned']
     try {
       assertCompanyTaskStatusTransition(
         transition.from,
@@ -315,16 +325,16 @@ function validateUnsignedWorkerIntent(
   }
   const roleAuthorized = Boolean(
     worker.role === 'senior-pm' ||
-      input.eventType === 'worker.heartbeat' ||
-      (worker.role === 'developer' &&
-        ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
-      (worker.role === 'reviewer' &&
-        ['review.requested', 'review.rejected', 'review.approved'].includes(
-          input.eventType,
-        ) &&
-        stage === 'pm') ||
-      (['qa', 'researcher', 'ops'].includes(worker.role) &&
-        input.eventType === 'handoff.created'),
+    input.eventType === 'worker.heartbeat' ||
+    (worker.role === 'developer' &&
+      ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
+    (worker.role === 'reviewer' &&
+      ['review.requested', 'review.rejected', 'review.approved'].includes(
+        input.eventType,
+      ) &&
+      stage === 'pm') ||
+    (['qa', 'researcher', 'ops'].includes(worker.role) &&
+      input.eventType === 'handoff.created'),
   )
   if (!roleAuthorized) {
     throw new InvalidCompanyWorkerIntentError(
@@ -439,6 +449,27 @@ export class CompanyWorkerIntentSpool {
       )
   }
 
+  pendingEntries(): Array<PendingCompanyWorkerIntent> {
+    return readdirSync(this.pendingDirectory)
+      .filter((name) => name.endsWith('.json'))
+      .sort()
+      .map((fileName) => {
+        try {
+          return {
+            status: 'accepted' as const,
+            fileName,
+            intent: this.validate(
+              JSON.parse(
+                readFileSync(join(this.pendingDirectory, fileName), 'utf8'),
+              ),
+            ),
+          }
+        } catch (error) {
+          return { status: 'rejected' as const, fileName, error }
+        }
+      })
+  }
+
   acknowledge(intentId: string): void {
     assertIdentifier(intentId, 'intentId')
     const source = join(this.pendingDirectory, `${intentId}.json`)
@@ -464,6 +495,43 @@ export class CompanyWorkerIntentSpool {
     }
     renameSync(source, target)
     chmodSync(target, 0o600)
+  }
+
+  rejectPendingFile(fileName: string): void {
+    if (basename(fileName) !== fileName || !fileName.endsWith('.json')) {
+      throw new CompanyWorkerIntentConflictError(
+        'Invalid pending intent filename',
+      )
+    }
+    const source = join(this.pendingDirectory, fileName)
+    if (!existsSync(source)) return
+    const target = join(this.rejectedDirectory, fileName)
+    if (!existsSync(target)) {
+      renameSync(source, target)
+      chmodSync(target, 0o600)
+      return
+    }
+    const sourceBytes = readFileSync(source)
+    if (sourceBytes.equals(readFileSync(target))) {
+      rmSync(source, { force: true })
+      return
+    }
+    const digest = createHash('sha256').update(sourceBytes).digest('hex')
+    const conflictTarget = join(
+      this.rejectedDirectory,
+      `${fileName.slice(0, -5)}.conflict-${digest}.json`,
+    )
+    if (existsSync(conflictTarget)) {
+      if (!sourceBytes.equals(readFileSync(conflictTarget))) {
+        throw new CompanyWorkerIntentConflictError(
+          'Rejected worker intent conflict quarantine is inconsistent',
+        )
+      }
+      rmSync(source, { force: true })
+      return
+    }
+    renameSync(source, conflictTarget)
+    chmodSync(conflictTarget, 0o600)
   }
 
   private resolveKey(input: unknown): Buffer | undefined {

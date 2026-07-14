@@ -34,19 +34,19 @@ class PartitionableWitness implements CompanyHostAuthority {
   }
 }
 
-function draft(actorId: string, nodeId: 'mac-studio' | 'mini') {
+function draft(actorId: string, nodeId: 'mac-studio' | 'mini', taskId: string) {
   return {
-    eventType: 'task.transitioned' as const,
+    eventType: 'task.created' as const,
     actorId,
     teamId: nodeId,
     nodeId,
-    taskId: 'partition-drill',
+    taskId,
     runId: 'run-partition-1',
     payload: {
-      from: 'working' as const,
-      to: 'review_requested' as const,
-      revision: 0,
-      reason: null,
+      level: 'worker' as const,
+      parentTaskId: null,
+      source: 'recurring' as const,
+      title: taskId,
     },
   }
 }
@@ -63,13 +63,16 @@ describe('Mac primary to Mini failover partition drill', () => {
     const miniWitness = new PartitionableWitness(hostStore)
     const macWriter = new CompanyEventWriter(root, macWitness, 'mac-studio', 1)
     expect(
-      macWriter.append(draft('mac-pm', 'mac-studio'), 1_100),
+      macWriter.append(draft('mac-pm', 'mac-studio', 'partition-mac'), 1_100),
     ).toMatchObject({ sequence: 1, hostEpoch: 1 })
 
     // Network partition: Mac cannot reach the authoritative Mini witness.
     macWitness.connected = false
     expect(() =>
-      macWriter.append(draft('mac-pm', 'mac-studio'), 2_000),
+      macWriter.append(
+        draft('mac-pm', 'mac-studio', 'partition-denied'),
+        2_000,
+      ),
     ).toThrow(WitnessUnavailableError)
 
     // Mini cannot promote while Mac's epoch-1 lease is still active.
@@ -80,7 +83,9 @@ describe('Mac primary to Mini failover partition drill', () => {
     // Only after expiry may Mini acquire epoch 2 and continue the sequence.
     hostStore.claim('mini', 6_001, 5_000)
     const miniWriter = new CompanyEventWriter(root, miniWitness, 'mini', 2)
-    expect(miniWriter.append(draft('mini', 'mini'), 6_100)).toMatchObject({
+    expect(
+      miniWriter.append(draft('mini', 'mini', 'partition-mini'), 6_100),
+    ).toMatchObject({
       sequence: 2,
       hostEpoch: 2,
       eventId: 'mini:2:2',
@@ -89,7 +94,7 @@ describe('Mac primary to Mini failover partition drill', () => {
     // Reconnected stale Mac is fenced by the authoritative epoch.
     macWitness.connected = true
     expect(() =>
-      macWriter.append(draft('mac-pm', 'mac-studio'), 6_200),
+      macWriter.append(draft('mac-pm', 'mac-studio', 'partition-stale'), 6_200),
     ).toThrow(HostWriteFencedError)
   })
 })
