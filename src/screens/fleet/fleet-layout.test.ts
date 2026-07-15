@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { layoutFleetWorkers } from './fleet-layout'
+import {
+  FLEET_ROOM_SAFE_CAPACITY,
+  FLEET_ROOM_SAFE_SLOTS,
+} from './fleet-visual-geometry'
 import type { FleetNodeId } from '@/lib/fleet-types'
 
 const workers = (nodeId: FleetNodeId, count: number) =>
@@ -9,31 +13,52 @@ const workers = (nodeId: FleetNodeId, count: number) =>
   }))
 
 describe('fleet worker layout', () => {
-  it('places the current roster plus reserve overflow without overlap', () => {
-    const roster = [
-      ...workers('mini', 18),
-      ...workers('mac-studio', 18),
-      ...workers('ice', 18),
-    ]
+  it('places every worker in the authored safe-slot capacity uniquely', () => {
+    const roster = (['mini', 'mac-studio', 'ice'] as const).flatMap((nodeId) =>
+      workers(nodeId, FLEET_ROOM_SAFE_CAPACITY[nodeId]),
+    )
     const layout = layoutFleetWorkers(roster)
     expect(Object.keys(layout)).toHaveLength(roster.length)
 
-    const positions = Object.values(layout)
-    for (let left = 0; left < positions.length; left += 1) {
-      for (let right = left + 1; right < positions.length; right += 1) {
-        const a = positions[left]
-        const b = positions[right]
-        expect(Math.abs(a.x - b.x) >= 56 || Math.abs(a.y - b.y) >= 60).toBe(
-          true,
+    for (const nodeId of ['mini', 'mac-studio', 'ice'] as const) {
+      const positions = workers(nodeId, FLEET_ROOM_SAFE_CAPACITY[nodeId])
+        .map((worker) => layout[worker.id])
+        .filter(
+          (position): position is NonNullable<typeof position> =>
+            Boolean(position),
         )
-      }
+      expect(positions).toHaveLength(FLEET_ROOM_SAFE_CAPACITY[nodeId])
+      expect(new Set(positions.map(({ x, y }) => `${x},${y}`)).size).toBe(
+        positions.length,
+      )
+      expect(positions).toEqual(FLEET_ROOM_SAFE_SLOTS[nodeId])
     }
   })
 
   it('is deterministic when registry order changes', () => {
-    const roster = [...workers('mini', 10), ...workers('ice', 10)]
+    const roster = [
+      ...workers('mini', FLEET_ROOM_SAFE_CAPACITY.mini),
+      ...workers('ice', FLEET_ROOM_SAFE_CAPACITY.ice),
+    ]
     expect(layoutFleetWorkers([...roster].reverse())).toEqual(
       layoutFleetWorkers(roster),
     )
+  })
+
+  it('omits room overflow instead of duplicating an occupied scene slot', () => {
+    for (const nodeId of ['mini', 'mac-studio', 'ice'] as const) {
+      const roster = workers(nodeId, FLEET_ROOM_SAFE_CAPACITY[nodeId] + 2)
+      const layout = layoutFleetWorkers(roster)
+      const visible = roster
+        .map((worker) => layout[worker.id])
+        .filter((position): position is NonNullable<typeof position> => Boolean(position))
+
+      expect(Object.keys(layout)).toHaveLength(FLEET_ROOM_SAFE_CAPACITY[nodeId])
+      expect(visible).toEqual(FLEET_ROOM_SAFE_SLOTS[nodeId])
+      expect(layout[roster.at(-1)!.id]).toBeUndefined()
+      expect(new Set(visible.map(({ x, y }) => `${x},${y}`)).size).toBe(
+        visible.length,
+      )
+    }
   })
 })

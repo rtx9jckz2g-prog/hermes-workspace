@@ -3,6 +3,14 @@ import { reserveTextureKey } from './reserve-character-pool'
 import { planFleetAssets, selectFleetTexture } from './fleet-assets'
 import { layoutFleetWorkers } from './fleet-layout'
 import { fleetMotionPolicy } from './fleet-motion'
+import {
+  SCENE_GROUND_OFFSET_Y,
+  SCENE_WORKER_NAME_OFFSET_Y,
+  SCENE_WORKER_SELECTION_RING_SIZE,
+  SCENE_WORKER_SHADOW_SIZE,
+  sceneWorkerDepth,
+  sceneWorkerScale,
+} from './fleet-visual-geometry'
 import type {
   ReserveAssignment,
   ReserveCharacterId,
@@ -30,8 +38,6 @@ type AgentVisual = {
   sprite: Phaser.GameObjects.Sprite
   ring: Phaser.GameObjects.Ellipse
   name: Phaser.GameObjects.Text
-  taskBadge: Phaser.GameObjects.Text
-  dot: Phaser.GameObjects.Arc
   activity: FleetAgentActivity
   nodeId: FleetNodeId
   texture: string
@@ -51,16 +57,6 @@ const GAME_HEIGHT = 720
 const PANEL_WIDTH = 190
 const WALK_ROWS = { up: 8, left: 9, down: 10, right: 11 } as const
 const ACTION_ROWS = { computer: 0, idle: 1 } as const
-const ACTIVITY_COLORS: Record<FleetAgentActivity, number> = {
-  unknown: 0x88939c,
-  idle: 0x5cdb97,
-  walking: 0x7bd8f3,
-  working: 0x4acbe6,
-  reviewing: 0xf4c053,
-  blocked: 0xef5f6b,
-  resting: 0xb08def,
-  offline: 0x69757f,
-}
 const NODE_COLORS: Record<FleetNodeId, number> = {
   mini: 0x49d2de,
   'mac-studio': 0x60d192,
@@ -245,7 +241,6 @@ export default function FleetGame({
           this.selectedId = agentId
           for (const [id, visual] of this.agentVisuals) {
             const selected = id === agentId
-            visual.container.setScale(selected ? 1.06 : 1)
             visual.ring.setVisible(selected)
             visual.name.setVisible(selected)
           }
@@ -501,13 +496,16 @@ export default function FleetGame({
           )
           const layout = layoutFleetWorkers(allAgents)
           for (const [id, visual] of this.agentVisuals) {
-            if (!liveIds.has(id)) {
+            if (!liveIds.has(id) || !layout[id]) {
               visual.container.destroy(true)
               this.agentVisuals.delete(id)
             }
           }
           for (const agent of allAgents) {
-            this.upsertAgent(agent, layout[agent.id])
+            const target = layout[agent.id]
+            // Room overflow remains in the truthful accessible roster/UI, but
+            // is deliberately absent from the finite decorative scene.
+            if (target) this.upsertAgent(agent, target)
           }
           this.drawLineage(next)
           this.drawUi()
@@ -549,10 +547,6 @@ export default function FleetGame({
           agent: FleetAgent,
           target: { x: number; y: number },
         ) {
-          const taskTitle = agent.currentTaskId
-            ? (this.fleet.tasks.find((task) => task.id === agent.currentTaskId)
-                ?.title ?? null)
-            : null
           const existing = this.agentVisuals.get(agent.id)
           if (existing) {
             const textureChoice = this.visualTextureFor(agent)
@@ -561,11 +555,8 @@ export default function FleetGame({
             existing.texture = textureChoice.texture
             existing.reserveCharacterId = textureChoice.reserveCharacterId
             existing.sprite.setTexture(textureChoice.texture)
-            existing.dot.setFillStyle(ACTIVITY_COLORS[agent.activity])
-            existing.taskBadge
-              .setText(taskTitle ? displayName(taskTitle, 18) : '')
-              .setVisible(Boolean(taskTitle))
             this.tweens.killTweensOf(existing.container)
+            existing.container.setDepth(sceneWorkerDepth(target.y))
             if (fleetMotionPolicy(reducedMotionRef.current).tweenPosition) {
               this.tweens.add({
                 targets: existing.container,
@@ -573,6 +564,8 @@ export default function FleetGame({
                 y: target.y,
                 duration: 760,
                 ease: 'Sine.easeInOut',
+                onUpdate: () =>
+                  existing.container.setDepth(sceneWorkerDepth(existing.container.y)),
                 onComplete: () => this.animateAgent(existing),
               })
             } else {
@@ -584,8 +577,22 @@ export default function FleetGame({
 
           const textureChoice = this.visualTextureFor(agent)
           const texture = textureChoice.texture
-          const shadow = this.add.ellipse(0, 11, 30, 8, 0x071018, 0.62)
-          const ring = this.add.ellipse(0, 11, 40, 12, 0x000000, 0)
+          const shadow = this.add.ellipse(
+            0,
+            SCENE_GROUND_OFFSET_Y,
+            SCENE_WORKER_SHADOW_SIZE.width,
+            SCENE_WORKER_SHADOW_SIZE.height,
+            0x071018,
+            0.62,
+          )
+          const ring = this.add.ellipse(
+            0,
+            SCENE_GROUND_OFFSET_Y,
+            SCENE_WORKER_SELECTION_RING_SIZE.width,
+            SCENE_WORKER_SELECTION_RING_SIZE.height,
+            0x000000,
+            0,
+          )
           ring.setStrokeStyle(2, NODE_COLORS[agent.nodeId], 0.82)
           ring.setVisible(agent.id === this.selectedId)
           const sprite = this.add.sprite(
@@ -597,14 +604,12 @@ export default function FleetGame({
               ? undefined
               : ACTION_ROWS.idle * 13,
           )
-          if (textureChoice.reserveCharacterId) {
-            sprite.setScale(Math.min(60 / sprite.width, 60 / sprite.height))
-          } else {
-            sprite.setScale(1.18)
-          }
-          sprite.setOrigin(0.5, 0.82)
+          sprite.setScale(sceneWorkerScale(sprite.width, sprite.height))
+          // The container position is the foot point. Keep every texture type
+          // grounded at the same coordinate as its shadow and selection ring.
+          sprite.setOrigin(0.5, 1)
           const name = this.add
-            .text(0, 27, displayName(agent.label, 14), {
+            .text(0, SCENE_WORKER_NAME_OFFSET_Y, displayName(agent.label, 14), {
               fontFamily: 'monospace',
               fontSize: '10px',
               color: '#ffffff',
@@ -614,47 +619,22 @@ export default function FleetGame({
             .setOrigin(0.5)
             .setResolution(2)
             .setVisible(agent.id === this.selectedId)
-          const taskBadge = this.add
-            .text(0, -47, taskTitle ? displayName(taskTitle, 18) : '', {
-              fontFamily: 'monospace',
-              fontSize: '8px',
-              color: '#fff2cf',
-              backgroundColor: '#172733ee',
-              padding: { x: 4, y: 2 },
-            })
-            .setOrigin(0.5)
-            .setResolution(2)
-            .setVisible(Boolean(taskTitle))
-          const dot = this.add.circle(
-            22,
-            -27,
-            6,
-            ACTIVITY_COLORS[agent.activity],
-          )
-          dot.setStrokeStyle(2, 0x13202a)
           const container = this.add
             .container(target.x, target.y, [
               shadow,
               ring,
               sprite,
-              dot,
               name,
-              taskBadge,
             ])
             .setSize(66, 72)
+            .setDepth(sceneWorkerDepth(target.y))
             .setInteractive({ useHandCursor: true })
           container.on('pointerdown', () => onSelectRef.current(agent.id))
-          container.on('pointerover', () => container.setScale(1.04))
-          container.on('pointerout', () =>
-            container.setScale(this.selectedId === agent.id ? 1.06 : 1),
-          )
           const visual: AgentVisual = {
             container,
             sprite,
             ring,
             name,
-            taskBadge,
-            dot,
             activity: agent.activity,
             nodeId: agent.nodeId,
             texture,
@@ -698,7 +678,7 @@ export default function FleetGame({
             visual.sprite.setTexture(texture)
             visual.texture = texture
             visual.sprite.setScale(
-              Math.min(60 / visual.sprite.width, 60 / visual.sprite.height),
+              sceneWorkerScale(visual.sprite.width, visual.sprite.height),
             )
             return
           }
@@ -827,12 +807,26 @@ export default function FleetGame({
     scene?.updateReducedMotion?.()
   }, [reducedMotion])
 
+  const selectedRoomLabel: Record<FleetNodeId, string> = {
+    mini: 'MINI · PAGE OPS · COMPANY PM',
+    'mac-studio': 'MAC STUDIO · COMPUTE · STOCK TRADING',
+    ice: 'ICE · WINDOWS · STOCK TRADING',
+  }
+
   return (
-    <div
-      ref={hostRef}
-      role="img"
-      aria-label="Company AI Office scene. Worker positions and activity cues reflect the latest registry, task, and heartbeat state."
-      className="min-h-[420px] w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden rounded-xl bg-[#101c26] sm:overflow-hidden"
-    />
+    <div className="relative min-w-0 max-w-full overflow-hidden rounded-xl bg-[#101c26]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-2 z-10 max-w-[calc(100%-1rem)] -translate-x-1/2 truncate rounded border border-cyan-300/70 bg-slate-950/90 px-3 py-1 font-mono text-[10px] font-bold tracking-wide text-amber-50 shadow sm:hidden"
+      >
+        {selectedRoomLabel[selectedNodeId]}
+      </div>
+      <div
+        ref={hostRef}
+        role="img"
+        aria-label="Company AI Office scene. Worker positions reflect the latest registry; detailed task and activity truth remains available in the roster and detail panel."
+        className="min-h-[420px] w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden sm:overflow-hidden"
+      />
+    </div>
   )
 }

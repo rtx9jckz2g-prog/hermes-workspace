@@ -1,33 +1,26 @@
+import { FLEET_ROOM_SAFE_SLOTS } from './fleet-visual-geometry'
+import type { FleetWorkerPosition } from './fleet-visual-geometry'
 import type { FleetNodeId } from '@/lib/fleet-types'
 
 type LayoutWorker = { id: string; nodeId: FleetNodeId }
-export type FleetWorkerPosition = { x: number; y: number }
+export type { FleetWorkerPosition } from './fleet-visual-geometry'
 
-const ZONES: Record<
-  FleetNodeId,
-  { x: number; y: number; columns: number; columnGap: number; rowGap: number }
-> = {
-  mini: { x: 255, y: 174, columns: 5, columnGap: 64, rowGap: 66 },
-  'mac-studio': { x: 370, y: 500, columns: 8, columnGap: 64, rowGap: 66 },
-  ice: { x: 735, y: 174, columns: 5, columnGap: 64, rowGap: 66 },
-}
-
-/** Stable registry layout sized for the canonical roster plus each reserve pool. */
+/** Stable registry layout anchored to the composed office's open floor. */
 export function layoutFleetWorkers(
   workers: ReadonlyArray<LayoutWorker>,
-): Record<string, FleetWorkerPosition> {
-  const result: Record<string, FleetWorkerPosition> = {}
+): Partial<Record<string, FleetWorkerPosition>> {
+  const result: Partial<Record<string, FleetWorkerPosition>> = {}
 
   for (const nodeId of ['mini', 'mac-studio', 'ice'] as const) {
-    const zone = ZONES[nodeId]
+    const slots = FLEET_ROOM_SAFE_SLOTS[nodeId]
     const nodeWorkers = workers
       .filter((worker) => worker.nodeId === nodeId)
       .sort((left, right) => left.id.localeCompare(right.id))
-    nodeWorkers.forEach((worker, index) => {
-      result[worker.id] = {
-        x: zone.x + (index % zone.columns) * zone.columnGap,
-        y: zone.y + Math.floor(index / zone.columns) * zone.rowGap,
-      }
+    nodeWorkers.slice(0, slots.length).forEach((worker, index) => {
+      // The accessible roster can truthfully contain more workers than this
+      // decorative room can safely show. Omit overflow rather than modulo it
+      // onto an occupied foot point or through baked furniture.
+      result[worker.id] = slots[index]
     })
   }
 
