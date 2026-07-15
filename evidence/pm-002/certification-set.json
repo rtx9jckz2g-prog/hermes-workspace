@@ -1,0 +1,29 @@
+{
+  "schema": "pm-onboarding-certification-set.v1",
+  "scenario": "PM-002",
+  "certifiedAt": "2026-07-15T11:14:20.000Z",
+  "observationRegistrySha256": "4c613d43427780ce1fc7e47d346be1f5ba1f074140344b6edfc182ab47e4649a",
+  "subjects": [
+    {
+      "workerId": "mini",
+      "certificationId": "onboarding-mini-builder-mini-ee90a26414c9303c",
+      "manifestSha256": "dd77bdbe9339cb31b5c322e584a90703ed355a49ee1b6d4b5a782bebfefa347b",
+      "transcriptSha256": "74feb02c2c69030435bd06d6eb705fa31808d9abc3199824c980295fb4b89172",
+      "finalSnapshotSha256": "01da9be793d323c7dd29930d0226c1f17a6b27a88b9e328cc8cbc28d1352a580"
+    },
+    {
+      "workerId": "mac-pm",
+      "certificationId": "onboarding-mac-pm-codex-mac-ec8f72dcd1c6ce95",
+      "manifestSha256": "8004a61ed10c2ec8ef3e3db8a97abcc48c560e1c91a50bedcf6907a749800501",
+      "transcriptSha256": "33af790ab7adb6c3fe2ae4d3f71ff8b1736d61fcc2052e85dafa473dedb79619",
+      "finalSnapshotSha256": "72ca5724a26df4ec902bc03120fe1c5faaf74fcacb76343e9ed0934b830acd2e"
+    },
+    {
+      "workerId": "ice",
+      "certificationId": "onboarding-ice-ice-page-ops-0c275b32a5dfcf96",
+      "manifestSha256": "12497a1e56dc659ae9d93aca82a919a9048352c87fcd368c58a709ecab098393",
+      "transcriptSha256": "93ea146465afa62c33233d7f855d8ac0d4192be562f41f72d84dd820bd424509",
+      "finalSnapshotSha256": "ca87e5798355721dd6095025cad9da6be888388d7c6429d7ab4bcc1513e05d5d"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import {
   readCompanyTasks,
 } from '../../server/company-board-store'
 import { CompanyHostControlStore } from '../../server/company-host-control-store'
+import { loadBundledPmOnboardingCertifications } from '../../server/company-pm-onboarding-certification-evidence'
 import { getClaudeRoot } from '../../server/claude-paths'
 import { getStateDir } from '../../server/workspace-state-dir'
 import { buildFleetState } from './fleet-state'
@@ -45,6 +46,8 @@ export const Route = createFileRoute('/api/company-board-state')({
               tasks: readCompanyTasks(workspaceStateDir),
               recentEvents: readCompanyEvents(workspaceStateDir, 100),
               hostControl,
+              onboardingCertifications:
+                loadBundledPmOnboardingCertifications(),
             }),
           )
         } catch {
