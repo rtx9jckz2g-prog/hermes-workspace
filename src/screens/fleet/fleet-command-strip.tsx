@@ -122,11 +122,11 @@ export function FleetCommandStrip({
           aria-label="Worker roster"
           data-room-label={selectedNode?.label ?? 'Room'}
           data-roving-group
-          className="flex list-none gap-2 overflow-x-auto pb-1"
+          className="grid min-w-0 list-none grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
         >
           {workers.length ? (
             workers.map((worker) => (
-              <li key={worker.id} className="shrink-0">
+              <li key={worker.id} className="min-w-0">
                 <button
                   type="button"
                   aria-pressed={worker.id === selectedAgentId}
@@ -140,7 +140,7 @@ export function FleetCommandStrip({
                       onSelectAgent(worker.id)
                     }
                   }}
-                  className={`min-h-11 min-w-36 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${worker.id === selectedAgentId ? 'border-cyan-300/60 bg-cyan-300/15 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/30'}`}
+                  className={`min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${worker.id === selectedAgentId ? 'border-cyan-300/60 bg-cyan-300/15 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/30'}`}
                 >
                   <span className="block font-semibold text-slate-100">
                     {worker.label}

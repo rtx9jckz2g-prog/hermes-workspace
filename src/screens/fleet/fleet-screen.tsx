@@ -520,7 +520,7 @@ export function FleetScreen() {
         <section
           ref={campusRef}
           tabIndex={-1}
-          aria-label="Pixel Office campus"
+          aria-label="HD AI Office campus"
           className={`relative mt-2 h-fit min-h-[420px] min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#101c26] shadow-[0_24px_80px_rgba(0,0,0,0.4)] ${campusMode ? 'block' : 'hidden sm:block'}`}
         >
           <p
@@ -536,7 +536,7 @@ export function FleetScreen() {
             <Suspense
               fallback={
                 <div className="flex min-h-[420px] items-center justify-center text-sm text-slate-400">
-                  Loading production pixel office…
+                  Loading HD AI Office…
                 </div>
               }
             >
@@ -618,8 +618,8 @@ export function FleetScreen() {
         />
 
         <p className="px-2 pt-2 text-center text-xs text-slate-400">
-          ChatGPT/Codex scene provenance in{' '}
-          <code>public/assets/fleet/chatgpt-art/SCENE-PROVENANCE.json</code>
+          HD scene provenance in{' '}
+          <code>public/assets/fleet/hd/ASSET-PROVENANCE.json</code>
           {' · '}Character provenance in{' '}
           <code>public/assets/fleet/company/ASSET-PROVENANCE.json</code>
         </p>

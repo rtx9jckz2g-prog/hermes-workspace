@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "assetSetId": "ai-office-hd-r1",
+  "state": "candidate",
+  "createdAt": "2026-07-15",
+  "generator": {
+    "provider": "openai-codex",
+    "model": "gpt-image-2-high",
+    "mode": "image-to-image",
+    "reference": "public/assets/fleet/chatgpt-art/fleet-office-chatgpt-bg.png",
+    "promptContract": "Three-room AI Fleet office with empty side panels, smooth HD cel-shaded game illustration, large readable forms, clear floor zones, no people, no text, no telemetry, no logos, no pixel art or dithering."
+  },
+  "source": {
+    "path": "evidence/fleet-hd/source/ai-office-hd-master-r1.png",
+    "width": 1649,
+    "height": 954,
+    "sha256": "357db01e8dfcda1cd5aa71b522edadc34fc3f2120701b837de6b2b38ac7677a7"
+  },
+  "runtime": {
+    "path": "public/assets/fleet/hd/ai-office-hd-bg.webp",
+    "width": 1240,
+    "height": 720,
+    "format": "webp",
+    "quality": 88,
+    "sha256": "e2859c15f49d3a2c341024cdea79708bd9665aaa1f4858fbfc2882551be96de5",
+    "fileBytes": 159394,
+    "worldDisplayWidth": 1240,
+    "worldDisplayHeight": 720
+  },
+  "policy": {
+    "originalGeneration": true,
+    "copiedProprietaryPixels": false,
+    "bakedDynamicText": false,
+    "bakedOperationalState": false,
+    "runtimeNetworkFetch": false
+  },
+  "qa": {
+    "technical": "pending",
+    "art": "pending",
+    "runtime": "pending",
+    "userApproval": "pending"
+  }
+}

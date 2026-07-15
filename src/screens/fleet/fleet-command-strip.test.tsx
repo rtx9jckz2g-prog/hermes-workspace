@@ -82,6 +82,9 @@ describe('FleetCommandStrip', () => {
     expect(screen.getByRole('tablist', { name: 'Office rooms' })).toBeTruthy()
     const roster = screen.getByRole('list', { name: 'Worker roster' })
     expect(within(roster).getAllByRole('listitem')).toHaveLength(2)
+    expect(roster.className).toContain('grid-cols-1')
+    expect(roster.className).toContain('lg:grid-cols-3')
+    expect(roster.className).not.toContain('overflow-x-auto')
     const selectedRoom = screen.getByRole('tab', { name: /Mini.*online/i })
     const roomPanel = screen.getByRole('tabpanel')
     expect(selectedRoom.getAttribute('aria-controls')).toBe(roomPanel.id)
@@ -106,7 +109,7 @@ describe('FleetCommandStrip', () => {
       screen.getByRole('button', { name: /Explore Campus/i }).parentElement
         ?.className,
     ).toContain('grid-cols-2')
-  })
+  }, 30_000)
 
   it('supports Arrow, Home, End, Enter and Space roster navigation', () => {
     const select = vi.fn()

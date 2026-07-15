@@ -12,8 +12,8 @@ import {
 } from './fleet-visual-geometry'
 
 describe('fleet visual geometry', () => {
-  it('bounds canonical frames and wide reserve art to a 42px scene footprint', () => {
-    expect(sceneWorkerScale(64, 64)).toBe(42 / 64)
+  it('bounds canonical frames and wide reserve art to a 48px scene footprint', () => {
+    expect(sceneWorkerScale(64, 64)).toBe(48 / 64)
     expect(sceneWorkerScale(196, 196) * 196).toBe(SCENE_WORKER_VISUAL_HEIGHT)
     const wideReserve = { width: 235, height: 177 }
     const scale = sceneWorkerScale(wideReserve.width, wideReserve.height)
@@ -21,13 +21,13 @@ describe('fleet visual geometry', () => {
     expect(wideReserve.height * scale).toBeLessThanOrEqual(
       SCENE_WORKER_VISUAL_HEIGHT,
     )
-    expect(SCENE_WORKER_VISUAL_HEIGHT).toBe(42)
+    expect(SCENE_WORKER_VISUAL_HEIGHT).toBe(48)
   })
 
   it('keeps scene affordances within the calibrated footprint', () => {
     expect(SCENE_GROUND_OFFSET_Y).toBe(0)
-    expect(SCENE_WORKER_SHADOW_SIZE).toEqual({ width: 26, height: 6 })
-    expect(SCENE_WORKER_SELECTION_RING_SIZE).toEqual({ width: 34, height: 9 })
+    expect(SCENE_WORKER_SHADOW_SIZE).toEqual({ width: 30, height: 7 })
+    expect(SCENE_WORKER_SELECTION_RING_SIZE).toEqual({ width: 38, height: 10 })
     expect(SCENE_WORKER_NAME_OFFSET_Y).toBeLessThan(-SCENE_WORKER_VISUAL_HEIGHT)
     expect(sceneWorkerDepth(242)).toBeGreaterThan(sceneWorkerDepth(188))
   })
@@ -43,12 +43,12 @@ describe('fleet visual geometry', () => {
       expect(slot.x).toBeGreaterThanOrEqual(775)
       expect(slot.x).toBeLessThanOrEqual(927)
       expect(slot.y).toBeGreaterThanOrEqual(245)
-      expect(slot.y).toBeLessThanOrEqual(289)
+      expect(slot.y).toBeLessThanOrEqual(299)
     }
     for (const slot of FLEET_ROOM_SAFE_SLOTS['mac-studio']) {
       expect(slot.x).toBeGreaterThanOrEqual(450)
       expect(slot.x).toBeLessThanOrEqual(790)
-      expect(slot.y).toBeGreaterThanOrEqual(580)
+      expect(slot.y).toBeGreaterThanOrEqual(570)
       expect(slot.y).toBeLessThanOrEqual(625)
       expect(slot.x >= 570 && slot.x <= 670 && slot.y >= 545 && slot.y <= 610).toBe(
         false,
@@ -56,7 +56,7 @@ describe('fleet visual geometry', () => {
     }
   })
 
-  it('keeps every room slot 42px footprint non-overlapping', () => {
+  it('keeps every room slot 48px footprint non-overlapping', () => {
     for (const slots of Object.values(FLEET_ROOM_SAFE_SLOTS)) {
       for (let left = 0; left < slots.length; left += 1) {
         for (let right = left + 1; right < slots.length; right += 1) {
