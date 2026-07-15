@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { getRootSurfaceState } from './-root-layout-state'
+import {
+  getRootSurfaceState,
+  shouldSuppressPostOnboardingOverlays,
+} from './-root-layout-state'
 
 describe('root layout surface state', () => {
+  it('suppresses post-onboarding overlays on operational Fleet routes', () => {
+    expect(shouldSuppressPostOnboardingOverlays('/fleet')).toBe(true)
+    expect(shouldSuppressPostOnboardingOverlays('/fleet/node/mini')).toBe(true)
+    expect(shouldSuppressPostOnboardingOverlays('/chat')).toBe(false)
+  })
+
   it('shows fullscreen onboarding until onboarding is complete', () => {
     expect(getRootSurfaceState(false)).toEqual({
       showLogin: false,

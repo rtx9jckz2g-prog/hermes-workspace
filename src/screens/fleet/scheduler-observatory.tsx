@@ -65,8 +65,11 @@ export function selectSchedulerJobs(
   return { visible: matches.slice(0, limit), total: matches.length }
 }
 
-export function summarizeSchedulerTelemetry(state: FleetState) {
-  const reference = Date.parse(state.generatedAt)
+export function summarizeSchedulerTelemetry(
+  state: FleetState,
+  now = Date.now(),
+) {
+  const reference = now
   const schedulers = state.nodes.flatMap((node) => node.schedulers)
   const exceptionCount = schedulers
     .flatMap((scheduler) => scheduler.jobs)
@@ -99,10 +102,16 @@ export function summarizeSchedulerTelemetry(state: FleetState) {
   }
 }
 
-export function SchedulerObservatory({ state }: { state: FleetState }) {
+export function SchedulerObservatory({
+  state,
+  now = Date.now(),
+}: {
+  state: FleetState
+  now?: number
+}) {
   const [filter, setFilter] = useState('')
   const [limits, setLimits] = useState<Record<string, number>>({})
-  const reference = Date.parse(state.generatedAt)
+  const reference = now
   const nodeJobs = useMemo(
     () =>
       state.nodes.map((node) => ({
@@ -115,7 +124,7 @@ export function SchedulerObservatory({ state }: { state: FleetState }) {
       })),
     [filter, state.nodes],
   )
-  const summary = summarizeSchedulerTelemetry(state)
+  const summary = summarizeSchedulerTelemetry(state, now)
   const summaryLabel =
     summary.status === 'exceptions'
       ? `${summary.exceptionCount} exceptions`

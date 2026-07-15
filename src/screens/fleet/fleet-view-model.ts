@@ -2,9 +2,19 @@ import type {
   CompanyBoardState,
   CompanyTaskStatus,
 } from '@/lib/company-board-types'
-import type { FleetPresence, FleetState } from '@/lib/fleet-types'
+import type {
+  FleetPresence,
+  FleetState,
+  FleetTaskStatus,
+} from '@/lib/fleet-types'
 
-const TERMINAL_TASKS = new Set<CompanyTaskStatus>([
+const BOARD_TERMINAL_TASKS = new Set<CompanyTaskStatus>([
+  'approved',
+  'done',
+  'failed',
+  'cancelled',
+])
+const FLEET_TERMINAL_TASKS = new Set<FleetTaskStatus>([
   'approved',
   'done',
   'failed',
@@ -168,11 +178,15 @@ export function buildFleetViewModel(
     tasks: classifyFleetSource(evidence.tasks, now),
     metrics: classifyFleetSource(evidence.metrics, now),
   }
+  const activeTaskCount =
+    sources.board.status === 'live'
+      ? board.tasks.filter((task) => !BOARD_TERMINAL_TASKS.has(task.status))
+          .length
+      : state.tasks.filter((task) => !FLEET_TERMINAL_TASKS.has(task.status))
+          .length
   return {
     sources,
-    activeTaskCount: board.tasks.filter(
-      (task) => !TERMINAL_TASKS.has(task.status),
-    ).length,
+    activeTaskCount,
     writeEnabled: board.writeEnabled,
     nodes: state.nodes.map((node) => {
       const nodeFreshness = freshness(node.lastSeen, node.presence, now)

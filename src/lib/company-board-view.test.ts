@@ -34,6 +34,24 @@ function fleet(): FleetState {
 }
 
 describe('company board read projection', () => {
+  it('does not convert a fresh node observation into worker heartbeat evidence', () => {
+    const source = fleet()
+    const miniNode = source.nodes.find((node) => node.id === 'mini')!
+    miniNode.agents = []
+
+    const state = buildCompanyBoardState(
+      source,
+      'mini',
+      Date.parse(source.generatedAt),
+    )
+    const miniWorkers = state.workers.filter(
+      (worker) => worker.teamId === 'mini',
+    )
+
+    expect(miniWorkers.length).toBeGreaterThan(0)
+    expect(miniWorkers.every((worker) => worker.lastSeen === null)).toBe(true)
+  })
+
   it('projects all teams, workers and existing Fleet tasks without enabling writes', () => {
     const state = buildCompanyBoardState(
       fleet(),

@@ -257,7 +257,9 @@ const COMPANY_TASK_STATUSES = new Set<CompanyTaskStatus>(
   Object.keys(ALLOWED_COMPANY_TASK_TRANSITIONS) as Array<CompanyTaskStatus>,
 )
 
-export function isCompanyTaskStatus(value: unknown): value is CompanyTaskStatus {
+export function isCompanyTaskStatus(
+  value: unknown,
+): value is CompanyTaskStatus {
   return (
     typeof value === 'string' &&
     COMPANY_TASK_STATUSES.has(value as CompanyTaskStatus)
@@ -304,17 +306,19 @@ function assertReviewAuthority(
   target: CompanyTaskStatus,
   actor: CompanyReviewActor,
 ): void {
-  if (target === 'pm_review' && !['pm', 'senior-pm'].includes(actor.role)) {
-    throw new InvalidTaskTransitionError('PM review requires a PM actor')
-  }
-  if (task.status === 'pm_review' && actor.role !== 'pm') {
+  const owningTeam = COMPANY_TEAMS.find((team) => team.id === task.teamId)
+  const actorIsOwningPm =
+    owningTeam?.pmWorkerId === actor.workerId &&
+    actor.teamId === task.teamId &&
+    ['pm', 'senior-pm'].includes(actor.role)
+  if (target === 'pm_review' && !actorIsOwningPm) {
     throw new InvalidTaskTransitionError(
-      'Only the owning team PM may decide PM review',
+      'PM review requires the owning team PM actor',
     )
   }
-  if (task.status === 'pm_review' && actor.teamId !== task.teamId) {
+  if (task.status === 'pm_review' && !actorIsOwningPm) {
     throw new InvalidTaskTransitionError(
-      'PM review actor must belong to the task team',
+      'Only the owning team PM may decide PM review',
     )
   }
   if (task.status === 'mini_review' && actor.role !== 'senior-pm') {

@@ -24,54 +24,167 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function hasOnlyKeys(value: Record<string, unknown>, allowed: ReadonlySet<string>) {
+function hasOnlyKeys(
+  value: Record<string, unknown>,
+  allowed: ReadonlySet<string>,
+) {
   return Object.keys(value).every((key) => allowed.has(key))
 }
 
 const SNAPSHOT_KEYS = new Set([
-  'schemaVersion', 'id', 'collectedAt', 'lastSeen', 'gatewayHealthy',
-  'metrics', 'agents', 'schedulers', 'usage',
+  'schemaVersion',
+  'id',
+  'collectedAt',
+  'lastSeen',
+  'gatewayHealthy',
+  'metrics',
+  'agents',
+  'schedulers',
+  'usage',
 ])
 const METRIC_KEYS = new Set(['cpuPercent', 'memoryPercent', 'diskPercent'])
 const AGENT_KEYS = new Set([
-  'id', 'label', 'role', 'runtime', 'model', 'provider', 'activity',
-  'currentTaskId', 'capabilities', 'lastSeen',
+  'id',
+  'label',
+  'role',
+  'runtime',
+  'model',
+  'provider',
+  'activity',
+  'currentTaskId',
+  'capabilities',
+  'lastSeen',
 ])
-const SCHEDULER_KEYS = new Set(['kind', 'label', 'status', 'collectedAt', 'jobs'])
+const SCHEDULER_KEYS = new Set([
+  'kind',
+  'label',
+  'status',
+  'collectedAt',
+  'error',
+  'jobs',
+])
 const SCHEDULED_JOB_KEYS = new Set([
-  'id', 'name', 'teamId', 'scheduler', 'schedule', 'enabled', 'state',
-  'lastRunAt', 'nextRunAt', 'lastStatus',
+  'id',
+  'name',
+  'teamId',
+  'scheduler',
+  'schedule',
+  'enabled',
+  'state',
+  'lastRunAt',
+  'nextRunAt',
+  'lastStatus',
 ])
 const AGENT_ACTIVITIES = new Set([
-  'idle', 'walking', 'working', 'reviewing', 'blocked', 'resting', 'offline',
+  'idle',
+  'walking',
+  'working',
+  'reviewing',
+  'blocked',
+  'resting',
+  'offline',
 ])
 const USAGE_KEYS = new Set([
-  'status', 'collectedAt', 'windowDays', 'provenance', 'sessions',
-  'inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens',
-  'reasoningTokens', 'apiCalls', 'models',
+  'status',
+  'collectedAt',
+  'error',
+  'windowDays',
+  'provenance',
+  'sessions',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheWriteTokens',
+  'reasoningTokens',
+  'apiCalls',
+  'models',
 ])
 const USAGE_MODEL_KEYS = new Set([
-  'model', 'provider', 'sessions', 'inputTokens', 'outputTokens',
-  'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens', 'apiCalls',
+  'model',
+  'provider',
+  'sessions',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheWriteTokens',
+  'reasoningTokens',
+  'apiCalls',
 ])
 const USAGE_COUNTER_KEYS = [
-  'sessions', 'inputTokens', 'outputTokens', 'cacheReadTokens',
-  'cacheWriteTokens', 'reasoningTokens', 'apiCalls',
+  'sessions',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheWriteTokens',
+  'reasoningTokens',
+  'apiCalls',
 ] as const
 const SAFE_USAGE_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,79}$/
-const SENSITIVE_USAGE_IDENTIFIER = /(?:api[_-]?key|authorization|bearer|credential|password|prompt|secret|token|sk-[A-Za-z0-9_-]{8,}|gh[oprsu]_[A-Za-z0-9]{8,}|xox[baprs]-|eyJ[A-Za-z0-9_-]{12,})/i
+const SENSITIVE_USAGE_IDENTIFIER =
+  /(?:api[_-]?key|authorization|bearer|credential|password|prompt|secret|token|sk-[A-Za-z0-9_-]{8,}|gh[oprsu]_[A-Za-z0-9]{8,}|xox[baprs]-|eyJ[A-Za-z0-9_-]{12,})/i
+const SCHEDULER_TELEMETRY_ERRORS = new Set([
+  'Hermes cron document invalid',
+  'Hermes cron jobs list invalid',
+  'Hermes cron source unreadable',
+  'OpenClaw executable unavailable',
+  'OpenClaw cron query failed',
+  'OpenClaw cron response invalid',
+  'PowerShell unavailable',
+  'Windows Task Scheduler query failed',
+])
+const USAGE_TELEMETRY_ERRORS = new Set([
+  'Hermes usage ledger unavailable',
+  'Hermes usage collector unavailable',
+  'Hermes usage ledger schema incomplete',
+  'Hermes usage collector failed',
+])
 const SAFE_USAGE_PROVIDERS = new Set([
-  'anthropic', 'codex', 'custom', 'gemini', 'google', 'kimi', 'local', 'minimax',
-  'openai', 'openai-codex', 'openrouter', 'other', 'tokenrouter', 'unknown', 'zai',
+  'anthropic',
+  'codex',
+  'custom',
+  'gemini',
+  'google',
+  'kimi',
+  'local',
+  'minimax',
+  'openai',
+  'openai-codex',
+  'openrouter',
+  'other',
+  'tokenrouter',
+  'unknown',
+  'zai',
 ])
 const SAFE_MODEL_PREFIXES = [
-  'claude', 'codex', 'command', 'deepseek', 'gemini', 'glm', 'gpt-', 'kimi',
-  'llama', 'meta-llama', 'minimax', 'mistral', 'o1', 'o3', 'o4', 'ollama/',
-  'openai/', 'other', 'phi', 'qwen', 'unknown',
+  'claude',
+  'codex',
+  'command',
+  'deepseek',
+  'gemini',
+  'glm',
+  'gpt-',
+  'kimi',
+  'llama',
+  'meta-llama',
+  'minimax',
+  'mistral',
+  'o1',
+  'o3',
+  'o4',
+  'ollama/',
+  'openai/',
+  'other',
+  'phi',
+  'qwen',
+  'unknown',
 ]
 
 function isSafeUsageIdentifier(value: unknown, kind: 'model' | 'provider') {
-  if (typeof value !== 'string' || !SAFE_USAGE_IDENTIFIER.test(value) || SENSITIVE_USAGE_IDENTIFIER.test(value))
+  if (
+    typeof value !== 'string' ||
+    !SAFE_USAGE_IDENTIFIER.test(value) ||
+    SENSITIVE_USAGE_IDENTIFIER.test(value)
+  )
     return false
   const lowered = value.toLowerCase()
   return kind === 'provider'
@@ -80,11 +193,29 @@ function isSafeUsageIdentifier(value: unknown, kind: 'model' | 'provider') {
 }
 
 function isUsageCounter(value: unknown) {
-  return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 1_000_000_000_000_000
+  return (
+    Number.isSafeInteger(value) &&
+    Number(value) >= 0 &&
+    Number(value) <= 1_000_000_000_000_000
+  )
 }
 
 function isOptionalBoundedString(value: unknown, maxLength: number) {
-  return value === undefined || (typeof value === 'string' && value.length <= maxLength)
+  return (
+    value === undefined ||
+    (typeof value === 'string' && value.length <= maxLength)
+  )
+}
+
+function isCollectorTelemetryError(
+  value: unknown,
+  allowedErrors: ReadonlySet<string>,
+) {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && allowedErrors.has(value))
+  )
 }
 
 function isIsoDate(value: unknown): value is string {
@@ -147,15 +278,18 @@ export function isFleetNodeSnapshot(
         !isOptionalBoundedString(agent.runtime, 80) ||
         !isOptionalBoundedString(agent.model, 120) ||
         !isOptionalBoundedString(agent.provider, 80) ||
-        (agent.activity !== undefined && !AGENT_ACTIVITIES.has(String(agent.activity))) ||
+        (agent.activity !== undefined &&
+          !AGENT_ACTIVITIES.has(String(agent.activity))) ||
         (agent.currentTaskId !== undefined &&
           agent.currentTaskId !== null &&
-          (typeof agent.currentTaskId !== 'string' || agent.currentTaskId.length > 128)) ||
+          (typeof agent.currentTaskId !== 'string' ||
+            agent.currentTaskId.length > 128)) ||
         (agent.capabilities !== undefined &&
           (!Array.isArray(agent.capabilities) ||
             agent.capabilities.length > 32 ||
             agent.capabilities.some(
-              (capability) => typeof capability !== 'string' || capability.length > 64,
+              (capability) =>
+                typeof capability !== 'string' || capability.length > 64,
             ))) ||
         (agent.lastSeen !== undefined &&
           agent.lastSeen !== null &&
@@ -193,9 +327,14 @@ export function isFleetNodeSnapshot(
         scheduler.label.length > 80 ||
         !schedulerStatuses.has(String(scheduler.status)) ||
         !isSnapshotTime(scheduler.collectedAt) ||
+        !isCollectorTelemetryError(
+          scheduler.error,
+          SCHEDULER_TELEMETRY_ERRORS,
+        ) ||
         !Array.isArray(scheduler.jobs) ||
         scheduler.jobs.length > 128
-      ) return false
+      )
+        return false
       for (const job of scheduler.jobs) {
         if (
           !isRecord(job) ||
@@ -216,7 +355,8 @@ export function isFleetNodeSnapshot(
           !jobStatuses.has(String(job.lastStatus)) ||
           (job.lastRunAt !== null && !isIsoDate(job.lastRunAt)) ||
           (job.nextRunAt !== null && !isIsoDate(job.nextRunAt))
-        ) return false
+        )
+          return false
       }
     }
   }
@@ -232,12 +372,15 @@ export function isFleetNodeSnapshot(
       (usage.status === 'ok' && usage.collectedAt === null) ||
       (usage.status !== 'ok' && usage.provenance !== 'unavailable') ||
       (usage.collectedAt !== null && !isSnapshotTime(usage.collectedAt)) ||
+      !isCollectorTelemetryError(usage.error, USAGE_TELEMETRY_ERRORS) ||
       USAGE_COUNTER_KEYS.some((key) => !isUsageCounter(usage[key])) ||
       !Array.isArray(usage.models) ||
       usage.models.length > 8 ||
       (usage.status !== 'ok' &&
-        (usage.models.length > 0 || USAGE_COUNTER_KEYS.some((key) => usage[key] !== 0)))
-    ) return false
+        (usage.models.length > 0 ||
+          USAGE_COUNTER_KEYS.some((key) => usage[key] !== 0)))
+    )
+      return false
     for (const model of usage.models) {
       if (
         !isRecord(model) ||
@@ -245,7 +388,8 @@ export function isFleetNodeSnapshot(
         !isSafeUsageIdentifier(model.model, 'model') ||
         !isSafeUsageIdentifier(model.provider, 'provider') ||
         USAGE_COUNTER_KEYS.some((key) => !isUsageCounter(model[key]))
-      ) return false
+      )
+        return false
     }
   }
   return true

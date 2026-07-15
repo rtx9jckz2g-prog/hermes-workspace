@@ -4,7 +4,11 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowReloadHorizontalIcon } from '@hugeicons/core-free-icons'
 import { FleetCommandStrip } from './fleet-command-strip'
 import { enterFleetFullscreen } from './fleet-fullscreen'
-import { buildFleetViewModel, formatSourceAge } from './fleet-view-model'
+import {
+  buildFleetViewModel,
+  classifyFleetSource,
+  formatSourceAge,
+} from './fleet-view-model'
 import { SchedulerObservatory } from './scheduler-observatory'
 import { UsageObservatory } from './usage-observatory'
 import type {
@@ -27,6 +31,19 @@ import type {
 import { mergeFleetSources } from '@/lib/fleet-state'
 
 const FleetGame = lazy(() => import('./fleet-game'))
+
+// Swarm health reports these runtime IDs for the canonical Mini Board workers.
+// Keep this explicit: labels are presentation data and must never define identity.
+const MINI_RUNTIME_WORKER_ALIASES: Readonly<Record<string, string>> = {
+  'km-agent': 'km-mini',
+  qa: 'qa-mini',
+  researcher: 'researcher-mini',
+  reviewer: 'reviewer-mini',
+}
+
+function canonicalRuntimeWorkerId(id: string): string {
+  return MINI_RUNTIME_WORKER_ALIASES[id] ?? id
+}
 
 function fleetTaskStatus(status: CompanyTaskStatus): FleetTaskStatus {
   if (
@@ -198,9 +215,21 @@ export function applyCompanyBoardRegistry(
   board: CompanyBoardState,
   now = Date.now(),
 ): FleetState {
+  const boardSource = classifyFleetSource(
+    { available: true, timestamp: board.generatedAt, error: null },
+    now,
+  )
+  if (boardSource.status !== 'live') return state
+
   const nodes = state.nodes.map((node) => {
-    const existing = new Map(node.agents.map((agent) => [agent.id, agent]))
     const workers = board.workers.filter((worker) => worker.teamId === node.id)
+    const boardWorkerIds = new Set(workers.map((worker) => worker.id))
+    const existing = new Map(
+      node.agents.map((agent) => [
+        canonicalRuntimeWorkerId(agent.id),
+        agent,
+      ]),
+    )
     const agents = workers.map((worker) => {
       const current = existing.get(worker.id)
       const workerLastSeen = worker.lastSeen ? Date.parse(worker.lastSeen) : NaN
@@ -215,24 +244,32 @@ export function applyCompanyBoardRegistry(
         Number.isFinite(currentLastSeen) &&
         currentLastSeen <= now + 5 * 60_000 &&
         now - currentLastSeen <= 2 * 60_000
+      const workerObservationNewer =
+        Number.isFinite(workerLastSeen) &&
+        (!Number.isFinite(currentLastSeen) || workerLastSeen >= currentLastSeen)
+      const boardHeartbeatWins = workerHeartbeatFresh && workerObservationNewer
+      const runtimeHeartbeatWins = runtimeHeartbeatFresh && !boardHeartbeatWins
       const activity =
         node.presence !== 'online'
           ? ('offline' as const)
           : !workerHeartbeatFresh && !runtimeHeartbeatFresh
             ? ('unknown' as const)
-            : workerHeartbeatFresh && worker.status === 'working'
+            : boardHeartbeatWins && worker.status === 'working'
               ? ('working' as const)
-              : workerHeartbeatFresh && worker.status === 'reviewing'
+              : boardHeartbeatWins && worker.status === 'reviewing'
                 ? ('reviewing' as const)
-                : workerHeartbeatFresh && worker.status === 'blocked'
+                : boardHeartbeatWins && worker.status === 'blocked'
                   ? ('blocked' as const)
-                  : workerHeartbeatFresh && worker.status === 'resting'
+                  : boardHeartbeatWins && worker.status === 'resting'
                     ? ('resting' as const)
-                    : workerHeartbeatFresh && worker.status === 'offline'
+                    : boardHeartbeatWins && worker.status === 'offline'
                       ? ('offline' as const)
-                      : runtimeHeartbeatFresh
+                      : runtimeHeartbeatWins
                         ? (current?.activity ?? ('unknown' as const))
                         : ('idle' as const)
+      const lastSeen = workerObservationNewer
+        ? worker.lastSeen
+        : (current?.lastSeen ?? worker.lastSeen ?? null)
       return {
         id: worker.id,
         label: worker.label,
@@ -242,14 +279,15 @@ export function applyCompanyBoardRegistry(
         provider: worker.provider,
         nodeId: node.id,
         activity,
-        currentTaskId: worker.currentTaskId ?? current?.currentTaskId ?? null,
+        currentTaskId: boardHeartbeatWins
+          ? (worker.currentTaskId ?? current?.currentTaskId ?? null)
+          : (current?.currentTaskId ?? worker.currentTaskId ?? null),
         capabilities: worker.capabilities,
-        lastSeen: worker.lastSeen ?? current?.lastSeen ?? null,
+        lastSeen,
       }
     })
-    const boardWorkerIds = new Set(workers.map((worker) => worker.id))
     const runtimeOnlyAgents = node.agents.filter(
-      (agent) => !boardWorkerIds.has(agent.id),
+      (agent) => !boardWorkerIds.has(canonicalRuntimeWorkerId(agent.id)),
     )
     return {
       ...node,
@@ -270,6 +308,24 @@ export function applyCompanyBoardRegistry(
     })),
   ]
   return { ...state, nodes, tasks }
+}
+
+export function buildFleetOfficeProjection(
+  data: Awaited<ReturnType<typeof fetchFleetSources>>,
+  now = Date.now(),
+) {
+  const merged = mergeFleetSources(
+    data.base,
+    data.swarm,
+    data.tasks,
+    data.metrics,
+    now,
+  )
+  const state = applyCompanyBoardRegistry(merged, data.board, now)
+  return {
+    state,
+    viewModel: buildFleetViewModel(state, data.board, now, data.sourceEvidence),
+  }
 }
 
 export function reconcileFleetSelection(
@@ -333,16 +389,11 @@ export function FleetScreen() {
     retry: false,
   })
 
-  const state = useMemo(() => {
-    if (!query.data) return null
-    const merged = mergeFleetSources(
-      query.data.base,
-      query.data.swarm,
-      query.data.tasks,
-      query.data.metrics,
-    )
-    return applyCompanyBoardRegistry(merged, query.data.board)
-  }, [query.data])
+  const projection = useMemo(
+    () => (query.data ? buildFleetOfficeProjection(query.data) : null),
+    [query.data],
+  )
+  const state = projection?.state ?? null
 
   useEffect(() => {
     if (!state) return
@@ -377,7 +428,7 @@ export function FleetScreen() {
     )
   }
 
-  if (!state || !query.data) {
+  if (!state || !query.data || !projection) {
     return (
       <div
         role="status"
@@ -390,12 +441,7 @@ export function FleetScreen() {
   }
 
   const data = query.data
-  const viewModel = buildFleetViewModel(
-    state,
-    data.board,
-    Date.now(),
-    data.sourceEvidence,
-  )
+  const viewModel = projection.viewModel
   const handleSelectNode = (nodeId: FleetNodeId) => {
     setSelectedNodeId(nodeId)
     const firstWorker = state.nodes.find((node) => node.id === nodeId)

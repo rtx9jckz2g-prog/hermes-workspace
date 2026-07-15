@@ -272,15 +272,20 @@ export function applyNodeSnapshot(
     }
   }
   const presence = presenceFromLastSeen(snapshot.lastSeen, now)
-  const agents: Array<FleetAgent> = snapshot.agents?.length
-    ? snapshot.agents.map((agent) => normalizeAgent(manifest.id, agent, now))
-    : manifest.agents.map(
-        (agent): FleetAgent => ({
-          ...agent,
-          activity: 'unknown',
-          lastSeen: null,
-        }),
-      )
+  const agentsById = new Map<string, FleetAgent>(
+    manifest.agents.map((agent): [string, FleetAgent] => [
+      agent.id,
+      {
+        ...agent,
+        activity: 'unknown',
+        lastSeen: null,
+      },
+    ]),
+  )
+  for (const agent of snapshot.agents ?? []) {
+    agentsById.set(agent.id, normalizeAgent(manifest.id, agent, now))
+  }
+  const agents: Array<FleetAgent> = Array.from(agentsById.values())
   return {
     ...manifest,
     id: manifest.id,
@@ -369,24 +374,21 @@ export function mergeFleetSources(
     }
   }
 
-  const configuredLocalAgents: Array<FleetAgent> = (swarm?.workers ?? []).map(
-    (worker) => {
-      const task = taskByAssignee.get(worker.workerId) ?? null
-      return {
-        id: worker.workerId,
-        label: worker.humanLabel || worker.displayName || worker.workerId,
-        role: worker.role || 'Worker',
-        runtime: 'Hermes worker',
-        model: worker.model || 'Unknown model',
-        provider: worker.provider || 'unknown',
-        nodeId: 'mini' as const,
-        activity: 'unknown',
-        currentTaskId: task?.id ?? null,
-        capabilities: worker.capabilities ?? [],
-        lastSeen: null,
-      }
-    },
-  )
+  const configuredLocalAgents = (swarm?.workers ?? []).map((worker) => {
+    const task = taskByAssignee.get(worker.workerId) ?? null
+    return {
+      id: worker.workerId,
+      label:
+        worker.humanLabel?.trim() || worker.displayName?.trim() || undefined,
+      role: worker.role?.trim() || undefined,
+      model: worker.model?.trim() || undefined,
+      provider: worker.provider?.trim() || undefined,
+      capabilities: worker.capabilities?.length
+        ? worker.capabilities
+        : undefined,
+      currentTaskId: task?.id ?? null,
+    }
+  })
 
   const nodes = base.nodes.map((node) => {
     if (node.id !== 'mini') return node
@@ -406,18 +408,28 @@ export function mergeFleetSources(
         runtime
           ? {
               ...runtime,
-              label: configured.label,
-              role: configured.role,
-              model: configured.model,
-              provider: configured.provider,
-              capabilities: configured.capabilities.length
-                ? configured.capabilities
-                : runtime.capabilities,
+              label: configured.label ?? runtime.label,
+              role: configured.role ?? runtime.role,
+              model: configured.model ?? runtime.model,
+              provider: configured.provider ?? runtime.provider,
+              capabilities: configured.capabilities ?? runtime.capabilities,
               activity: runtime.activity,
               currentTaskId: runtime.currentTaskId ?? configured.currentTaskId,
               lastSeen: runtime.lastSeen,
             }
-          : configured,
+          : {
+              id: configured.id,
+              label: configured.label ?? configured.id,
+              role: configured.role ?? 'Worker',
+              runtime: 'Hermes worker',
+              model: configured.model ?? 'Unknown model',
+              provider: configured.provider ?? 'unknown',
+              nodeId: 'mini',
+              activity: 'unknown',
+              currentTaskId: configured.currentTaskId,
+              capabilities: configured.capabilities ?? [],
+              lastSeen: null,
+            },
       )
     }
     const checkedAt = metrics?.checkedAt

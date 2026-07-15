@@ -69,7 +69,6 @@ async function waitForCommandCenter(page: Page) {
   await expect(commandCenter).toBeVisible()
 }
 
-
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/update/status', async (route) => {
     await route.fulfill({ status: 200, json: neutralUpdateStatus })
@@ -103,10 +102,45 @@ test('desktop command center exposes keyboard-operable worker roster', async ({
   await page.keyboard.press('Escape')
 })
 
-test('mobile layout uses room navigation without page-level horizontal overflow', async (
-  { browser },
-  testInfo,
-) => {
+test('Fleet route suppresses mobile setup and onboarding overlays even when preview is forced', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+  })
+  const page = await context.newPage()
+  await page.route('**/api/update/status', (route) =>
+    route.fulfill({ status: 200, json: neutralUpdateStatus }),
+  )
+
+  try {
+    const baseURL = String(testInfo.project.use.baseURL)
+    await page.goto(new URL('/fleet?mobile-preview=1', baseURL).toString(), {
+      waitUntil: 'domcontentloaded',
+    })
+    await expect(page.getByLabel('Fleet command center')).toBeVisible({
+      timeout: 30_000,
+    })
+    await page.waitForTimeout(2_000)
+    await expect(
+      page.getByRole('heading', { name: 'Mobile Setup', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: 'Dismiss mobile setup prompt' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByText('Set up mobile access', { exact: true }),
+    ).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Skip Tour' })).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})
+
+test('mobile layout uses room navigation without page-level horizontal overflow', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000)
   const context = await browser.newContext({
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
@@ -127,6 +161,32 @@ test('mobile layout uses room navigation without page-level horizontal overflow'
 
     await expect(page.getByLabel('Fleet command center')).toBeVisible()
     await expect(page.getByRole('tablist', { name: /room/i })).toBeVisible()
+    const roomTabs = page.getByRole('tab')
+    await expect(roomTabs).toHaveCount(3)
+    const selectedRoom = page.getByRole('tab', { selected: true })
+    await expect(selectedRoom).toBeVisible()
+    await expect(page.getByLabel('Worker inspector')).toBeVisible()
+    for (const roomTab of await roomTabs.all()) {
+      await expect(roomTab).toBeVisible()
+      const box = await roomTab.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(391)
+      await roomTab.click()
+      await expect(roomTab).toHaveAttribute('aria-selected', 'true')
+    }
+    const miniTab = page.getByRole('tab', { name: /^MINI/i })
+    await miniTab.click()
+    await expect(miniTab).toHaveAttribute('aria-selected', 'true')
+    for (const control of [
+      page.getByRole('button', { name: 'Explore Campus' }),
+      page.getByRole('button', { name: 'Fleet fullscreen' }),
+    ]) {
+      const box = await control.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(391)
+    }
     const campus = page.getByLabel('Pixel Office campus')
     await expect(campus).toBeHidden()
     await expect(campus.locator('canvas')).toHaveCount(0)
@@ -148,6 +208,12 @@ test('mobile layout uses room navigation without page-level horizontal overflow'
     await expect(campus).toBeVisible()
     await expect(campus).toBeFocused()
     await expect(campus.locator('canvas')).toBeVisible({ timeout: 30_000 })
+    const scene = campus.getByRole('img', {
+      name: /Company AI Office scene/i,
+    })
+    await expect
+      .poll(() => scene.evaluate((element) => element.scrollLeft))
+      .toBeLessThanOrEqual(1)
     await expect
       .poll(() =>
         requestedUrls.some((url) =>
@@ -157,11 +223,10 @@ test('mobile layout uses room navigation without page-level horizontal overflow'
         ),
       )
       .toBe(true)
-    const scene = campus.getByRole('img', {
-      name: /Company AI Office scene/i,
-    })
     const initialScroll = await scene.evaluate((element) => element.scrollLeft)
-    await page.getByRole('tab', { name: /^MAC/i }).click()
+    const macTab = page.getByRole('tab', { name: /^MAC/i })
+    await macTab.click()
+    await expect(macTab).toHaveAttribute('aria-selected', 'true')
     await expect
       .poll(() => scene.evaluate((element) => element.scrollLeft))
       .toBeGreaterThan(initialScroll + 20)
@@ -221,40 +286,67 @@ test('stale node data is disclosed as stale rather than live', async ({
   await expect(page.getByText(/stale/i).first()).toBeVisible()
 })
 
-test('optional source failure leaves a usable degraded command center', async ({
+test('optional source failure leaves a usable degraded command center and recovers Board-backed campus on refresh', async ({
   page,
 }) => {
-  await page.route('**/api/company-board-state', (route) =>
-    route.fulfill({
-      status: 503,
-      json: { ok: false, error: 'fixture outage' },
-    }),
-  )
-  await page.route('**/api/provider-usage', (route) =>
-    route.fulfill({
-      status: 503,
-      json: { ok: false, error: 'fixture outage' },
-    }),
-  )
-  await page.route('**/api/swarm-health', (route) =>
-    route.fulfill({ status: 503, json: { error: 'fixture outage' } }),
-  )
-  await page.route('**/api/claude-tasks**', (route) =>
-    route.fulfill({ status: 503, json: { error: 'fixture outage' } }),
-  )
+  test.setTimeout(90_000)
+  let sourcesRecover = false
+  const calls = { board: 0, swarm: 0, tasks: 0, metrics: 0 }
+  const optionalSources = [
+    ['**/api/company-board-state', 'board'],
+    ['**/api/swarm-health', 'swarm'],
+    ['**/api/claude-tasks**', 'tasks'],
+    ['**/api/system-metrics', 'metrics'],
+  ] as const
+  for (const [url, source] of optionalSources) {
+    await page.route(url, async (route) => {
+      calls[source] += 1
+      if (!sourcesRecover) {
+        await route.fulfill({
+          status: 503,
+          json: { ok: false, error: `fixture ${source} outage` },
+        })
+        return
+      }
+      if (source === 'board') {
+        const response = await route.fetch()
+        await route.fulfill({ response })
+        return
+      }
+      await route.fulfill({
+        status: 503,
+        json: { ok: false, error: `fixture ${source} outage` },
+      })
+    })
+  }
 
   await page.reload({ waitUntil: 'domcontentloaded' })
   await waitForCommandCenter(page)
   await expect(page.getByLabel('Fleet command center')).toBeVisible()
   await expect(page.getByText(/degraded|unavailable/i).first()).toBeVisible()
-  await expect(page.getByText(/unavailable swarm, tasks/i).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /refresh/i })).toBeEnabled()
+  await expect(
+    page.getByText(/unavailable swarm, tasks/i).first(),
+  ).toBeVisible()
+  const refresh = page.getByRole('button', { name: /refresh/i })
+  await expect(refresh).toBeEnabled()
+  expect(calls).toEqual({ board: 1, swarm: 1, tasks: 1, metrics: 1 })
+
+  sourcesRecover = true
+  await refresh.click()
+  await expect
+    .poll(() => calls.board)
+    .toBeGreaterThanOrEqual(2)
+  await expect(page.getByText(/Board source:\s*live/i)).toBeVisible()
+  await expect(page.getByText(/Registry:\s*[1-9]\d* workers/i)).toBeVisible()
+  await page.getByRole('button', { name: 'Explore Campus' }).click()
+  const campus = page.getByLabel('Pixel Office campus')
+  await expect(campus).toBeVisible()
+  await expect(campus.locator('canvas')).toBeVisible({ timeout: 30_000 })
 })
 
-test('scheduler progressively renders a 1,152-job response', async (
-  { page },
-  testInfo,
-) => {
+test('scheduler progressively renders a 1,152-job response', async ({
+  page,
+}, testInfo) => {
   const fixture = makeFleetLoadFixture()
   const fixtureJobCount = countFleetFixtureJobs(fixture)
   expect(fixtureJobCount).toBe(EXPECTED_FLEET_LOAD_JOBS)

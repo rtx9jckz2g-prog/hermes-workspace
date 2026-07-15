@@ -6,15 +6,14 @@ import {
 } from './company-task-projector'
 import type {
   CompanyEventEnvelopeV1,
+  CompanyTaskStatus,
   UnsignedCompanyEventV1,
 } from '../lib/company-board-types'
 
 function event(
   sequence: number,
-  draft: Pick<
-    UnsignedCompanyEventV1,
-    'eventType' | 'taskId' | 'payload'
-  >,
+  draft: Pick<UnsignedCompanyEventV1, 'eventType' | 'taskId' | 'payload'>,
+  actorId = sequence === 1 ? 'mini' : 'builder-mini',
 ): CompanyEventEnvelopeV1 {
   return signCompanyEvent({
     schemaVersion: 1,
@@ -22,7 +21,7 @@ function event(
     companyId: 'minisoft-ai',
     sequence,
     hostEpoch: 1,
-    actorId: sequence === 1 ? 'mini' : 'builder-mini',
+    actorId,
     teamId: 'mini',
     nodeId: 'mini',
     taskId: draft.taskId,
@@ -45,24 +44,200 @@ const created = event(1, {
 })
 
 describe('projectCompanyTasks transition safety', () => {
-  it('rejects a transition that bypasses the review workflow', () => {
-    const bypass = event(2, {
+  const reviewRequestedHistory = () => [
+    created,
+    event(2, {
+      eventType: 'task.transitioned',
+      taskId: 'task-1',
+      payload: { from: 'queued', to: 'claimed', revision: 0, reason: null },
+    }),
+    event(3, {
+      eventType: 'task.transitioned',
+      taskId: 'task-1',
+      payload: { from: 'claimed', to: 'planning', revision: 0, reason: null },
+    }),
+    event(4, {
+      eventType: 'task.transitioned',
+      taskId: 'task-1',
+      payload: { from: 'planning', to: 'working', revision: 0, reason: null },
+    }),
+    event(5, {
       eventType: 'task.transitioned',
       taskId: 'task-1',
       payload: {
-        from: 'queued',
-        to: 'approved',
+        from: 'working',
+        to: 'review_requested',
         revision: 0,
         reason: null,
       },
+    }),
+  ]
+
+  const pmReviewHistory = () => [
+    ...reviewRequestedHistory(),
+    event(
+      6,
+      {
+        eventType: 'review.requested',
+        taskId: 'task-1',
+        payload: { stage: 'pm', revision: 0 },
+      },
+      'mini',
+    ),
+  ]
+
+  const miniReviewHistory = () => [
+    ...pmReviewHistory(),
+    event(
+      7,
+      {
+        eventType: 'review.approved',
+        taskId: 'task-1',
+        payload: { stage: 'pm', revision: 0 },
+      },
+      'mini',
+    ),
+  ]
+
+  const approvedHistory = () => [
+    ...miniReviewHistory(),
+    event(
+      8,
+      {
+        eventType: 'review.approved',
+        taskId: 'task-1',
+        payload: { stage: 'mini', revision: 0 },
+      },
+      'mini',
+    ),
+  ]
+
+  it('rejects a developer actor requesting PM review', () => {
+    const unauthorized = event(6, {
+      eventType: 'review.requested',
+      taskId: 'task-1',
+      payload: { stage: 'pm', revision: 0 },
     })
 
-    expect(() => projectCompanyTasks([created, bypass])).toThrow(
-      InvalidCompanyTaskProjectionError,
+    expect(() =>
+      projectCompanyTasks([...reviewRequestedHistory(), unauthorized]),
+    ).toThrow(/PM|authority|actor/i)
+  })
+
+  it('rejects a Mini review request that self-transitions mini_review', () => {
+    const pmRequested = event(
+      6,
+      {
+        eventType: 'review.requested',
+        taskId: 'task-1',
+        payload: { stage: 'pm', revision: 0 },
+      },
+      'mini',
     )
-    expect(() => projectCompanyTasks([created, bypass])).toThrow(
-      'Invalid task transition: queued -> approved',
+    const pmApproved = event(
+      7,
+      {
+        eventType: 'review.approved',
+        taskId: 'task-1',
+        payload: { stage: 'pm', revision: 0 },
+      },
+      'mini',
     )
+    const invalidMiniRequest = event(
+      8,
+      {
+        eventType: 'review.requested',
+        taskId: 'task-1',
+        payload: { stage: 'mini', revision: 0 },
+      },
+      'mini',
+    )
+
+    expect(() =>
+      projectCompanyTasks([
+        ...reviewRequestedHistory(),
+        pmRequested,
+        pmApproved,
+        invalidMiniRequest,
+      ]),
+    ).toThrow('Invalid task transition: mini_review -> mini_review')
+  })
+
+  const protectedTransitionEdges: Array<{
+    history: () => Array<CompanyEventEnvelopeV1>
+    from: CompanyTaskStatus
+    to: CompanyTaskStatus
+    reason: string | null
+  }> = [
+    {
+      history: reviewRequestedHistory,
+      from: 'review_requested',
+      to: 'pm_review',
+      reason: null,
+    },
+    {
+      history: pmReviewHistory,
+      from: 'pm_review',
+      to: 'rework',
+      reason: 'Needs revision',
+    },
+    {
+      history: pmReviewHistory,
+      from: 'pm_review',
+      to: 'mini_review',
+      reason: null,
+    },
+    {
+      history: miniReviewHistory,
+      from: 'mini_review',
+      to: 'rework',
+      reason: 'Needs final revision',
+    },
+    {
+      history: miniReviewHistory,
+      from: 'mini_review',
+      to: 'approved',
+      reason: null,
+    },
+  ]
+
+  it.each(protectedTransitionEdges)(
+    'rejects developer task.transitioned for $from -> $to',
+    ({ history, from, to, reason }) => {
+      const events = history()
+      const bypass = event(
+        events.length + 1,
+        {
+          eventType: 'task.transitioned',
+          taskId: 'task-1',
+          payload: { from, to, revision: 0, reason },
+        },
+        'builder-mini',
+      )
+
+      expect(() => projectCompanyTasks([...events, bypass])).toThrow(
+        InvalidCompanyTaskProjectionError,
+      )
+      expect(() => projectCompanyTasks([...events, bypass])).toThrow(
+        'Dedicated review events are required',
+      )
+    },
+  )
+
+  it('allows generic working -> review_requested and approved -> done transitions', () => {
+    expect(projectCompanyTasks(reviewRequestedHistory())).toMatchObject([
+      { id: 'task-1', status: 'review_requested' },
+    ])
+
+    const done = event(9, {
+      eventType: 'task.transitioned',
+      taskId: 'task-1',
+      payload: { from: 'approved', to: 'done', revision: 0, reason: null },
+    })
+
+    expect(projectCompanyTasks([...approvedHistory(), done])).toMatchObject([
+      { id: 'task-1', status: 'done' },
+    ])
   })
 
   it('accepts the canonical developer start transition', () => {

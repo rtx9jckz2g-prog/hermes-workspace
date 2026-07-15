@@ -344,6 +344,58 @@ describe('CompanyEventWriter', () => {
     },
   )
 
+  it('rejects an unauthorized append review before sequence or history mutation', () => {
+    const { root, paths, hostStore } = fixture()
+    const writer = new CompanyEventWriter(root, hostStore, 'mac-studio', 1)
+    const taskId = 'append-review-authority'
+    writer.append(taskCreatedDraft(taskId), 1_100)
+    const transitions = [
+      ['queued', 'claimed'],
+      ['claimed', 'planning'],
+      ['planning', 'working'],
+      ['working', 'review_requested'],
+    ] as const
+    transitions.forEach(([from, to], index) =>
+      writer.append(
+        {
+          eventType: 'task.transitioned',
+          actorId: 'codex-mac',
+          teamId: 'mac-studio',
+          nodeId: 'mac-studio',
+          taskId,
+          runId: 'run-review-authority',
+          occurredAt: `2026-07-11T01:00:0${index + 1}.000Z`,
+          payload: { from, to, revision: 0, reason: null },
+        },
+        1_101 + index,
+      ),
+    )
+    const beforeSequence = JSON.parse(
+      readFileSync(paths.sequenceState, 'utf8'),
+    ).lastSequence
+    const beforeHistory = readFileSync(paths.eventHistory, 'utf8')
+
+    expect(() =>
+      writer.append(
+        {
+          eventType: 'review.requested',
+          actorId: 'codex-mac',
+          teamId: 'mac-studio',
+          nodeId: 'mac-studio',
+          taskId,
+          runId: 'run-review-authority',
+          occurredAt: '2026-07-11T01:00:06.000Z',
+          payload: { stage: 'pm', revision: 0 },
+        },
+        1_106,
+      ),
+    ).toThrow(/PM|authority|actor/i)
+    expect(
+      JSON.parse(readFileSync(paths.sequenceState, 'utf8')).lastSequence,
+    ).toBe(beforeSequence)
+    expect(readFileSync(paths.eventHistory, 'utf8')).toBe(beforeHistory)
+  })
+
   it('rejects an invalid batch member without partially committing or blocking later intents', () => {
     const { root, paths, hostStore } = fixture()
     const spoolRoot = join(root, 'worker-intents')
@@ -684,17 +736,17 @@ describe('CompanyEventWriter', () => {
       ),
       {
         ...base,
-        intentId: 'demo-review-requested',
-        workerId: 'reviewer-mini',
-        actorId: 'reviewer-mini',
+        intentId: 'demo-pm-review-requested',
+        workerId: 'mini',
+        actorId: 'mini',
         eventType: 'review.requested',
         payload: { stage: 'pm', revision: 0 },
       },
       {
         ...base,
-        intentId: 'demo-reviewer-rework',
-        workerId: 'reviewer-mini',
-        actorId: 'reviewer-mini',
+        intentId: 'demo-pm-rework',
+        workerId: 'mini',
+        actorId: 'mini',
         eventType: 'review.rejected',
         payload: {
           stage: 'pm',
@@ -716,17 +768,17 @@ describe('CompanyEventWriter', () => {
       ),
       {
         ...base,
-        intentId: 'demo-review-requested-2',
-        workerId: 'reviewer-mini',
-        actorId: 'reviewer-mini',
+        intentId: 'demo-pm-review-requested-2',
+        workerId: 'mini',
+        actorId: 'mini',
         eventType: 'review.requested',
         payload: { stage: 'pm', revision: 1 },
       },
       {
         ...base,
-        intentId: 'demo-reviewer-approve',
-        workerId: 'reviewer-mini',
-        actorId: 'reviewer-mini',
+        intentId: 'demo-pm-approve',
+        workerId: 'mini',
+        actorId: 'mini',
         eventType: 'review.approved',
         payload: { stage: 'pm', revision: 1 },
       },

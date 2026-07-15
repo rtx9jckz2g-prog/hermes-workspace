@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest'
 import {
   SchedulerObservatory,
   selectSchedulerJobs,
+  summarizeSchedulerTelemetry,
 } from './scheduler-observatory'
+
+const NOW = Date.parse('2026-07-14T12:00:30Z')
 
 const jobs = Array.from({ length: 45 }, (_, index) => ({
   id: `job-${index}`,
@@ -72,7 +75,7 @@ describe('SchedulerObservatory', () => {
     expect(firstPage.visible[0].name).toBe('Broken backup')
     expect(selectSchedulerJobs(jobs as never, '', 40).visible).toHaveLength(40)
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: state as never }),
+      createElement(SchedulerObservatory, { state: state as never, now: NOW }),
     )
     expect(html.match(/data-testid="scheduler-job"/g)).toHaveLength(20)
     expect(html).toContain('Show 20 more')
@@ -84,7 +87,7 @@ describe('SchedulerObservatory', () => {
       visible: [{ name: 'Broken backup' }],
     })
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: state as never }),
+      createElement(SchedulerObservatory, { state: state as never, now: NOW }),
     )
     expect(html).not.toContain('overflow-y-auto')
     expect(html).not.toContain('text-slate-500')
@@ -98,7 +101,10 @@ describe('SchedulerObservatory', () => {
       nodes: state.nodes.map((node) => ({ ...node, schedulers: [] })),
     }
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: unavailableState as never }),
+      createElement(SchedulerObservatory, {
+        state: unavailableState as never,
+        now: NOW,
+      }),
     )
     expect(html).toContain('SCHEDULER TELEMETRY UNAVAILABLE')
     expect(html).not.toContain('0 exceptions')
@@ -120,7 +126,10 @@ describe('SchedulerObservatory', () => {
       })),
     }
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: errorState as never }),
+      createElement(SchedulerObservatory, {
+        state: errorState as never,
+        now: NOW,
+      }),
     )
     expect(html).toContain('Hermes cron payload invalid')
     expect(html).toContain('SCHEDULER TELEMETRY UNAVAILABLE')
@@ -139,7 +148,38 @@ describe('SchedulerObservatory', () => {
       })),
     }
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: staleState as never }),
+      createElement(SchedulerObservatory, {
+        state: staleState as never,
+        now: NOW,
+      }),
+    )
+    expect(html).toContain('SCHEDULER TELEMETRY STALE')
+    expect(html).not.toContain('0 exceptions')
+  })
+
+  it('uses wall-clock time so an entirely old successful response is stale', () => {
+    const oldResponse = {
+      ...state,
+      generatedAt: '2026-07-14T10:00:00Z',
+      nodes: state.nodes.map((node) => ({
+        ...node,
+        lastSeen: '2026-07-14T10:00:00Z',
+        schedulers: node.schedulers.map((scheduler) => ({
+          ...scheduler,
+          collectedAt: '2026-07-14T10:00:00Z',
+          jobs: scheduler.jobs.map((job) => ({ ...job, lastStatus: 'ok' })),
+        })),
+      })),
+    }
+
+    expect(
+      summarizeSchedulerTelemetry(oldResponse as never, NOW),
+    ).toMatchObject({ status: 'stale', exceptionCount: 0 })
+    const html = renderToStaticMarkup(
+      createElement(SchedulerObservatory, {
+        state: oldResponse as never,
+        now: NOW,
+      }),
     )
     expect(html).toContain('SCHEDULER TELEMETRY STALE')
     expect(html).not.toContain('0 exceptions')
@@ -157,7 +197,10 @@ describe('SchedulerObservatory', () => {
       })),
     }
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: healthyState as never }),
+      createElement(SchedulerObservatory, {
+        state: healthyState as never,
+        now: NOW,
+      }),
     )
     expect(html).toContain('0 exceptions')
     expect(html).not.toContain('SCHEDULER TELEMETRY UNAVAILABLE')
@@ -166,7 +209,7 @@ describe('SchedulerObservatory', () => {
 
   it('exposes per-scheduler source status and totals', () => {
     const html = renderToStaticMarkup(
-      createElement(SchedulerObservatory, { state: state as never }),
+      createElement(SchedulerObservatory, { state: state as never, now: NOW }),
     )
     expect(html).toContain('aria-label="Scheduler source summary"')
     expect(html).toContain('45 total')

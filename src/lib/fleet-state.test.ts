@@ -137,11 +137,23 @@ describe('fleet state', () => {
     )
 
     expect(result.presence).toBe('online')
-    expect(result.agents[0]).toMatchObject({
-      id: 'codex-mac',
+    expect(result.agents).toHaveLength(mac.agents.length)
+    expect(
+      result.agents.find((agent) => agent.id === 'codex-mac'),
+    ).toMatchObject({
       activity: 'idle',
       lastSeen: '2026-07-10T08:00:00Z',
     })
+    for (const configured of mac.agents.filter(
+      (agent) => agent.id !== 'codex-mac',
+    )) {
+      expect(
+        result.agents.find((agent) => agent.id === configured.id),
+      ).toMatchObject({
+        activity: 'unknown',
+        lastSeen: null,
+      })
+    }
   })
 
   it('maps task assignment without inventing worker liveness', () => {
@@ -201,13 +213,17 @@ describe('fleet state', () => {
         ...mini.agents[0],
         id: 'builder',
         label: 'Runtime Builder',
+        role: 'Runtime Role',
+        model: 'gpt-live',
+        provider: 'openai-codex',
+        capabilities: ['runtime-capability'],
         activity: 'unknown',
         lastSeen: null,
       },
     ]
     const result = mergeFleetSources(
       source,
-      { workers: [{ workerId: 'builder', humanLabel: 'Configured Builder' }] },
+      { workers: [{ workerId: 'builder' }] },
       {
         tasks: [
           {
@@ -227,7 +243,11 @@ describe('fleet state', () => {
       .find((node) => node.id === 'mini')!
       .agents.find((agent) => agent.id === 'builder')!
     expect(builder).toMatchObject({
-      label: 'Configured Builder',
+      label: 'Runtime Builder',
+      role: 'Runtime Role',
+      model: 'gpt-live',
+      provider: 'openai-codex',
+      capabilities: ['runtime-capability'],
       activity: 'unknown',
       currentTaskId: 'task-1',
       lastSeen: null,

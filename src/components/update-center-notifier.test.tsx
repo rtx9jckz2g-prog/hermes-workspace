@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { __updateReleaseNotesStorageForTests } from './update-center-notifier'
 
-const { NOTES_SEEN_KEY, storeNotes } = __updateReleaseNotesStorageForTests
+const { NOTES_SEEN_KEY, shouldSuppressOnPath, storeNotes } =
+  __updateReleaseNotesStorageForTests
 
 const agentReleaseNotes = [
   {
@@ -52,6 +53,13 @@ beforeEach(() => {
 })
 
 describe('update center release notes storage', () => {
+  it('keeps update cards and release-note modals off operational Fleet routes', () => {
+    expect(shouldSuppressOnPath('/fleet')).toBe(true)
+    expect(shouldSuppressOnPath('/fleet/node/mini')).toBe(true)
+    expect(shouldSuppressOnPath('/chat')).toBe(false)
+    expect(shouldSuppressOnPath('/dashboard')).toBe(false)
+  })
+
   it('does not reopen release notes already marked seen when status returns the same payload', () => {
     const firstStored = storeNotes(agentReleaseNotes)
 

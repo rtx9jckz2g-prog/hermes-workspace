@@ -34,6 +34,7 @@ const node = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const board = (statuses: Array<string>) => ({
+  generatedAt: '2026-07-14T12:00:00Z',
   tasks: statuses.map((status, index) => ({ id: String(index), status })),
   writeEnabled: false,
 })
@@ -122,6 +123,31 @@ describe('Fleet truthful view model', () => {
       board(['working', 'approved', 'done', 'failed', 'cancelled']) as never,
       Date.parse('2026-07-14T12:00:00Z'),
     )
+    expect(result.activeTaskCount).toBe(1)
+  })
+
+  it('does not count stale Board tasks as operationally active', () => {
+    const result = buildFleetViewModel(
+      {
+        generatedAt: '2026-07-14T12:00:00Z',
+        nodes: [node()],
+        tasks: [
+          {
+            id: 'runtime-task',
+            status: 'in_progress',
+          },
+        ],
+        lineage: [],
+        snapshotDirectory: '',
+      } as never,
+      {
+        ...board(['working', 'working']),
+        generatedAt: '2026-07-14T10:00:00Z',
+      } as never,
+      Date.parse('2026-07-14T12:00:00Z'),
+    )
+
+    expect(result.sources.board.status).toBe('stale')
     expect(result.activeTaskCount).toBe(1)
   })
 

@@ -167,6 +167,15 @@ const completeZeroEslint = [
   },
 ]
 
+const completeZeroTypescript = {
+  schemaVersion: 1,
+  complete: true,
+  configFile: '/synthetic/tsconfig.json',
+  rootFileCount: 1,
+  sourceFileCount: 2,
+  diagnostics: 0,
+}
+
 function createBaselineHarness(scenario = {}) {
   const root = temporaryDirectory('baseline-gate-')
   const shimDirectory = join(root, 'bin')
@@ -186,7 +195,7 @@ function createBaselineHarness(scenario = {}) {
     scenarioPath,
     JSON.stringify({
       vitest: { status: 0, artifact: completeZeroVitest },
-      typescript: { status: 0, stdout: '' },
+      typescript: { status: 0, artifact: completeZeroTypescript },
       eslint: { status: 0, artifact: completeZeroEslint },
       ...scenario,
     }),
@@ -198,8 +207,10 @@ function createBaselineHarness(scenario = {}) {
 import { readFileSync, writeFileSync } from 'node:fs'
 const scenario = JSON.parse(readFileSync(process.env.BASELINE_SCENARIO, 'utf8'))
 const args = process.argv.slice(2)
-const tool = args[1]
-const config = tool === 'vitest' ? scenario.vitest : tool === 'tsc' ? scenario.typescript : scenario.eslint
+const tool = args.some((argument) => argument.endsWith('collect-typescript-baseline.mjs'))
+  ? 'typescript'
+  : args[1]
+const config = tool === 'vitest' ? scenario.vitest : tool === 'typescript' ? scenario.typescript : scenario.eslint
 const outputArgument = args.find((argument) => argument.startsWith('--outputFile='))
 const outputIndex = args.indexOf('--output-file')
 const outputPath = outputArgument?.slice('--outputFile='.length) ?? (outputIndex >= 0 ? args[outputIndex + 1] : undefined)
@@ -258,7 +269,7 @@ test('baseline verifier accepts documented nonzero diagnostic exits after comple
     vitest: { status: 1, artifact: debtVitest },
     typescript: {
       status: 2,
-      stdout: 'input.ts(1,1): error TS1000: synthetic diagnostic\n',
+      artifact: { ...completeZeroTypescript, diagnostics: 1 },
     },
     eslint: { status: 1, artifact: debtEslint },
   })
@@ -323,6 +334,17 @@ test('baseline verifier rejects a partial ESLint artifact', () => {
   })
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /ESLint.*complete/i)
+})
+
+test('baseline verifier rejects partial TypeScript diagnostic output without a complete artifact', () => {
+  const result = verifyBaseline({
+    typescript: {
+      status: 2,
+      stdout: 'input.ts(1,1): error TS1000: truncated diagnostic\n',
+    },
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /TypeScript.*(output|complete|artifact)/i)
 })
 
 test('baseline verifier rejects nonzero exits that have no reported debt', () => {

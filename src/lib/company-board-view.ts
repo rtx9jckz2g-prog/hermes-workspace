@@ -81,11 +81,18 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
   const workers = DEFAULT_COMPANY_WORKERS.map((worker) => {
     const node = fleet.nodes.find((item) => item.id === worker.homeNodeId)
     const agent = agents.get(worker.id)
-    if (!agent || node?.presence !== 'online') {
+    if (!agent) {
       return {
         ...worker,
         status: 'offline' as const,
-        lastSeen: node?.lastSeen ?? null,
+        lastSeen: null,
+      }
+    }
+    if (node?.presence !== 'online') {
+      return {
+        ...worker,
+        status: 'offline' as const,
+        lastSeen: agent.lastSeen ?? null,
       }
     }
     return {
@@ -99,7 +106,7 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
           ? ('needs_onboarding' as const)
           : statusForActivity(agent.activity),
       currentTaskId: agent.currentTaskId,
-      lastSeen: agent.lastSeen ?? node.lastSeen ?? null,
+      lastSeen: agent.lastSeen ?? null,
     }
   })
 
@@ -172,7 +179,8 @@ function projectRuntimeWorkers(
     const taskIsNewer =
       !current ||
       (Number.isFinite(taskUpdatedAt) &&
-        (!Number.isFinite(currentUpdatedAt) || taskUpdatedAt > currentUpdatedAt)) ||
+        (!Number.isFinite(currentUpdatedAt) ||
+          taskUpdatedAt > currentUpdatedAt)) ||
       (taskUpdatedAt === currentUpdatedAt && task.id < current.id)
     if (taskIsNewer) {
       activeTasks.set(task.assignedWorkerId, task)

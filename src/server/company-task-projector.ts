@@ -1,6 +1,8 @@
 import {
+  DEFAULT_COMPANY_WORKERS,
   InvalidTaskTransitionError,
   assertCompanyTaskStatusTransition,
+  transitionCompanyTask,
 } from '../lib/company-board-state'
 import type {
   CompanyEventEnvelopeV1,
@@ -28,23 +30,51 @@ function requireTask(
   return task
 }
 
-function updateStatus(
+function applyReviewTransition(
   task: CompanyTask,
-  expected: CompanyTaskStatus,
   next: CompanyTaskStatus,
-  event: CompanyEventEnvelopeV1,
+  event: Extract<
+    CompanyEventEnvelopeV1,
+    {
+      eventType: 'review.requested' | 'review.rejected' | 'review.approved'
+    }
+  >,
   reason: string | null = null,
 ): CompanyTask {
-  if (task.status !== expected) {
+  const worker = DEFAULT_COMPANY_WORKERS.find(
+    (candidate) => candidate.id === event.actorId,
+  )
+  if (
+    !worker ||
+    worker.teamId !== event.teamId ||
+    worker.executionNodeId !== event.nodeId
+  ) {
     throw new InvalidCompanyTaskProjectionError(
-      `Task ${task.id} expected ${expected} before ${event.eventType}; found ${task.status}`,
+      'Review actor identity, team, or execution node is not authorized',
     )
   }
-  return {
-    ...task,
-    status: next,
-    reviewReason: reason,
-    updatedAt: event.occurredAt,
+  try {
+    const updated = transitionCompanyTask(task, {
+      to: next,
+      actor: {
+        workerId: worker.id,
+        role: worker.role,
+        teamId: worker.teamId,
+      },
+      at: event.occurredAt,
+      reason,
+    })
+    if (updated.revision !== event.payload.revision) {
+      throw new InvalidCompanyTaskProjectionError(
+        `Task ${task.id} review revision expected ${updated.revision}; found ${event.payload.revision}`,
+      )
+    }
+    return updated
+  } catch (error) {
+    if (error instanceof InvalidTaskTransitionError) {
+      throw new InvalidCompanyTaskProjectionError(error.message)
+    }
+    throw error
   }
 }
 
@@ -113,6 +143,17 @@ export function projectCompanyTasks(
       }
       case 'task.transitioned': {
         const task = requireTask(tasks, event)
+        if (
+          event.payload.to === 'pm_review' ||
+          event.payload.to === 'mini_review' ||
+          event.payload.to === 'approved' ||
+          event.payload.from === 'pm_review' ||
+          event.payload.from === 'mini_review'
+        ) {
+          throw new InvalidCompanyTaskProjectionError(
+            'Dedicated review events are required for review workflow transitions',
+          )
+        }
         if (task.status !== event.payload.from) {
           throw new InvalidCompanyTaskProjectionError(
             `Task ${task.id} transition expected ${event.payload.from}; found ${task.status}`,
@@ -142,29 +183,21 @@ export function projectCompanyTasks(
       case 'review.requested': {
         const task = requireTask(tasks, event)
         const next = event.payload.stage === 'pm' ? 'pm_review' : 'mini_review'
-        const expected = event.payload.stage === 'pm' ? 'review_requested' : 'mini_review'
-        tasks.set(task.id, updateStatus(task, expected, next, event))
+        tasks.set(task.id, applyReviewTransition(task, next, event))
         break
       }
       case 'review.rejected': {
         const task = requireTask(tasks, event)
-        const expected = event.payload.stage === 'pm' ? 'pm_review' : 'mini_review'
-        const updated = updateStatus(
-          task,
-          expected,
-          'rework',
-          event,
-          event.payload.reason,
+        tasks.set(
+          task.id,
+          applyReviewTransition(task, 'rework', event, event.payload.reason),
         )
-        tasks.set(task.id, { ...updated, revision: event.payload.revision })
         break
       }
       case 'review.approved': {
         const task = requireTask(tasks, event)
-        const expected = event.payload.stage === 'pm' ? 'pm_review' : 'mini_review'
         const next = event.payload.stage === 'pm' ? 'mini_review' : 'approved'
-        const updated = updateStatus(task, expected, next, event)
-        tasks.set(task.id, { ...updated, revision: event.payload.revision })
+        tasks.set(task.id, applyReviewTransition(task, next, event))
         break
       }
       case 'handoff.created': {
@@ -183,6 +216,7 @@ export function projectCompanyTasks(
 
   return [...tasks.values()].sort(
     (left, right) =>
-      left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+      left.createdAt.localeCompare(right.createdAt) ||
+      left.id.localeCompare(right.id),
   )
 }

@@ -58,14 +58,14 @@ export function FleetCommandStrip({
   return (
     <section
       aria-label="Fleet command controls"
-      className="rounded-xl border border-white/10 bg-[#192b36] p-3 text-xs shadow-lg"
+      className="rounded-xl border border-white/10 bg-[#192b36] p-2 text-xs shadow-lg sm:p-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
         <div
           role="tablist"
           aria-label="Office rooms"
           data-roving-group
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto"
+          className="grid min-w-0 grid-cols-3 gap-2 sm:flex sm:flex-1"
         >
           {nodes.map((node) => (
             <button
@@ -83,21 +83,21 @@ export function FleetCommandStrip({
                 if (event.key === 'Enter' || event.key === ' ')
                   onSelectNode(node.id)
               }}
-              className={`min-h-11 shrink-0 rounded-lg border px-4 py-2 text-left font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${node.id === selectedNodeId ? 'border-cyan-300/60 bg-cyan-300/15 text-cyan-100 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/25 text-slate-300'}`}
+              className={`min-h-11 min-w-0 rounded-lg border px-2 py-2 text-center font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300 sm:px-4 sm:text-left ${node.id === selectedNodeId ? 'border-cyan-300/60 bg-cyan-300/15 text-cyan-100 ring-1 ring-cyan-300/30' : 'border-white/10 bg-slate-950/25 text-slate-300'}`}
             >
               {node.shortLabel}
-              <span className="ml-2 font-normal text-slate-400">
+              <span className="hidden font-normal text-slate-400 sm:ml-2 sm:inline">
                 {node.presence} · {node.sourceHealth ?? node.source}
               </span>
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="button"
             aria-pressed={campusMode}
             onClick={() => onCampusModeChange(!campusMode)}
-            className="min-h-11 rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 font-semibold text-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="min-h-11 min-w-0 rounded-lg border border-white/15 bg-slate-950/30 px-2 py-2 font-semibold text-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:px-3"
           >
             {campusMode ? 'Return to roster' : 'Explore Campus'}
           </button>
@@ -105,7 +105,7 @@ export function FleetCommandStrip({
             type="button"
             onClick={(event) => onFullscreen(event.currentTarget)}
             aria-label="Fleet fullscreen"
-            className="min-h-11 rounded-lg border border-violet-300/30 bg-violet-300/10 px-3 py-2 font-semibold text-violet-100 outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="min-h-11 min-w-0 rounded-lg border border-violet-300/30 bg-violet-300/10 px-2 py-2 font-semibold text-violet-100 outline-none focus-visible:ring-2 focus-visible:ring-violet-300 sm:px-3"
           >
             Fullscreen
           </button>

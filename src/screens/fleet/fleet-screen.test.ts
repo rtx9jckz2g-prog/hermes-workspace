@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applyCompanyBoardRegistry,
+  buildFleetOfficeProjection,
   fetchFleetSources,
   reconcileFleetSelection,
 } from './fleet-screen'
@@ -35,9 +36,240 @@ const board = {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('Company Board registry projection', () => {
+  it('uses one clock observation across Board projection and source classification', () => {
+    const generatedAt = '2026-07-12T00:00:00.000Z'
+    const generatedMs = Date.parse(generatedAt)
+    const now = vi
+      .spyOn(Date, 'now')
+      .mockReturnValueOnce(generatedMs + 119_999)
+      .mockReturnValueOnce(generatedMs + 120_001)
+    const result = buildFleetOfficeProjection({
+      base: {
+        ...base,
+        generatedAt,
+        tasks: [
+          {
+            id: 'runtime',
+            title: 'Runtime task',
+            status: 'in_progress',
+            assignee: 'mini',
+            createdBy: 'mini',
+            nodeId: 'mini',
+            updatedAt: generatedAt,
+          },
+        ],
+      },
+      swarm: {},
+      tasks: {},
+      metrics: {},
+      board: {
+        ...board,
+        generatedAt,
+        tasks: ['board-1', 'board-2'].map((id) => ({
+          id,
+          title: id,
+          status: 'working',
+          assignedWorkerId: 'mini',
+          createdBy: 'mini',
+          executionNodeId: 'mini',
+          updatedAt: generatedAt,
+        })),
+      },
+      boardAvailable: true,
+      sourceAvailability: { swarm: false, tasks: false, metrics: false },
+      sourceEvidence: {
+        fleet: { available: true, timestamp: generatedAt, error: null },
+        board: { available: true, timestamp: generatedAt, error: null },
+        swarm: { available: false, timestamp: null, error: 'unavailable' },
+        tasks: { available: false, timestamp: null, error: 'unavailable' },
+        metrics: { available: false, timestamp: null, error: 'unavailable' },
+      },
+    } as never)
+
+    expect(now).toHaveBeenCalledTimes(1)
+    expect(result.viewModel.sources.board.status).toBe('live')
+    expect(result.viewModel.activeTaskCount).toBe(2)
+  })
+
+  it('does not let a stale Board snapshot overwrite fresher runtime workers or tasks', () => {
+    const current = {
+      id: 'builder-mini',
+      label: 'Live Runtime Builder',
+      role: 'Runtime developer',
+      runtime: 'Hermes worker',
+      model: 'runtime-model',
+      provider: 'runtime-provider',
+      nodeId: 'mini',
+      activity: 'working',
+      currentTaskId: 'runtime-task',
+      capabilities: ['runtime-code'],
+      lastSeen: '2026-07-12T02:00:00.000Z',
+    }
+    const state = {
+      ...base,
+      generatedAt: current.lastSeen,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: current.lastSeen,
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          agents: [current],
+        },
+      ],
+      tasks: [
+        {
+          id: 'runtime-task',
+          title: 'Live runtime task',
+          status: 'in_progress',
+          assignee: 'builder-mini',
+          createdBy: 'mini',
+          nodeId: 'mini',
+          updatedAt: current.lastSeen,
+        },
+      ],
+    }
+    const staleWorker = {
+      id: 'builder-mini',
+      label: 'Stale Registry Builder',
+      teamId: 'mini',
+      role: 'developer',
+      expertise: [],
+      capabilities: ['stale-code'],
+      runtime: 'Stale runtime',
+      model: 'stale-model',
+      provider: 'stale-provider',
+      homeNodeId: 'mini',
+      executionNodeId: 'mini',
+      managerWorkerId: 'mini',
+      status: 'ready',
+      currentTaskId: 'stale-task',
+      lastSeen: '2026-07-12T00:00:00.000Z',
+      onboardingCertifiedAt: '2026-07-11T00:00:00.000Z',
+    }
+    const staleTask = {
+      id: 'stale-task',
+      rootTaskId: 'stale-task',
+      parentTaskId: null,
+      level: 'worker',
+      source: 'dashboard',
+      title: 'Stale Board task',
+      description: '',
+      teamId: 'mini',
+      assignedWorkerId: 'builder-mini',
+      createdBy: 'mini',
+      originNodeId: 'mini',
+      homeNodeId: 'mini',
+      executionNodeId: 'mini',
+      runtime: null,
+      model: null,
+      provider: null,
+      acceptanceCriteria: [],
+      status: 'working',
+      revision: 0,
+      reviewReason: null,
+      createdAt: '2026-07-12T00:00:00.000Z',
+      updatedAt: '2026-07-12T00:00:00.000Z',
+    }
+
+    expect(
+      applyCompanyBoardRegistry(
+        state as never,
+        {
+          ...board,
+          generatedAt: '2026-07-12T00:00:00.000Z',
+          workers: [staleWorker],
+          tasks: [staleTask],
+        } as never,
+        Date.parse(current.lastSeen),
+      ),
+    ).toEqual(state)
+  })
+
+  it('keeps the newer runtime heartbeat when a fresh Board worker is older', () => {
+    const runtimeLastSeen = '2026-07-12T02:00:00.000Z'
+    const state = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: runtimeLastSeen,
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          agents: [
+            {
+              id: 'builder-mini',
+              label: 'Runtime Builder',
+              role: 'Developer',
+              runtime: 'Hermes worker',
+              model: 'runtime-model',
+              provider: 'runtime-provider',
+              nodeId: 'mini',
+              activity: 'working',
+              currentTaskId: 'runtime-task',
+              capabilities: ['code'],
+              lastSeen: runtimeLastSeen,
+            },
+          ],
+        },
+      ],
+    }
+    const projected = applyCompanyBoardRegistry(
+      state as never,
+      {
+        ...board,
+        generatedAt: runtimeLastSeen,
+        workers: [
+          {
+            id: 'builder-mini',
+            label: 'Registry Builder',
+            teamId: 'mini',
+            role: 'developer',
+            expertise: [],
+            capabilities: ['code'],
+            runtime: 'Codex CLI',
+            model: 'registry-model',
+            provider: 'openai-codex',
+            homeNodeId: 'mini',
+            executionNodeId: 'mini',
+            managerWorkerId: 'mini',
+            status: 'ready',
+            currentTaskId: null,
+            lastSeen: '2026-07-12T01:59:00.000Z',
+            onboardingCertifiedAt: '2026-07-11T00:00:00.000Z',
+          },
+        ],
+      } as never,
+      Date.parse(runtimeLastSeen),
+    )
+
+    expect(projected.nodes[0].agents[0]).toMatchObject({
+      activity: 'working',
+      currentTaskId: 'runtime-task',
+      lastSeen: runtimeLastSeen,
+    })
+  })
+
   it('uses canonical Board workers and roles without inventing activity', () => {
     const state = {
       ...base,
@@ -110,6 +342,7 @@ describe('Company Board registry projection', () => {
           },
         ],
       } as never,
+      Date.parse(board.generatedAt),
     )
     expect(projected.nodes[0].agents).toMatchObject([
       {
@@ -196,6 +429,95 @@ describe('Company Board registry projection', () => {
     expect(projected.nodes[0].agents[0]).toEqual(runtimeOnly)
   })
 
+  it('reconciles known Swarm aliases into six canonical Mini workers and retains unknown runtime workers', () => {
+    const canonicalWorkers = [
+      ['mini', 'Mini'],
+      ['builder-mini', 'Builder'],
+      ['reviewer-mini', 'Reviewer'],
+      ['qa-mini', 'QA'],
+      ['researcher-mini', 'Researcher'],
+      ['km-mini', 'Knowledge manager'],
+    ].map(([id, label]) => ({
+      id,
+      label,
+      teamId: 'mini',
+      role: id === 'mini' ? 'pm' : 'developer',
+      expertise: [],
+      capabilities: [],
+      runtime: 'Hermes',
+      model: 'board-model',
+      provider: 'board-provider',
+      homeNodeId: 'mini',
+      executionNodeId: 'mini',
+      managerWorkerId: 'mini',
+      status: 'ready',
+      currentTaskId: null,
+      lastSeen: null,
+      onboardingCertifiedAt: null,
+    }))
+    const runtimeAgents = [
+      ['km-agent', 'km-mini'],
+      ['qa', 'qa-mini'],
+      ['researcher', 'researcher-mini'],
+      ['reviewer', 'reviewer-mini'],
+      ['future-worker', 'future-worker'],
+    ].map(([id, taskId]) => ({
+      id,
+      label: `Runtime ${id}`,
+      role: 'Runtime worker',
+      runtime: 'Hermes worker',
+      model: 'runtime-model',
+      provider: 'runtime-provider',
+      nodeId: 'mini',
+      activity: 'working',
+      currentTaskId: taskId,
+      capabilities: ['runtime-proof'],
+      lastSeen: '2026-07-12T00:00:00.000Z',
+    }))
+    const state = {
+      ...base,
+      nodes: [
+        {
+          id: 'mini',
+          label: 'Mini',
+          shortLabel: 'MINI',
+          platform: 'macos',
+          roomLabel: 'Mission Control',
+          accent: 0,
+          presence: 'online',
+          lastSeen: '2026-07-12T00:00:00.000Z',
+          source: 'local',
+          gatewayHealthy: true,
+          capabilities: [],
+          metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+          agents: runtimeAgents,
+        },
+      ],
+    }
+
+    const projected = applyCompanyBoardRegistry(
+      state as never,
+      { ...board, workers: canonicalWorkers } as never,
+      Date.parse('2026-07-12T00:00:30.000Z'),
+    )
+    const agents = projected.nodes[0].agents
+
+    expect(agents).toHaveLength(7)
+    expect(agents.slice(0, 6).map((agent) => agent.id)).toEqual(
+      canonicalWorkers.map((worker) => worker.id),
+    )
+    expect(agents.filter((agent) => agent.id === 'qa-mini')).toHaveLength(1)
+    expect(agents.find((agent) => agent.id === 'qa-mini')).toMatchObject({
+      activity: 'working',
+      currentTaskId: 'qa-mini',
+      lastSeen: '2026-07-12T00:00:00.000Z',
+    })
+    expect(agents.at(-1)).toMatchObject({
+      id: 'future-worker',
+      currentTaskId: 'future-worker',
+    })
+  })
+
   it('retains runtime-only workers instead of replacing the live roster', () => {
     const liveAgent = {
       id: 'runtime-only',
@@ -255,6 +577,7 @@ describe('Company Board registry projection', () => {
           },
         ],
       } as never,
+      Date.parse(board.generatedAt),
     )
 
     expect(projected.nodes[0].agents.map((agent) => agent.id)).toEqual([
@@ -314,6 +637,7 @@ describe('Company Board registry projection', () => {
           { ...terminalTask, id: 'cancelled-task', status: 'cancelled' },
         ],
       } as never,
+      Date.parse(board.generatedAt),
     )
 
     expect(projected.tasks.map((task) => task.status)).toEqual([

@@ -166,7 +166,7 @@ describe('company review state machine', () => {
         },
         at: now,
       }),
-    ).toThrow('PM review requires a PM actor')
+    ).toThrow('owning team PM')
 
     expect(() =>
       transitionCompanyTask(task('pm_review'), {

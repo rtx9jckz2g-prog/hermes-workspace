@@ -96,6 +96,16 @@ describe('FleetCommandStrip', () => {
     expect(
       screen.getByRole('button', { name: /Builder.*working.*task 1/i }),
     ).toBeTruthy()
+    expect(selectedRoom.textContent).toContain('online ·')
+    expect(selectedRoom.querySelector('span')?.className).toContain('hidden')
+    expect(selectedRoom.querySelector('span')?.className).toContain('sm:inline')
+    expect(screen.getByRole('tablist', { name: 'Office rooms' }).className).toContain(
+      'grid-cols-3',
+    )
+    expect(
+      screen.getByRole('button', { name: /Explore Campus/i }).parentElement
+        ?.className,
+    ).toContain('grid-cols-2')
   })
 
   it('supports Arrow, Home, End, Enter and Space roster navigation', () => {

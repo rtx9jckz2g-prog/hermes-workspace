@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRouterState } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -70,6 +71,10 @@ const DISMISS_PREFIX = 'hermes-update-v2-dismissed:'
 const NOTES_KEY = 'hermes-update-v2-release-notes'
 const NOTES_SEEN_KEY = 'hermes-update-v2-release-notes-seen'
 
+function shouldSuppressOnPath(pathname: string): boolean {
+  return pathname === '/fleet' || pathname.startsWith('/fleet/')
+}
+
 function shortSha(value: string | null | undefined): string {
   return value ? value.slice(0, 7) : 'unknown'
 }
@@ -114,6 +119,10 @@ function storeNotes(sections: Array<ReleaseNoteSection>): Notes | null {
 
 export function UpdateCenterNotifier() {
   const queryClient = useQueryClient()
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
+  const suppressForFleet = shouldSuppressOnPath(pathname)
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
   const [phases, setPhases] = useState<Record<ProductId, Phase>>({
     workspace: 'idle',
@@ -152,10 +161,11 @@ export function UpdateCenterNotifier() {
   useEffect(() => {
     if (!data?.pendingReleaseNotes?.length) return
     const stored = storeNotes(data.pendingReleaseNotes)
-    if (stored) setNotes((current) => current ?? stored)
-  }, [data?.pendingReleaseNotes])
+    if (stored && !suppressForFleet) setNotes((current) => current ?? stored)
+  }, [data?.pendingReleaseNotes, suppressForFleet])
 
   const visibleProducts = useMemo(() => {
+    if (suppressForFleet) return []
     const products = data ? [data.products.workspace, data.products.agent] : []
     return products.filter((product) => {
       // Product decision: only show the top-of-app update banner when a
@@ -168,7 +178,7 @@ export function UpdateCenterNotifier() {
       if (phases[product.id] === 'done') return false
       return !dismissed.has(productDismissKey(product))
     })
-  }, [data, dismissed, phases])
+  }, [data, dismissed, phases, suppressForFleet])
 
   function dismiss(product: ProductUpdateStatus) {
     const key = productDismissKey(product)
@@ -225,7 +235,10 @@ export function UpdateCenterNotifier() {
 
   return (
     <>
-      <ReleaseNotes notes={notes} onClose={closeNotes} />
+      <ReleaseNotes
+        notes={suppressForFleet ? null : notes}
+        onClose={closeNotes}
+      />
       <div className="pointer-events-none fixed left-1/2 top-[calc(var(--titlebar-h,0px)+1rem)] z-[9998] flex w-[92vw] max-w-md -translate-x-1/2 flex-col gap-3">
         <AnimatePresence>
           {visibleProducts.map((product) => (
@@ -352,7 +365,9 @@ function UpdateCard({
               {product.repoPath}
             </p>
           ) : null}
-          {blocked && product.blockingFiles && product.blockingFiles.length > 0 ? (
+          {blocked &&
+          product.blockingFiles &&
+          product.blockingFiles.length > 0 ? (
             <ul className="mt-1 max-h-24 overflow-auto pr-1">
               {product.blockingFiles.slice(0, 8).map((file) => (
                 <li
@@ -524,5 +539,6 @@ function ReleaseNotes({
 
 export const __updateReleaseNotesStorageForTests = {
   NOTES_SEEN_KEY,
+  shouldSuppressOnPath,
   storeNotes,
 }

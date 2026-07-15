@@ -10,6 +10,12 @@ export type RootAuthStatus = {
   authenticated: boolean
 }
 
+export function shouldSuppressPostOnboardingOverlays(
+  pathname: string,
+): boolean {
+  return pathname === '/fleet' || pathname.startsWith('/fleet/')
+}
+
 export function getRootSurfaceState(
   onboardingComplete: boolean | null,
   authStatus: RootAuthStatus | null = null,

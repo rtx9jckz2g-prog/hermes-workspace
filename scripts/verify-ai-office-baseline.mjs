@@ -22,7 +22,10 @@ function run(args) {
   const tool =
     args[1] === 'vitest'
       ? 'Vitest'
-      : args[1] === 'tsc'
+      : args[1] === 'tsc' ||
+          args.some((argument) =>
+            argument.endsWith('collect-typescript-baseline.mjs'),
+          )
         ? 'TypeScript'
         : 'ESLint'
   if (result.error)
@@ -181,6 +184,35 @@ function validateEslint(eslint) {
   return { errors, warnings, hasDebt: errors > 0 }
 }
 
+function nonNegativeInteger(value) {
+  return Number.isInteger(value) && value >= 0
+}
+
+function validateTypescript(value) {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value) ||
+    value.schemaVersion !== 1 ||
+    value.complete !== true ||
+    typeof value.configFile !== 'string' ||
+    value.configFile.length === 0 ||
+    !nonNegativeInteger(value.rootFileCount) ||
+    value.rootFileCount === 0 ||
+    !nonNegativeInteger(value.sourceFileCount) ||
+    value.sourceFileCount === 0 ||
+    !nonNegativeInteger(value.diagnostics)
+  ) {
+    throw new Error(
+      'TypeScript reporter output is incomplete or has an invalid artifact',
+    )
+  }
+  return {
+    diagnostics: value.diagnostics,
+    hasDebt: value.diagnostics > 0,
+  }
+}
+
 function assertNotWorse(name, actual, allowed, failures) {
   if (actual > allowed)
     failures.push(`${name}: ${actual} exceeds baseline ${allowed}`)
@@ -207,11 +239,24 @@ try {
   const vitestMetrics = validateVitest(vitest)
   assertExitClass(vitestRun, 1, vitestMetrics.hasDebt)
 
-  const typecheck = run(['exec', 'tsc', '--noEmit', '--pretty', 'false'])
-  const typecheckOutput = `${typecheck.stdout}\n${typecheck.stderr}`
-  const typescriptDiagnostics = (typecheckOutput.match(/error TS\d+:/g) ?? [])
-    .length
-  assertExitClass(typecheck, 2, typescriptDiagnostics > 0)
+  const typescriptOutput = resolve(temporary, 'typescript.json')
+  const typecheck = run([
+    'exec',
+    'node',
+    resolve(import.meta.dirname, 'collect-typescript-baseline.mjs'),
+    '--output-file',
+    typescriptOutput,
+  ])
+  let typescript
+  try {
+    typescript = JSON.parse(readFileSync(typescriptOutput, 'utf8'))
+  } catch (error) {
+    throw new Error(
+      `Unable to parse TypeScript baseline output (exit ${typecheck.status}): ${error.message}`,
+    )
+  }
+  const typescriptMetrics = validateTypescript(typescript)
+  assertExitClass(typecheck, 2, typescriptMetrics.hasDebt)
 
   const eslintOutput = resolve(temporary, 'eslint.json')
   const eslintRun = run([
@@ -241,7 +286,7 @@ try {
       failedTests: vitestMetrics.failedTests,
     },
     typescript: {
-      diagnostics: typescriptDiagnostics,
+      diagnostics: typescriptMetrics.diagnostics,
     },
     eslint: {
       errors: eslintMetrics.errors,
