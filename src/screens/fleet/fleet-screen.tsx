@@ -3,6 +3,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowReloadHorizontalIcon } from '@hugeicons/core-free-icons'
 import { FleetCommandStrip } from './fleet-command-strip'
+import { FleetAudioControl } from './fleet-audio-control'
+import { authoritativeFleetAudioTasks } from './fleet-audio-policy'
 import { enterFleetFullscreen } from './fleet-fullscreen'
 import {
   buildFleetViewModel,
@@ -467,6 +469,10 @@ export function FleetScreen() {
             Read-only command center for workers, tasks, sources, and schedules
           </p>
         </header>
+        <FleetAudioControl
+          tasks={authoritativeFleetAudioTasks(data.board.tasks)}
+          boardLive={viewModel.sources.board.status === 'live'}
+        />
         <FleetCommandStrip
           nodes={viewModel.nodes}
           selectedNodeId={selectedNodeId}
