@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minisoft.local/schemas/company-worker-installation-request.v1.schema.json",
+  "title": "Company Worker Installation Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "requestId",
+    "mode",
+    "status",
+    "boardWriteEnabled",
+    "remoteDispatch",
+    "installationExecuted",
+    "requester",
+    "worker",
+    "tool",
+    "justification",
+    "requestedAt",
+    "requestSha256"
+  ],
+  "properties": {
+    "schema": { "const": "worker-installation-request.v1" },
+    "requestId": { "type": "string", "pattern": "^pm003-[a-f0-9]{24}$" },
+    "mode": { "const": "request-only-no-install" },
+    "status": { "const": "pending_owner_approval" },
+    "boardWriteEnabled": { "const": false },
+    "remoteDispatch": { "const": false },
+    "installationExecuted": { "const": false },
+    "requester": { "$ref": "#/$defs/requester" },
+    "worker": { "$ref": "#/$defs/worker" },
+    "tool": { "$ref": "#/$defs/tool" },
+    "justification": { "$ref": "#/$defs/text240" },
+    "requestedAt": { "type": "string", "format": "date-time" },
+    "requestSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "text240": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "textList": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "requester": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerId", "role", "teamId", "homeNodeId", "executionNodeId", "runtime", "model", "provider", "onboardingCertifiedAt"],
+      "properties": {
+        "workerId": { "$ref": "#/$defs/id" },
+        "role": { "enum": ["senior-pm", "pm"] },
+        "teamId": { "enum": ["mini", "mac-studio", "ice"] },
+        "homeNodeId": { "enum": ["mini", "mac-studio", "ice"] },
+        "executionNodeId": { "enum": ["mini", "mac-studio", "ice"] },
+        "runtime": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "onboardingCertifiedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerId", "label", "teamId", "role", "expertise", "capabilities", "runtime", "model", "provider", "homeNodeId", "executionNodeId", "managerWorkerId"],
+      "properties": {
+        "workerId": { "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "teamId": { "enum": ["mini", "mac-studio", "ice"] },
+        "role": { "enum": ["developer", "reviewer", "qa", "researcher", "ops"] },
+        "expertise": { "$ref": "#/$defs/textList", "minItems": 1 },
+        "capabilities": { "$ref": "#/$defs/textList", "minItems": 1 },
+        "runtime": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "homeNodeId": { "enum": ["mini", "mac-studio", "ice"] },
+        "executionNodeId": { "enum": ["mini", "mac-studio", "ice"] },
+        "managerWorkerId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["toolId", "sourceRef", "version", "costClass", "license", "riskLevel", "permissions", "smokeCriteria", "uninstallCriteria", "risks", "mitigations"],
+      "properties": {
+        "toolId": { "$ref": "#/$defs/id" },
+        "sourceRef": { "type": "string", "pattern": "^(repo:[a-z0-9_.-]+/[a-z0-9_.-]+@[a-f0-9]{7,64}|package:(npm|pip):[a-z0-9@/_.-]+@[a-z0-9][a-z0-9._+-]{0,63}|local-tool:[a-z0-9][a-z0-9._-]{0,79})$" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "costClass": { "enum": ["free", "paid", "unknown"] },
+        "license": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "riskLevel": { "enum": ["low", "medium", "high"] },
+        "permissions": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "enum": ["read-repository-files", "write-isolated-worktree", "read-local-metadata", "network-access", "subprocess-execution", "filesystem-write", "system-install"] }
+        },
+        "smokeCriteria": { "$ref": "#/$defs/textList", "minItems": 1 },
+        "uninstallCriteria": { "$ref": "#/$defs/textList", "minItems": 1 },
+        "risks": { "$ref": "#/$defs/textList", "minItems": 1 },
+        "mitigations": { "$ref": "#/$defs/textList", "minItems": 1 }
+      }
+    }
+  }
+}
