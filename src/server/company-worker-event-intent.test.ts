@@ -157,6 +157,40 @@ describe('CompanyWorkerIntentSpool', () => {
     ).toThrow('not authorized')
   })
 
+  it('allows reviewer evidence handoff but not reviewer task transitions', () => {
+    expect(
+      signCompanyWorkerIntent(
+        {
+          ...transitionIntent(),
+          intentId: 'reviewer-evidence-001',
+          workerId: 'reviewer-mini',
+          actorId: 'reviewer-mini',
+          eventType: 'handoff.created',
+          payload: {
+            fromNodeId: 'mini',
+            toNodeId: 'mini',
+            artifactRefs: ['receipt:review-r1'],
+          },
+        } as UnsignedCompanyWorkerIntentV1,
+        TEST_KEY,
+      ),
+    ).toMatchObject({
+      actorId: 'reviewer-mini',
+      eventType: 'handoff.created',
+    })
+
+    expect(() =>
+      signCompanyWorkerIntent(
+        transitionIntent({
+          intentId: 'reviewer-transition-001',
+          workerId: 'reviewer-mini',
+          actorId: 'reviewer-mini',
+        }),
+        TEST_KEY,
+      ),
+    ).toThrow('not authorized')
+  })
+
   it('rejects unknown, forbidden, and review-bypass task transitions before signing', () => {
     expect(() =>
       signCompanyWorkerIntent(

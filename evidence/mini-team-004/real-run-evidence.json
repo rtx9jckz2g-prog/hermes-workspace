@@ -1,0 +1,146 @@
+{
+  "schema": "mini-real-role-run-evidence.v1",
+  "fixture": false,
+  "boardWriteEnabled": false,
+  "remoteDispatch": false,
+  "taskId": "MINI-TEAM-004-REAL-001",
+  "runId": "mini-real-roles-20260716",
+  "wrapperProvenance": {
+    "executionCount": 7,
+    "sha256": "2583c8f71e951b7beea80b7fc1caa32aaf57c8e457d16a30465691cb7a8ed517"
+  },
+  "receiptCount": 12,
+  "eventCount": 20,
+  "actors": [
+    "builder-mini",
+    "km-mini",
+    "mini",
+    "qa-mini",
+    "researcher-mini",
+    "reviewer-mini"
+  ],
+  "finalEvent": {
+    "eventId": "mac-studio:1:20",
+    "actorId": "mini",
+    "eventType": "review.approved",
+    "stage": "mini"
+  },
+  "replay": {
+    "eventId": "mac-studio:1:11",
+    "sequence": 11,
+    "historyLengthBefore": 20,
+    "historyLengthAfter": 20
+  },
+  "receipts": [
+    {
+      "name": "00-mini-create.json",
+      "receiptId": "00-mini-create",
+      "workerId": "mini",
+      "step": "mini-create",
+      "artifactRefs": [],
+      "receiptSha256": "93317d7e3f921d410ee541ee993e1f99ab8b5fb517a29ce3ff904ec55d597c39"
+    },
+    {
+      "name": "01-builder-start.json",
+      "receiptId": "01-builder-start",
+      "workerId": "builder-mini",
+      "step": "builder-start",
+      "artifactRefs": [],
+      "receiptSha256": "728c13bb87ffb489c2a3bfd66a7e5add0a020dbae09acf00c5adafe232ac8e36"
+    },
+    {
+      "name": "02-builder-submit.json",
+      "receiptId": "02-builder-submit",
+      "workerId": "builder-mini",
+      "step": "builder-submit",
+      "artifactRefs": [
+        "artifact:sha256:a2f45edbe47bf41268983579fdf1d8b393a2318828b4d5b1f54dac45dad53411"
+      ],
+      "receiptSha256": "4f28584fc7de4ac7653d4a5eecb9a796bdfdd80bedec0f64f9777348dc536d79"
+    },
+    {
+      "name": "03-reviewer-rework.json",
+      "receiptId": "03-reviewer-rework",
+      "workerId": "reviewer-mini",
+      "step": "reviewer-rework",
+      "artifactRefs": [
+        "receipt:sha256:1ad81c95b7b96605ba723129c9749b8ff8015588af5217e496fb4d67cc39195d"
+      ],
+      "receiptSha256": "7a94443e33189abc8270230d3e487b91a1a4a74f8258e994557dc10df9380300"
+    },
+    {
+      "name": "04-mini-pm-rework.json",
+      "receiptId": "04-mini-pm-rework",
+      "workerId": "mini",
+      "step": "mini-pm-rework",
+      "artifactRefs": [],
+      "receiptSha256": "14fc1723b531729e5ddfdd38b58861a79462a1fa6adfaaba0ced29a4808febe3"
+    },
+    {
+      "name": "05-researcher-evidence.json",
+      "receiptId": "05-researcher-evidence",
+      "workerId": "researcher-mini",
+      "step": "researcher-evidence",
+      "artifactRefs": [
+        "research:sha256:9f223c4169842e3fb9b282f701075b52fbce044f9e1cce5fa175c013530680dd"
+      ],
+      "receiptSha256": "8833c94499e465a3d6e44c111e2c63b528d8ec94e17e4bff83f338354ac53e99"
+    },
+    {
+      "name": "06-builder-resubmit.json",
+      "receiptId": "06-builder-resubmit",
+      "workerId": "builder-mini",
+      "step": "builder-resubmit",
+      "artifactRefs": [
+        "artifact:sha256:46b1afb25dd1034378947dff8e70dbddf0d163e4d536a5704b66ba67fa1b21d7"
+      ],
+      "receiptSha256": "9f89e4e01e2e7f9ad70ddf8db258a8d253e06740bddbf7c7092a95b8d8dfe0b1"
+    },
+    {
+      "name": "07-reviewer-approve.json",
+      "receiptId": "07-reviewer-approve",
+      "workerId": "reviewer-mini",
+      "step": "reviewer-approve",
+      "artifactRefs": [
+        "receipt:sha256:ea50f36a7277bc250f5606f8de45036ddaffb0c507233d957ab3b2553c5e20d8"
+      ],
+      "receiptSha256": "b93b6d95e097bc6cba5df45d2048b0f160a9a00c22f46d84f97c5cf3d7c66b96"
+    },
+    {
+      "name": "08-mini-pm-approve.json",
+      "receiptId": "08-mini-pm-approve",
+      "workerId": "mini",
+      "step": "mini-pm-approve",
+      "artifactRefs": [],
+      "receiptSha256": "3198988f9dd3ce4de4343d36978e83d0276df291a9c239cc20fb1534efe00c90"
+    },
+    {
+      "name": "09-qa-evidence.json",
+      "receiptId": "09-qa-evidence",
+      "workerId": "qa-mini",
+      "step": "qa-evidence",
+      "artifactRefs": [
+        "test:sha256:168d09c510fb0e8e90a700ef2d56407abef18607e504cafaea20d35c32ab52f9"
+      ],
+      "receiptSha256": "d6047b4e9af8c2a28ae468381f8b4c23870851c4908199bedda1418eace847a3"
+    },
+    {
+      "name": "10-km-lineage.json",
+      "receiptId": "10-km-lineage",
+      "workerId": "km-mini",
+      "step": "km-lineage",
+      "artifactRefs": [
+        "kanban:sha256:8a33830ff9c6da82eb5b46a4082f7d3f9ac8192a8b8f2e5f3f3b70c0c30617e1"
+      ],
+      "receiptSha256": "bdffa116d21f75015b0ced53e6537c5b57a197616e2c912de387bcb83569402e"
+    },
+    {
+      "name": "11-mini-final.json",
+      "receiptId": "11-mini-final",
+      "workerId": "mini",
+      "step": "mini-final-approve",
+      "artifactRefs": [],
+      "receiptSha256": "040d570609b1285e8b7355fc4e5eb2dc92c4c8963e6e583fe837f2d50a262425"
+    }
+  ]
+}

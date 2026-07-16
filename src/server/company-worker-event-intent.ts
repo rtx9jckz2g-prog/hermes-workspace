@@ -329,10 +329,11 @@ function validateUnsignedWorkerIntent(
     (worker.role === 'developer' &&
       ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
     (worker.role === 'reviewer' &&
-      ['review.requested', 'review.rejected', 'review.approved'].includes(
-        input.eventType,
-      ) &&
-      stage === 'pm') ||
+      (input.eventType === 'handoff.created' ||
+        (['review.requested', 'review.rejected', 'review.approved'].includes(
+          input.eventType,
+        ) &&
+          stage === 'pm'))) ||
     (['qa', 'researcher', 'ops'].includes(worker.role) &&
       input.eventType === 'handoff.created'),
   )
@@ -412,30 +413,48 @@ export class CompanyWorkerIntentSpool {
   }
 
   enqueue(intent: CompanyWorkerIntentV1): CompanyWorkerIntentV1 {
-    this.validate(intent)
-    const path = join(this.pendingDirectory, `${intent.intentId}.json`)
-    if (existsSync(path)) {
+    return this.enqueueBatch([intent])[0]
+  }
+
+  enqueueBatch(
+    intents: ReadonlyArray<CompanyWorkerIntentV1>,
+  ): Array<CompanyWorkerIntentV1> {
+    const validated = intents.map((intent) => this.validate(intent))
+    const intentIds = new Set<string>()
+    const planned = validated.map((intent) => {
+      if (intentIds.has(intent.intentId)) {
+        throw new CompanyWorkerIntentConflictError(
+          'Worker intent batch contains duplicate intent IDs',
+        )
+      }
+      intentIds.add(intent.intentId)
+      const path = join(this.pendingDirectory, `${intent.intentId}.json`)
+      if (!existsSync(path)) return { intent, path, existing: false as const }
       const existing = this.validate(JSON.parse(readFileSync(path, 'utf8')))
       if (existing.checksum !== intent.checksum) {
         throw new CompanyWorkerIntentConflictError(
           'Worker intent ID already exists with different content',
         )
       }
-      return existing
-    }
-    const temporary = `${path}.${process.pid}.tmp`
+      return { intent: existing, path, existing: true as const }
+    })
+    const created: Array<string> = []
     try {
-      writeFileSync(temporary, `${JSON.stringify(intent, null, 2)}\n`, {
-        encoding: 'utf8',
-        flag: 'wx',
-        mode: 0o600,
+      planned.forEach(({ intent, path, existing }) => {
+        if (existing) return
+        writeFileSync(path, `${JSON.stringify(intent, null, 2)}\n`, {
+          encoding: 'utf8',
+          flag: 'wx',
+          mode: 0o600,
+        })
+        created.push(path)
+        chmodSync(path, 0o600)
       })
-      renameSync(temporary, path)
-      chmodSync(path, 0o600)
-    } finally {
-      rmSync(temporary, { force: true })
+    } catch (error) {
+      created.forEach((path) => rmSync(path, { force: true }))
+      throw error
     }
-    return intent
+    return planned.map(({ intent }) => intent)
   }
 
   pending(): Array<CompanyWorkerIntentV1> {

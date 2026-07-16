@@ -30,6 +30,7 @@
     "company:telemetry": "tsx scripts/company_local_telemetry.ts",
     "company:consumer": "tsx scripts/company_local_consumer.ts",
     "company:onboarding-certification": "tsx scripts/company_local_onboarding_certification.ts",
+    "company:role-run": "tsx scripts/company_local_role_run.ts",
     "smoke:managed": "node scripts/managed-companion-smoke.mjs",
     "playground:ws": "node scripts/playground-ws.mjs",
     "lint": "eslint",

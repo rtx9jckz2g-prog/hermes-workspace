@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "taskId": "MINI-TEAM-004-REAL-001",
+  "runId": "mini-real-roles-20260716",
+  "executions": [
+    {
+      "step": "builder-submit",
+      "workerId": "builder-mini",
+      "wrapperId": "builder:task",
+      "runtime": "Codex CLI",
+      "model": "gpt-5.5",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 377,
+      "completedAt": "2026-07-16T02:25:48.789Z",
+      "artifactRef": "artifact:sha256:a2f45edbe47bf41268983579fdf1d8b393a2318828b4d5b1f54dac45dad53411"
+    },
+    {
+      "step": "reviewer-rework",
+      "workerId": "reviewer-mini",
+      "wrapperId": "reviewer:gate",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-terra",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 179,
+      "completedAt": "2026-07-16T02:28:09.122Z",
+      "artifactRef": "receipt:sha256:1ad81c95b7b96605ba723129c9749b8ff8015588af5217e496fb4d67cc39195d"
+    },
+    {
+      "step": "researcher-evidence",
+      "workerId": "researcher-mini",
+      "wrapperId": "researcher:quick",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-terra",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 2108,
+      "completedAt": "2026-07-16T02:28:56.149Z",
+      "artifactRef": "research:sha256:9f223c4169842e3fb9b282f701075b52fbce044f9e1cce5fa175c013530680dd"
+    },
+    {
+      "step": "builder-resubmit",
+      "workerId": "builder-mini",
+      "wrapperId": "builder:task",
+      "runtime": "Codex CLI",
+      "model": "gpt-5.5",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 622,
+      "completedAt": "2026-07-16T02:35:40.811Z",
+      "artifactRef": "artifact:sha256:46b1afb25dd1034378947dff8e70dbddf0d163e4d536a5704b66ba67fa1b21d7"
+    },
+    {
+      "step": "reviewer-approve",
+      "workerId": "reviewer-mini",
+      "wrapperId": "reviewer:gate",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-terra",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 2250,
+      "completedAt": "2026-07-16T04:18:02.862Z",
+      "artifactRef": "receipt:sha256:ea50f36a7277bc250f5606f8de45036ddaffb0c507233d957ab3b2553c5e20d8"
+    },
+    {
+      "step": "qa-evidence",
+      "workerId": "qa-mini",
+      "wrapperId": "qa:smoke",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-terra",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 2071,
+      "completedAt": "2026-07-16T04:25:28.310Z",
+      "artifactRef": "test:sha256:168d09c510fb0e8e90a700ef2d56407abef18607e504cafaea20d35c32ab52f9"
+    },
+    {
+      "step": "km-lineage",
+      "workerId": "km-mini",
+      "wrapperId": "km:health",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-luna",
+      "provider": "openai-codex",
+      "nodeId": "mini",
+      "exitCode": 0,
+      "outputBytes": 2179,
+      "completedAt": "2026-07-16T04:28:27.467Z",
+      "artifactRef": "kanban:sha256:8a33830ff9c6da82eb5b46a4082f7d3f9ac8192a8b8f2e5f3f3b70c0c30617e1"
+    }
+  ]
+}
