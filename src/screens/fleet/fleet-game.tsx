@@ -116,7 +116,7 @@ export default function FleetGame({
         preload() {
           this.load.image(
             'fleet-lpc-bg',
-            '/assets/fleet/chatgpt-art/fleet-office-chatgpt-bg.png',
+            '/assets/fleet/hd/ai-office-hd-bg.webp',
           )
           this.load.spritesheet(
             'lpc-male',
@@ -145,7 +145,10 @@ export default function FleetGame({
         }
 
         create() {
-          this.add.image(0, 0, 'fleet-lpc-bg').setOrigin(0)
+          this.add
+            .image(0, 0, 'fleet-lpc-bg')
+            .setOrigin(0)
+            .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
           this.createLpcAnimations('lpc-male')
           this.canonicalTextures.forEach((texture) => {
             if (this.textures.exists(texture)) this.createLpcAnimations(texture)
@@ -211,21 +214,26 @@ export default function FleetGame({
           add(1086, 370, 'CURRENT TASK', '#efbe57', 11, true)
           add(1086, 550, 'CAPABILITIES', '#6dcab2', 11, true)
 
-          banner(210, 38, 350, 0x173b3d, 0x66d9d1)
-          banner(680, 38, 350, 0x33204f, 0xc17cf0)
-          banner(350, 388, 540, 0x173c36, 0x60d192)
-          addCentered(385, 52, 'MINI · PAGE OPS · COMPANY PM', '#fff2cf', 11)
-          addCentered(855, 52, 'ICE · WINDOWS · STOCK TRADING', '#f3e6ff', 11)
-          addCentered(
-            620,
-            402,
-            'MAC STUDIO · COMPUTE + STOCK TRADING',
-            '#e8fff1',
-            11,
-          )
-          add(341, 148, 'CONTENT QUEUE', '#b9d8d4', 8)
-          add(818, 138, 'WINDOWS MARKET OPS', '#d9c8ef', 8)
-          add(578, 520, 'COMPUTE MARKET FLOOR', '#b9e5cf', 8)
+          // Mobile owns room identity in the fixed DOM chip above the pannable
+          // campus. Hiding panorama-native banners there prevents stacked and
+          // half-cropped labels while the selected room fills the viewport.
+          if (!compactViewport) {
+            banner(210, 38, 350, 0x173b3d, 0x66d9d1)
+            banner(680, 38, 350, 0x33204f, 0xc17cf0)
+            banner(350, 388, 540, 0x173c36, 0x60d192)
+            addCentered(385, 52, 'MINI · PAGE OPS · COMPANY PM', '#fff2cf', 11)
+            addCentered(855, 52, 'ICE · WINDOWS · STOCK TRADING', '#f3e6ff', 11)
+            addCentered(
+              620,
+              402,
+              'MAC STUDIO · COMPUTE + STOCK TRADING',
+              '#e8fff1',
+              11,
+            )
+            add(341, 148, 'CONTENT QUEUE', '#b9d8d4', 8)
+            add(818, 138, 'WINDOWS MARKET OPS', '#d9c8ef', 8)
+            add(578, 520, 'COMPUTE MARKET FLOOR', '#b9e5cf', 8)
+          }
         }
 
         updateFleet(next: FleetState) {
@@ -731,9 +739,9 @@ export default function FleetGame({
         width: GAME_WIDTH,
         height: GAME_HEIGHT,
         backgroundColor: '#101c26',
-        pixelArt: true,
-        antialias: false,
-        render: { roundPixels: true },
+        pixelArt: false,
+        antialias: true,
+        render: { roundPixels: false },
         scale: {
           mode: compactViewport
             ? PhaserRuntime.Scale.NONE
@@ -749,10 +757,11 @@ export default function FleetGame({
       game.canvas.style.setProperty('display', 'block')
       game.canvas.style.setProperty(
         'width',
-        compactViewport ? '744px' : '100%',
+        compactViewport ? `${GAME_WIDTH}px` : '100%',
         'important',
       )
       game.canvas.style.setProperty('height', 'auto', 'important')
+      game.canvas.style.setProperty('image-rendering', 'auto', 'important')
       game.canvas.style.setProperty(
         'max-width',
         compactViewport ? 'none' : '100%',
@@ -783,20 +792,46 @@ export default function FleetGame({
   }, [selectedAgentId])
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
+    let frame = 0
+    let attempts = 0
+    const focusSelectedRoom = () => {
       const host = hostRef.current
       if (!host || !window.matchMedia('(max-width: 639px)').matches) return
-      const maxScroll = Math.max(0, host.scrollWidth - host.clientWidth)
-      const roomPosition: Record<FleetNodeId, number> = {
-        mini: 0,
-        'mac-studio': 1,
-        ice: 0.5,
+      const canvas = host.querySelector('canvas')
+      if (!canvas || host.scrollWidth <= host.clientWidth) {
+        // Phaser is loaded asynchronously. Retry briefly instead of locking the
+        // initial Mini view to scrollLeft=0 before the canvas has a width.
+        attempts += 1
+        if (attempts < 180) {
+          frame = window.requestAnimationFrame(focusSelectedRoom)
+        }
+        return
       }
+      const displayedWidth = canvas.getBoundingClientRect().width
+      const worldScale = displayedWidth / GAME_WIDTH
+      const roomCenterX: Record<FleetNodeId, number> = {
+        mini: 385,
+        'mac-studio': 620,
+        ice: 855,
+      }
+      const roomCenterY: Record<FleetNodeId, number> = {
+        mini: 170,
+        'mac-studio': 535,
+        ice: 170,
+      }
+      const maxScroll = Math.max(0, host.scrollWidth - host.clientWidth)
+      const targetLeft =
+        roomCenterX[selectedNodeId] * worldScale - host.clientWidth / 2
+      const maxScrollTop = Math.max(0, host.scrollHeight - host.clientHeight)
+      const targetTop =
+        roomCenterY[selectedNodeId] * worldScale - host.clientHeight / 2
       host.scrollTo({
-        left: maxScroll * roomPosition[selectedNodeId],
+        left: Math.min(maxScroll, Math.max(0, targetLeft)),
+        top: Math.min(maxScrollTop, Math.max(0, targetTop)),
         behavior: reducedMotion ? 'auto' : 'smooth',
       })
-    })
+    }
+    frame = window.requestAnimationFrame(focusSelectedRoom)
     return () => window.cancelAnimationFrame(frame)
   }, [reducedMotion, selectedNodeId])
 
@@ -825,7 +860,7 @@ export default function FleetGame({
         ref={hostRef}
         role="img"
         aria-label="Company AI Office scene. Worker positions reflect the latest registry; detailed task and activity truth remains available in the roster and detail panel."
-        className="min-h-[420px] w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden sm:overflow-hidden"
+        className="h-[380px] w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden sm:h-auto sm:min-h-[420px] sm:overflow-hidden"
       />
     </div>
   )

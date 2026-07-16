@@ -2,16 +2,16 @@ import type { FleetNodeId } from '@/lib/fleet-types'
 
 export type FleetWorkerPosition = { x: number; y: number }
 
-/** Match the composed office's baked characters without dominating the props. */
-export const SCENE_WORKER_VISUAL_HEIGHT = 42
+/** Keep agents readable against the HD office without dominating furniture. */
+export const SCENE_WORKER_VISUAL_HEIGHT = 48
 export const SCENE_GROUND_OFFSET_Y = 0
-export const SCENE_WORKER_SHADOW_SIZE = { width: 26, height: 6 } as const
-export const SCENE_WORKER_SELECTION_RING_SIZE = { width: 34, height: 9 } as const
-export const SCENE_WORKER_NAME_OFFSET_Y = -52
+export const SCENE_WORKER_SHADOW_SIZE = { width: 30, height: 7 } as const
+export const SCENE_WORKER_SELECTION_RING_SIZE = { width: 38, height: 10 } as const
+export const SCENE_WORKER_NAME_OFFSET_Y = -58
 
 /**
  * Normalize each texture by its longest source edge so its rendered footprint
- * is at most 42×42. Inspector previews intentionally use their own size.
+ * is at most 48×48. Inspector previews intentionally use their own size.
  */
 export function sceneWorkerScale(sourceWidth: number, sourceHeight: number): number {
   return SCENE_WORKER_VISUAL_HEIGHT / Math.max(sourceWidth, sourceHeight)
@@ -44,19 +44,19 @@ export const FLEET_ROOM_SAFE_SLOTS: Record<
     { x: 775, y: 245 },
     { x: 835, y: 245 },
     { x: 895, y: 245 },
-    // The requested 805,285 foot point overlaps 775,245 at 42×42; offset by
-    // 2px horizontally and 4px vertically to preserve a 2px rendered gap.
-    { x: 807, y: 289 },
-    { x: 867, y: 289 },
-    { x: 927, y: 289 },
+    // The staggered second row is pushed down to preserve a gap at the 48×48
+    // HD readability footprint.
+    { x: 807, y: 299 },
+    { x: 867, y: 299 },
+    { x: 927, y: 299 },
   ],
   'mac-studio': [
     { x: 450, y: 625 },
     { x: 510, y: 625 },
     { x: 730, y: 625 },
     { x: 790, y: 625 },
-    { x: 470, y: 580 },
-    { x: 770, y: 580 },
+    { x: 470, y: 570 },
+    { x: 770, y: 570 },
   ],
 }
 
