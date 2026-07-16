@@ -13,6 +13,7 @@ import {
 } from './fleet-view-model'
 import { SchedulerObservatory } from './scheduler-observatory'
 import { UsageObservatory } from './usage-observatory'
+import { FleetRoomRoster } from './fleet-room-roster'
 import type {
   FleetRuntimeSourceAvailability,
   FleetSourceEvidenceMap,
@@ -342,7 +343,7 @@ export function reconcileFleetSelection(
   )
   return {
     selectedNodeId: selectedNode.id,
-    selectedAgentId: selectedAgent?.id ?? selectedNode.agents[0].id,
+    selectedAgentId: selectedAgent?.id ?? selectedNode.agents.at(0)?.id ?? null,
   }
 }
 
@@ -482,6 +483,11 @@ export function FleetScreen() {
           campusMode={campusMode}
           onCampusModeChange={setCampusMode}
           onFullscreen={handleFullscreen}
+        />
+
+        <FleetRoomRoster
+          board={data.board}
+          boardLive={viewModel.sources.board.status === 'live'}
         />
 
         <section

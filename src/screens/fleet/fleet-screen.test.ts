@@ -602,6 +602,16 @@ describe('Company Board registry projection', () => {
     ).toEqual({ selectedNodeId: 'mini', selectedAgentId: 'mini' })
   })
 
+  it('keeps an empty dynamic team selectable without inventing a worker', () => {
+    const state = {
+      ...base,
+      nodes: [{ id: 'mini', agents: [] }],
+    }
+    expect(
+      reconcileFleetSelection(state as never, 'mini', 'removed-worker'),
+    ).toEqual({ selectedNodeId: 'mini', selectedAgentId: null })
+  })
+
   it('preserves approved, failed, and cancelled terminal task truth', () => {
     const terminalTask = {
       id: 'terminal-task',
