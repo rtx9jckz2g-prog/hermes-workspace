@@ -43,6 +43,7 @@ function statusForActivity(activity: FleetAgentActivity): CompanyWorkerStatus {
   if (activity === 'unknown') return 'offline'
   if (activity === 'idle' || activity === 'walking') return 'ready'
   if (activity === 'offline') return 'offline'
+  if (activity === 'reworking') return 'working'
   return activity
 }
 

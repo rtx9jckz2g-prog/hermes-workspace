@@ -270,6 +270,72 @@ describe('Company Board registry projection', () => {
     })
   })
 
+  it('projects live assigned rework task truth into worker activity', () => {
+    const observedAt = '2026-07-12T02:00:00.000Z'
+    const projected = applyCompanyBoardRegistry(
+      {
+        ...base,
+        generatedAt: observedAt,
+        nodes: [
+          {
+            id: 'mini',
+            label: 'Mini',
+            shortLabel: 'MINI',
+            platform: 'macos',
+            roomLabel: 'Mission Control',
+            accent: 0,
+            presence: 'online',
+            lastSeen: observedAt,
+            source: 'local',
+            gatewayHealthy: true,
+            capabilities: [],
+            metrics: { cpuPercent: null, memoryPercent: null, diskPercent: null },
+            agents: [],
+          },
+        ],
+      } as never,
+      {
+        ...board,
+        generatedAt: observedAt,
+        workers: [
+          {
+            id: 'builder-mini',
+            label: 'Builder',
+            teamId: 'mini',
+            role: 'developer',
+            expertise: [],
+            capabilities: ['code'],
+            runtime: 'Codex CLI',
+            model: 'test-model',
+            provider: 'openai-codex',
+            homeNodeId: 'mini',
+            executionNodeId: 'mini',
+            managerWorkerId: 'mini',
+            status: 'working',
+            currentTaskId: 'rework-task',
+            lastSeen: observedAt,
+            onboardingCertifiedAt: observedAt,
+          },
+        ],
+        tasks: [
+          {
+            id: 'rework-task',
+            assignedWorkerId: 'builder-mini',
+            status: 'rework',
+            updatedAt: observedAt,
+          },
+        ],
+      } as never,
+      Date.parse(observedAt),
+    )
+
+    expect(projected.nodes[0].agents[0]).toMatchObject({
+      id: 'builder-mini',
+      activity: 'reworking',
+      currentTaskId: 'rework-task',
+    })
+  })
+
   it('uses canonical Board workers and roles without inventing activity', () => {
     const state = {
       ...base,

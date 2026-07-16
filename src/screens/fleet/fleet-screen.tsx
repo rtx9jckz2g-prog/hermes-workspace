@@ -6,6 +6,7 @@ import { FleetCommandStrip } from './fleet-command-strip'
 import { FleetAudioControl } from './fleet-audio-control'
 import { authoritativeFleetAudioTasks } from './fleet-audio-policy'
 import { enterFleetFullscreen } from './fleet-fullscreen'
+import { fleetActivityForCompanyState } from './fleet-motion'
 import {
   buildFleetViewModel,
   classifyFleetSource,
@@ -252,24 +253,26 @@ export function applyCompanyBoardRegistry(
         (!Number.isFinite(currentLastSeen) || workerLastSeen >= currentLastSeen)
       const boardHeartbeatWins = workerHeartbeatFresh && workerObservationNewer
       const runtimeHeartbeatWins = runtimeHeartbeatFresh && !boardHeartbeatWins
+      const currentBoardTask = worker.currentTaskId
+        ? board.tasks.find(
+            (task) =>
+              task.id === worker.currentTaskId &&
+              task.assignedWorkerId === worker.id,
+          )
+        : null
       const activity =
         node.presence !== 'online'
           ? ('offline' as const)
           : !workerHeartbeatFresh && !runtimeHeartbeatFresh
             ? ('unknown' as const)
-            : boardHeartbeatWins && worker.status === 'working'
-              ? ('working' as const)
-              : boardHeartbeatWins && worker.status === 'reviewing'
-                ? ('reviewing' as const)
-                : boardHeartbeatWins && worker.status === 'blocked'
-                  ? ('blocked' as const)
-                  : boardHeartbeatWins && worker.status === 'resting'
-                    ? ('resting' as const)
-                    : boardHeartbeatWins && worker.status === 'offline'
-                      ? ('offline' as const)
-                      : runtimeHeartbeatWins
-                        ? (current?.activity ?? ('unknown' as const))
-                        : ('idle' as const)
+            : boardHeartbeatWins
+              ? fleetActivityForCompanyState(
+                  worker.status,
+                  currentBoardTask?.status ?? null,
+                )
+              : runtimeHeartbeatWins
+                ? (current?.activity ?? ('unknown' as const))
+                : ('idle' as const)
       const lastSeen = workerObservationNewer
         ? worker.lastSeen
         : (current?.lastSeen ?? worker.lastSeen ?? null)
