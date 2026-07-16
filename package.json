@@ -29,6 +29,7 @@
     "typecheck:ai-office": "tsc -p tsconfig.ai-office.json --pretty false",
     "company:telemetry": "tsx scripts/company_local_telemetry.ts",
     "company:consumer": "tsx scripts/company_local_consumer.ts",
+    "company:onboarding-certification": "tsx scripts/company_local_onboarding_certification.ts",
     "smoke:managed": "node scripts/managed-companion-smoke.mjs",
     "playground:ws": "node scripts/playground-ws.mjs",
     "lint": "eslint",

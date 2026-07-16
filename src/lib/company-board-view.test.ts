@@ -82,6 +82,35 @@ describe('company board read projection', () => {
     })
   })
 
+  it('projects verified PM certification timestamps without enabling writes or certifying subordinates', () => {
+    const certifiedAt = '2026-07-15T11:14:20.000Z'
+    const state = buildCompanyBoardState(
+      fleet(),
+      'mini',
+      Date.parse('2026-07-15T11:15:00.000Z'),
+      {
+        onboardingCertifications: new Map([
+          ['mini', certifiedAt],
+          ['mac-pm', certifiedAt],
+          ['ice', certifiedAt],
+        ]),
+      },
+    )
+
+    for (const workerId of ['mini', 'mac-pm', 'ice']) {
+      expect(state.workers.find((worker) => worker.id === workerId)).toMatchObject(
+        {
+          status: 'ready',
+          onboardingCertifiedAt: certifiedAt,
+        },
+      )
+    }
+    expect(
+      state.workers.find((worker) => worker.id === 'codex-mac'),
+    ).toMatchObject({ status: 'needs_onboarding', onboardingCertifiedAt: null })
+    expect(state.writeEnabled).toBe(false)
+  })
+
   it('projects an active Mini lease without enabling writes', () => {
     const state = buildCompanyBoardState(
       fleet(),

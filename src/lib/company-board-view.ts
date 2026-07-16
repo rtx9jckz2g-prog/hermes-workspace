@@ -71,7 +71,10 @@ function discoveredWorker(
   }
 }
 
-function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
+function projectWorkers(
+  fleet: FleetState,
+  onboardingCertifications: ReadonlyMap<string, string> = new Map(),
+): Array<CompanyWorker> {
   const nodes = new Map(fleet.nodes.map((node) => [node.id, node]))
   const agents = new Map(
     fleet.nodes.flatMap((node) =>
@@ -81,9 +84,12 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
   const workers = DEFAULT_COMPANY_WORKERS.map((worker) => {
     const node = fleet.nodes.find((item) => item.id === worker.homeNodeId)
     const agent = agents.get(worker.id)
+    const onboardingCertifiedAt =
+      onboardingCertifications.get(worker.id) ?? worker.onboardingCertifiedAt
     if (!agent) {
       return {
         ...worker,
+        onboardingCertifiedAt,
         status: 'offline' as const,
         lastSeen: null,
       }
@@ -91,6 +97,7 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
     if (node?.presence !== 'online') {
       return {
         ...worker,
+        onboardingCertifiedAt,
         status: 'offline' as const,
         lastSeen: agent.lastSeen ?? null,
       }
@@ -101,8 +108,9 @@ function projectWorkers(fleet: FleetState): Array<CompanyWorker> {
       model: agent.model,
       provider: agent.provider,
       executionNodeId: agent.nodeId,
+      onboardingCertifiedAt,
       status:
-        worker.onboardingCertifiedAt === null
+        onboardingCertifiedAt === null
           ? ('needs_onboarding' as const)
           : statusForActivity(agent.activity),
       currentTaskId: agent.currentTaskId,
@@ -222,6 +230,7 @@ export type CompanyBoardRuntimeProjection = {
   tasks?: Array<CompanyTask>
   recentEvents?: Array<CompanyEventEnvelopeV1>
   hostControl?: BoardHostControlState
+  onboardingCertifications?: ReadonlyMap<string, string>
 }
 
 export function buildCompanyBoardState(
@@ -265,7 +274,7 @@ export function buildCompanyBoardState(
     },
     teams: COMPANY_TEAMS,
     workers: projectRuntimeWorkers(
-      projectWorkers(fleet),
+      projectWorkers(fleet, runtime.onboardingCertifications),
       tasks,
       recentEvents,
       now,

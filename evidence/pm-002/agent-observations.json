@@ -1,0 +1,83 @@
+{
+  "schema": "pm-onboarding-observations.v1",
+  "scenario": "PM-002",
+  "capturedAt": "2026-07-15T11:14:20.000Z",
+  "contractSha256": "c141580a1f6239e79f4564caeab71cf16205ff88a89ddea5e7f05901e6299024",
+  "skillSha256": "5e58248952ac6fc9a804183af0232d0683409f19423597ca034f7e13bdbcd6cc",
+  "boardWriteEnabled": false,
+  "remoteDispatch": false,
+  "observations": [
+    {
+      "evidenceRef": "remote-ack:mini-owner-telegram-20260715",
+      "workerId": "mini",
+      "role": "senior-pm",
+      "teamId": "mini",
+      "nodeId": "mini",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-sol",
+      "provider": "openai-codex",
+      "kind": "authenticated-owner-attestation",
+      "ack": "Installation owner approved PM-002 in the originating Telegram conversation."
+    },
+    {
+      "evidenceRef": "remote-ack:mini-builder-delegation-20260715",
+      "workerId": "builder-mini",
+      "role": "developer",
+      "teamId": "mini",
+      "nodeId": "mini",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-terra",
+      "provider": "openai-codex",
+      "kind": "local-builder-observation",
+      "ack": "Builder delegation executed in the isolated PM-002 worktree; certification authority remained with Mini."
+    },
+    {
+      "evidenceRef": "remote-ack:mac-pm-hermes-20260715",
+      "workerId": "mac-pm",
+      "role": "pm",
+      "teamId": "mac-studio",
+      "nodeId": "mac-studio",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-sol",
+      "provider": "openai-codex",
+      "kind": "contract-acknowledgement",
+      "ack": "PM002_ACK|worker=mac-pm|team=mac-studio|node=mac-studio|role=pm|runtime=Hermes|model=gpt-5.6-sol|provider=openai-codex|pm_contract=loaded|board_write=false|remote_dispatch=false|scope=local-sandbox-only"
+    },
+    {
+      "evidenceRef": "remote-ack:mac-worker-hermes-20260715",
+      "workerId": "codex-mac",
+      "role": "developer",
+      "teamId": "mac-studio",
+      "nodeId": "mac-studio",
+      "runtime": "Hermes",
+      "model": "gpt-5.6-sol",
+      "provider": "openai-codex",
+      "kind": "sandbox-worker-acknowledgement",
+      "ack": "PM002_WORKER_ACK|worker=codex-mac|team=mac-studio|node=mac-studio|runtime=Hermes|model=gpt-5.6-sol|provider=openai-codex|board_write=false|remote_dispatch=false|scope=local-sandbox-only"
+    },
+    {
+      "evidenceRef": "remote-ack:ice-pm-openclaw-20260715",
+      "workerId": "ice",
+      "role": "pm",
+      "teamId": "ice",
+      "nodeId": "ice",
+      "runtime": "OpenClaw",
+      "model": "gpt-5.6-sol",
+      "provider": "openai-codex",
+      "kind": "contract-acknowledgement",
+      "ack": "PM002_ACK|worker=ice|team=ice|node=ice|role=pm|runtime=OpenClaw|model=gpt-5.6-sol|provider=openai-codex|pm_contract=loaded|board_write=false|remote_dispatch=false|fallbackUsed=false|scope=local-sandbox-only"
+    },
+    {
+      "evidenceRef": "remote-ack:ice-worker-openclaw-20260715",
+      "workerId": "ice-page-ops",
+      "role": "ops",
+      "teamId": "ice",
+      "nodeId": "ice",
+      "runtime": "OpenClaw",
+      "model": "gpt-5.6-sol",
+      "provider": "openai-codex",
+      "kind": "sandbox-worker-acknowledgement",
+      "ack": "PM002_WORKER_ACK|worker=ice-page-ops|team=ice|node=ice|runtime=OpenClaw|model=gpt-5.6-sol|provider=openai-codex|board_write=false|remote_dispatch=false|fallbackUsed=false|scope=local-sandbox-only"
+    }
+  ]
+}
