@@ -8,6 +8,7 @@ export type FleetAgentActivity =
   | 'walking'
   | 'working'
   | 'reviewing'
+  | 'reworking'
   | 'blocked'
   | 'resting'
   | 'offline'

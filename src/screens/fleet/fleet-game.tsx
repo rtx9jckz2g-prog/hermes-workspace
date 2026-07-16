@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { reserveTextureKey } from './reserve-character-pool'
 import { planFleetAssets, selectFleetTexture } from './fleet-assets'
 import { layoutFleetWorkers } from './fleet-layout'
-import { fleetMotionPolicy } from './fleet-motion'
+import { fleetAgentVisualPolicy, fleetMotionPolicy } from './fleet-motion'
 import {
   SCENE_GROUND_OFFSET_Y,
   SCENE_WORKER_NAME_OFFSET_Y,
@@ -38,6 +38,7 @@ type AgentVisual = {
   sprite: Phaser.GameObjects.Sprite
   ring: Phaser.GameObjects.Ellipse
   name: Phaser.GameObjects.Text
+  status: Phaser.GameObjects.Text
   activity: FleetAgentActivity
   nodeId: FleetNodeId
   texture: string
@@ -627,12 +628,23 @@ export default function FleetGame({
             .setOrigin(0.5)
             .setResolution(2)
             .setVisible(agent.id === this.selectedId)
+          const status = this.add
+            .text(0, 7, '', {
+              fontFamily: 'monospace',
+              fontSize: '8px',
+              color: '#f8ebc9',
+              backgroundColor: '#10202ddd',
+              padding: { x: 3, y: 1 },
+            })
+            .setOrigin(0.5)
+            .setResolution(2)
           const container = this.add
             .container(target.x, target.y, [
               shadow,
               ring,
               sprite,
               name,
+              status,
             ])
             .setSize(66, 72)
             .setDepth(sceneWorkerDepth(target.y))
@@ -643,6 +655,7 @@ export default function FleetGame({
             sprite,
             ring,
             name,
+            status,
             activity: agent.activity,
             nodeId: agent.nodeId,
             texture,
@@ -665,16 +678,22 @@ export default function FleetGame({
         }
 
         private animateAgent(visual: AgentVisual) {
+          const policy = fleetAgentVisualPolicy(
+            visual.activity,
+            reducedMotionRef.current,
+          )
           this.tweens.killTweensOf(visual.sprite)
           visual.sprite.stop()
-          visual.sprite.setAlpha(visual.activity === 'offline' ? 0.86 : 1)
+          visual.sprite.setAlpha(policy.alpha)
           visual.sprite.setAngle(0)
           visual.sprite.setPosition(0, 0)
+          visual.status
+            .setText(policy.stateLabel ?? '')
+            .setVisible(policy.stateLabel !== null)
 
           if (visual.reserveCharacterId) {
             const pose =
-              visual.activity === 'walking' &&
-              fleetMotionPolicy(reducedMotionRef.current).animateWalking
+              policy.pose === 'walk' && policy.animateSprite
                 ? 'right'
                 : 'idle'
             const texture = reserveTextureKey(visual.reserveCharacterId, pose)
@@ -692,16 +711,17 @@ export default function FleetGame({
           }
           if (visual.texture === 'art-pending') return
 
-          if (visual.activity === 'working') {
-            // The office background already owns desks, chairs and monitors.
-            // Use the worker's authored handheld/role pose here; the lossless
-            // self-contained workstation crop is reserved for furniture-free scenes.
-            visual.sprite.setFrame(ACTION_ROWS.idle * 13)
+          if (policy.pose === 'computer') {
+            if (policy.animateSprite) {
+              visual.sprite.play(`${visual.texture}-computer`, true)
+            } else {
+              visual.sprite.setFrame(ACTION_ROWS.computer * 13)
+            }
             return
           }
 
-          if (visual.activity === 'walking') {
-            if (!fleetMotionPolicy(reducedMotionRef.current).animateWalking) {
+          if (policy.pose === 'walk') {
+            if (!policy.animateSprite) {
               visual.sprite.setFrame(ACTION_ROWS.idle * 13)
             } else {
               visual.sprite.play(`${visual.texture}-walk-right`, true)
@@ -709,10 +729,9 @@ export default function FleetGame({
             return
           }
 
-          // Idle/review/rest/offline use each worker's authored identity pose.
-          // No decorative bounce or fake computer activity is synthesized.
+          // Idle/review/rest/offline use a static authored identity pose. The
+          // state chip carries truthful semantics without decorative motion.
           visual.sprite.setFrame(ACTION_ROWS.idle * 13)
-          if (visual.activity === 'blocked') visual.sprite.setAlpha(0.45)
         }
 
         private drawLineage(next: FleetState) {
