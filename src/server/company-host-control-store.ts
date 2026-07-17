@@ -16,6 +16,7 @@ import {
   EMPTY_HOST_CONTROL_STATE,
   assertHostWriteAuthority,
   claimHostLease,
+  isLeaseActive,
   releaseHostLease,
   renewHostLease,
 } from '../lib/company-host-lease'
@@ -27,6 +28,7 @@ import type {
 
 export class HostControlStoreBusyError extends Error {}
 export class InvalidHostControlStoreError extends Error {}
+export class StandbyActivationNotAllowedError extends Error {}
 
 type HostControlLockOwner = {
   schemaVersion: 1
@@ -161,6 +163,29 @@ export class CompanyHostControlStore {
     return this.withLock(
       () => {
         assertHostWriteAuthority(this.read(), hostId, epoch, nowMs)
+        return operation()
+      },
+      nowMs,
+    )
+  }
+
+  withStandbyActivation<T>(
+    expectedMiniEpoch: number,
+    nowMs: number,
+    operation: () => T,
+  ): T {
+    return this.withLock(
+      () => {
+        const current = this.read()
+        if (
+          !isLeaseActive(current.lease, nowMs) ||
+          current.lease.holderId !== 'mini' ||
+          current.lease.epoch !== expectedMiniEpoch
+        ) {
+          throw new StandbyActivationNotAllowedError(
+            'Standby activation requires the expected active Mini lease',
+          )
+        }
         return operation()
       },
       nowMs,
