@@ -60,8 +60,10 @@ function constantTimeCredentialMatch(candidate: string, expected: string): boole
   return timingSafeEqual(candidateDigest, expectedDigest)
 }
 
-function authenticateMachine(request: Request, expected: string): boolean {
-  const authorization = request.headers.get('authorization')
+export function authenticateWitnessCredential(
+  authorization: string | null,
+  expected: string,
+): boolean {
   if (!authorization?.startsWith('Bearer ')) return false
   const candidate = authorization.slice('Bearer '.length)
   return constantTimeCredentialMatch(candidate, expected)
@@ -131,7 +133,12 @@ export async function handleWitnessLeaseSimulation(
   if (!expectedCredential) {
     return response(503, { error: 'Witness credential unavailable', writeEnabled: false })
   }
-  if (!authenticateMachine(request, expectedCredential)) {
+  if (
+    !authenticateWitnessCredential(
+      request.headers.get('authorization'),
+      expectedCredential,
+    )
+  ) {
     return response(401, { error: 'Unauthorized', writeEnabled: false })
   }
   const headerHost = request.headers.get('x-company-host-id')
