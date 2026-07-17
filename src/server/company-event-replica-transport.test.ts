@@ -148,7 +148,7 @@ describe('Company replica transport snapshot', () => {
     )
 
     expect(result).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       kind: 'company-event-replica-snapshot',
       sourceLease: { hostId: 'mac-studio', epoch: 1 },
       checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -180,6 +180,63 @@ describe('Company replica transport snapshot', () => {
     expect(() =>
       validateCompanyReplicaTransportSnapshot(intentDivergence),
     ).toThrow('Source intent state diverges')
+  })
+
+  it('binds full source lease timing and rejects counterfactual generation time', () => {
+    const valid = snapshot([event(1)])
+    expect(valid.sourceLease).toMatchObject({
+      schemaVersion: 1,
+      issuedAt: expect.any(String),
+      lastRenewedAt: expect.any(String),
+      expiresAt: expect.any(String),
+    })
+
+    const sourceLease = {
+      schemaVersion: 1 as const,
+      holderId: 'mac-studio' as const,
+      epoch: 1,
+      issuedAt: new Date(NOW - 2_000).toISOString(),
+      lastRenewedAt: new Date(NOW - 1_000).toISOString(),
+      expiresAt: new Date(NOW + 60_000).toISOString(),
+    }
+    expect(() =>
+      createCompanyReplicaTransportSnapshot(
+        sourceLease,
+        [event(1)],
+        sequenceState([event(1)]),
+        new Date(NOW).toISOString(),
+        NOW - 1,
+      ),
+    ).toThrow('generation during the active source lease')
+    expect(() =>
+      createCompanyReplicaTransportSnapshot(
+        sourceLease,
+        [event(1)],
+        sequenceState([event(1)]),
+        new Date(NOW - 1_001).toISOString(),
+        NOW,
+      ),
+    ).toThrow('generation during the active source lease')
+    expect(() =>
+      createCompanyReplicaTransportSnapshot(
+        sourceLease,
+        [event(1)],
+        sequenceState([event(1)]),
+        sourceLease.expiresAt,
+        NOW,
+      ),
+    ).toThrow('generation during the active source lease')
+
+    const legacy = { ...valid, schemaVersion: 1 }
+    expect(() => validateCompanyReplicaTransportSnapshot(legacy)).toThrow(
+      'Invalid replica snapshot header',
+    )
+
+    const impossible = structuredClone(valid)
+    impossible.sourceLease.lastRenewedAt = impossible.sourceLease.expiresAt
+    expect(() =>
+      validateCompanyReplicaTransportSnapshot(impossible),
+    ).toThrow('not generated during its source lease')
   })
 
   it('rejects capture during sequence contention or unfinished activation', () => {

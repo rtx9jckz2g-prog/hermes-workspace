@@ -43,18 +43,28 @@ const SNAPSHOT_KEYS = [
   'sequenceState',
   'sourceLease',
 ]
-const SOURCE_LEASE_KEYS = ['epoch', 'expiresAt', 'hostId']
+const SOURCE_LEASE_KEYS = [
+  'epoch',
+  'expiresAt',
+  'hostId',
+  'issuedAt',
+  'lastRenewedAt',
+  'schemaVersion',
+]
 
 export class CompanyReplicaTransportError extends Error {}
 export class CompanyReplicaTransportBusyError extends CompanyReplicaTransportError {}
 
 export type CompanyReplicaTransportSnapshot = {
-  schemaVersion: 1
+  schemaVersion: 2
   kind: 'company-event-replica-snapshot'
   generatedAt: string
   sourceLease: {
+    schemaVersion: 1
     hostId: BoardHostId
     epoch: number
+    issuedAt: string
+    lastRenewedAt: string
     expiresAt: string
   }
   events: Array<CompanyEventEnvelopeV1>
@@ -81,6 +91,12 @@ const DEFAULT_FILE_OPS: CompanyReplicaTransportFileOps = {
     }
   },
   rename: renameSync,
+}
+
+function isCanonicalTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) && new Date(parsed).toISOString() === value
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -164,12 +180,23 @@ export function createCompanyReplicaTransportSnapshot(
   generatedAt: string,
   nowMs: number,
 ): CompanyReplicaTransportSnapshot {
+  const generatedAtMs = Date.parse(generatedAt)
+  const issuedAtMs = Date.parse(sourceLease.issuedAt)
+  const renewedAtMs = Date.parse(sourceLease.lastRenewedAt)
+  const expiresAtMs = Date.parse(sourceLease.expiresAt)
   if (
-    !Number.isFinite(Date.parse(generatedAt)) ||
-    !isLeaseActive(sourceLease, nowMs)
+    !isCanonicalTimestamp(generatedAt) ||
+    !isCanonicalTimestamp(sourceLease.issuedAt) ||
+    !isCanonicalTimestamp(sourceLease.lastRenewedAt) ||
+    !isCanonicalTimestamp(sourceLease.expiresAt) ||
+    !isLeaseActive(sourceLease, nowMs) ||
+    generatedAtMs !== nowMs ||
+    issuedAtMs > renewedAtMs ||
+    renewedAtMs > generatedAtMs ||
+    generatedAtMs >= expiresAtMs
   ) {
     throw new CompanyReplicaTransportError(
-      'Replica snapshot requires a valid timestamp and active source lease',
+      'Replica snapshot requires generation during the active source lease',
     )
   }
   const { events, sequenceState } = validateHistoryAndSequence(
@@ -183,12 +210,15 @@ export function createCompanyReplicaTransportSnapshot(
     )
   }
   const payload: Omit<CompanyReplicaTransportSnapshot, 'checksum'> = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'company-event-replica-snapshot',
     generatedAt,
     sourceLease: {
+      schemaVersion: 1,
       hostId: sourceLease.holderId,
       epoch: sourceLease.epoch,
+      issuedAt: sourceLease.issuedAt,
+      lastRenewedAt: sourceLease.lastRenewedAt,
       expiresAt: sourceLease.expiresAt,
     },
     events,
@@ -204,22 +234,36 @@ export function validateCompanyReplicaTransportSnapshot(
     throw new CompanyReplicaTransportError('Invalid replica snapshot envelope')
   }
   if (
-    input.schemaVersion !== 1 ||
+    input.schemaVersion !== 2 ||
     input.kind !== 'company-event-replica-snapshot' ||
-    typeof input.generatedAt !== 'string' ||
-    !Number.isFinite(Date.parse(input.generatedAt)) ||
+    !isCanonicalTimestamp(input.generatedAt) ||
     typeof input.checksum !== 'string' ||
     !CHECKSUM.test(input.checksum) ||
     !isRecord(input.sourceLease) ||
     !hasExactKeys(input.sourceLease, SOURCE_LEASE_KEYS) ||
+    input.sourceLease.schemaVersion !== 1 ||
     (input.sourceLease.hostId !== 'mini' &&
       input.sourceLease.hostId !== 'mac-studio') ||
     !Number.isSafeInteger(input.sourceLease.epoch) ||
     (input.sourceLease.epoch as number) < 1 ||
-    typeof input.sourceLease.expiresAt !== 'string' ||
-    !Number.isFinite(Date.parse(input.sourceLease.expiresAt))
+    !isCanonicalTimestamp(input.sourceLease.issuedAt) ||
+    !isCanonicalTimestamp(input.sourceLease.lastRenewedAt) ||
+    !isCanonicalTimestamp(input.sourceLease.expiresAt)
   ) {
     throw new CompanyReplicaTransportError('Invalid replica snapshot header')
+  }
+  const generatedAtMs = Date.parse(input.generatedAt)
+  const issuedAtMs = Date.parse(input.sourceLease.issuedAt)
+  const renewedAtMs = Date.parse(input.sourceLease.lastRenewedAt)
+  const expiresAtMs = Date.parse(input.sourceLease.expiresAt)
+  if (
+    issuedAtMs > renewedAtMs ||
+    renewedAtMs > generatedAtMs ||
+    generatedAtMs >= expiresAtMs
+  ) {
+    throw new CompanyReplicaTransportError(
+      'Replica snapshot was not generated during its source lease',
+    )
   }
   const { events, sequenceState } = validateHistoryAndSequence(
     input.events,
@@ -232,12 +276,15 @@ export function validateCompanyReplicaTransportSnapshot(
     )
   }
   const payload: Omit<CompanyReplicaTransportSnapshot, 'checksum'> = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'company-event-replica-snapshot',
     generatedAt: input.generatedAt,
     sourceLease: {
+      schemaVersion: 1,
       hostId: input.sourceLease.hostId,
       epoch: input.sourceLease.epoch as number,
+      issuedAt: input.sourceLease.issuedAt,
+      lastRenewedAt: input.sourceLease.lastRenewedAt,
       expiresAt: input.sourceLease.expiresAt,
     },
     events,
