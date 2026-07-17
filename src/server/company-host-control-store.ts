@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
+import { completeControlledHostFailback } from '../lib/company-host-failback'
 import {
   EMPTY_HOST_CONTROL_STATE,
   assertHostWriteAuthority,
@@ -18,6 +19,7 @@ import {
   releaseHostLease,
   renewHostLease,
 } from '../lib/company-host-lease'
+import type { CompleteHostFailbackInput } from '../lib/company-host-failback'
 import type {
   BoardHostControlState,
   BoardHostId,
@@ -136,6 +138,13 @@ export class CompanyHostControlStore {
     return this.mutate(
       (current) => releaseHostLease(current, requesterId, expectedEpoch),
       Date.now(),
+    )
+  }
+
+  controlledFailback(input: Omit<CompleteHostFailbackInput, 'control'>) {
+    return this.mutate(
+      (current) => completeControlledHostFailback({ ...input, control: current }),
+      input.nowMs,
     )
   }
 
