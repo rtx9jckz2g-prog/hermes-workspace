@@ -1,10 +1,7 @@
 import {
-  appendFileSync,
-  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -16,7 +13,6 @@ import { getCompanyBoardPaths } from './company-board-paths'
 import { readAllCompanyEvents, writeCompanyTasks } from './company-board-store'
 import {
   CompanyEventSpool,
-  canonicalJson,
   signCompanyEvent,
   validateCompanyEvent,
 } from './company-event-spool'
@@ -26,8 +22,13 @@ import {
 } from './company-task-projector'
 import { CompanyWorkerIntentConflictError } from './company-worker-event-intent'
 import { assertNoCompanyEventReplicaActivationJournal } from './company-event-replica-activation'
+import {
+  CompanyEventWriterCommitStore,
+  assertCompanyWriterStateMatchesHistory,
+} from './company-event-writer-commit'
 import { readCompanyEventSequenceState } from './company-event-sequence-state'
 import type { CompanyEventSequenceState } from './company-event-sequence-state'
+import type { CompanyEventWriterCommitFaultStage } from './company-event-writer-commit'
 import type { FleetNodeId } from '../lib/fleet-types'
 import type {
   CompanyEventEnvelopeV1,
@@ -100,22 +101,30 @@ export class CompanyEventWriter {
   private readonly paths
   private readonly spool: CompanyEventSpool
   private readonly sequenceLockPath: string
+  private readonly commitStore: CompanyEventWriterCommitStore
 
   constructor(
     private readonly workspaceStateDir: string,
     private readonly hostStore: CompanyHostAuthority,
     private readonly hostId: BoardHostId,
     private readonly hostEpoch: number,
+    faultInjector?: (stage: CompanyEventWriterCommitFaultStage) => void,
   ) {
     this.paths = getCompanyBoardPaths(workspaceStateDir)
     this.spool = new CompanyEventSpool(this.paths.eventSpool)
     this.sequenceLockPath = `${this.paths.sequenceState}.lock`
+    this.commitStore = new CompanyEventWriterCommitStore(
+      this.paths.eventHistory,
+      this.paths.sequenceState,
+      faultInjector,
+    )
   }
 
   append(draft: CompanyEventDraft, nowMs = Date.now()): CompanyEventEnvelopeV1 {
     return this.withWriterAuthority(nowMs, () => {
       const history = readAllCompanyEvents(this.workspaceStateDir)
       const state = readWriterSequenceState(this.paths.sequenceState)
+      assertCompanyWriterStateMatchesHistory(history, state)
       if (this.hostEpoch < state.lastHostEpoch) {
         throw new CompanySequenceStoreError(
           'Host epoch is older than the authoritative sequence state',
@@ -125,14 +134,25 @@ export class CompanyEventWriter {
       const event = validateCompanyEvent(
         this.createEvent(draft, nowMs, sequence),
       )
-      projectCompanyTasks(this.candidateHistory(history, event))
-      this.writeCompanyEventSequenceState({
+      const targetEvents = this.candidateHistory(history, event)
+      projectCompanyTasks(targetEvents)
+      const targetState: CompanyEventSequenceState = {
         schemaVersion: 1,
         lastSequence: sequence,
         lastHostEpoch: this.hostEpoch,
         sourceIntents: state.sourceIntents,
+      }
+      this.commitStore.commit({
+        hostId: this.hostId,
+        hostEpoch: this.hostEpoch,
+        nowMs,
+        previousEvents: history,
+        previousState: state,
+        targetEvents,
+        targetState,
       })
       this.project(event)
+      this.commitStore.complete()
       return event
     })
   }
@@ -146,12 +166,24 @@ export class CompanyEventWriter {
     return this.withWriterAuthority(nowMs, () => {
       const history = readAllCompanyEvents(this.workspaceStateDir)
       const state = readWriterSequenceState(this.paths.sequenceState)
+      assertCompanyWriterStateMatchesHistory(history, state)
       const { event, nextState } = this.prepareIntent(intent, state, nowMs)
       const candidateEvents = this.candidateHistory(history, event)
       this.assertIntentAuthority(intent, projectCompanyTasks(history))
       const tasks = projectCompanyTasks(candidateEvents)
-      if (nextState) this.writeCompanyEventSequenceState(nextState)
-      this.project(event, new Set(history.map((item) => item.eventId)))
+      if (nextState) {
+        this.commitStore.commit({
+          hostId: this.hostId,
+          hostEpoch: this.hostEpoch,
+          nowMs,
+          previousEvents: history,
+          previousState: state,
+          targetEvents: candidateEvents,
+          targetState: nextState,
+        })
+      }
+      this.project(event)
+      if (nextState) this.commitStore.complete()
       writeCompanyTasks(this.workspaceStateDir, tasks)
       intentSpool.acknowledge(intent.intentId)
       return event
@@ -168,9 +200,11 @@ export class CompanyEventWriter {
   ): Array<CompanyEventEnvelopeV1> {
     return this.withWriterAuthority(nowMs, () => {
       const pendingEntries = intentSpool.pendingEntries()
-      let history = readAllCompanyEvents(this.workspaceStateDir)
-      let state = readWriterSequenceState(this.paths.sequenceState)
-      const recordedIds = new Set(history.map((event) => event.eventId))
+      const previousHistory = readAllCompanyEvents(this.workspaceStateDir)
+      const previousState = readWriterSequenceState(this.paths.sequenceState)
+      assertCompanyWriterStateMatchesHistory(previousHistory, previousState)
+      let history = previousHistory
+      let state = previousState
       const events: Array<CompanyEventEnvelopeV1> = []
       const acceptedIntents: Array<CompanyWorkerIntentV1> = []
       const rejectedIntents: Array<CompanyWorkerIntentV1> = []
@@ -214,11 +248,19 @@ export class CompanyEventWriter {
       }
 
       rejectedIntents.forEach((intent) => intentSpool.reject(intent.intentId))
-      if (stateChanged) this.writeCompanyEventSequenceState(state)
-      for (const event of events) {
-        this.project(event, recordedIds)
-        recordedIds.add(event.eventId)
+      if (stateChanged) {
+        this.commitStore.commit({
+          hostId: this.hostId,
+          hostEpoch: this.hostEpoch,
+          nowMs,
+          previousEvents: previousHistory,
+          previousState,
+          targetEvents: history,
+          targetState: state,
+        })
       }
+      for (const event of events) this.project(event)
+      if (stateChanged) this.commitStore.complete()
 
       // The callback must durably replace the task snapshot or throw. Pending
       // accepted intents remain replayable until it succeeds; rejected intents
@@ -362,6 +404,14 @@ export class CompanyEventWriter {
           assertNoCompanyEventReplicaActivationJournal(
             this.paths.sequenceState,
           )
+          const recovered = this.commitStore.recover(
+            this.hostId,
+            this.hostEpoch,
+          )
+          if (recovered) {
+            for (const event of recovered.committedEvents) this.project(event)
+            this.commitStore.complete()
+          }
           return operation()
         } finally {
           rmSync(this.sequenceLockPath, { recursive: true, force: true })
@@ -492,52 +542,14 @@ export class CompanyEventWriter {
     } as UnsignedCompanyEventV1)
   }
 
-  private project(
-    event: CompanyEventEnvelopeV1,
-    recordedIds?: Set<string>,
-  ): void {
-    this.spool.enqueue(event)
-    let alreadyRecorded = recordedIds?.has(event.eventId) ?? false
-    if (!recordedIds) {
-      const history = existsSync(this.paths.eventHistory)
-        ? readFileSync(this.paths.eventHistory, 'utf8')
-        : ''
-      alreadyRecorded = history.split('\n').some((line) => {
-        if (!line) return false
-        try {
-          return (
-            (JSON.parse(line) as { eventId?: unknown }).eventId ===
-            event.eventId
-          )
-        } catch {
-          throw new CompanySequenceStoreError(
-            'Unable to read Company event history',
-          )
-        }
-      })
-    }
-    if (!alreadyRecorded) {
-      appendFileSync(
-        this.paths.eventHistory,
-        `${canonicalJson(event as never)}\n`,
-        { encoding: 'utf8', mode: 0o600 },
+  private project(event: CompanyEventEnvelopeV1): void {
+    const history = readAllCompanyEvents(this.workspaceStateDir)
+    const recorded = history.find((item) => item.eventId === event.eventId)
+    if (!recorded || recorded.checksum !== event.checksum) {
+      throw new CompanySequenceStoreError(
+        'Committed Company event is missing or divergent in history',
       )
-      chmodSync(this.paths.eventHistory, 0o600)
     }
-  }
-
-  private writeCompanyEventSequenceState(state: CompanyEventSequenceState): void {
-    const temporary = `${this.paths.sequenceState}.${process.pid}.${state.lastSequence}.tmp`
-    try {
-      writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`, {
-        encoding: 'utf8',
-        flag: 'wx',
-        mode: 0o600,
-      })
-      renameSync(temporary, this.paths.sequenceState)
-      chmodSync(this.paths.sequenceState, 0o600)
-    } finally {
-      rmSync(temporary, { force: true })
-    }
+    this.spool.enqueue(event)
   }
 }

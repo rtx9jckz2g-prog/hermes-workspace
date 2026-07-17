@@ -25,6 +25,7 @@ import {
 } from './company-event-sequence-state'
 import { canonicalJson } from './company-event-spool'
 import { assertNoCompanyEventReplicaActivationJournal } from './company-event-replica-activation'
+import { assertNoCompanyEventWriterCommitJournal } from './company-event-writer-commit'
 import type { BoardHostId, BoardHostLease } from '../lib/company-host-lease'
 import type { CompanyEventEnvelopeV1 } from '../lib/company-board-types'
 import type { CompanyEventSequenceState } from './company-event-sequence-state'
@@ -374,6 +375,7 @@ export function captureCompanyReplicaTransportSnapshot(
     }
     try {
       assertNoCompanyEventReplicaActivationJournal(paths.sequenceState)
+      assertNoCompanyEventWriterCommitJournal(paths.sequenceState)
       const events = readAllCompanyEvents(workspaceStateDir)
       const sequence = readCompanyEventSequenceState(paths.sequenceState)
       const lease = hostStore.read().lease

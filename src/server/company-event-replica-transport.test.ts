@@ -24,6 +24,7 @@ import {
   validateCompanyReplicaTransportSnapshot,
 } from './company-event-replica-transport'
 import { canonicalJson, signCompanyEvent } from './company-event-spool'
+import { writerCommitJournalPath } from './company-event-writer-commit'
 import type { CompanyEventEnvelopeV1 } from '../lib/company-board-types'
 import type { CompanyEventSequenceState } from './company-event-sequence-state'
 import type { CompanyReplicaTransportFileOps } from './company-event-replica-transport'
@@ -209,6 +210,20 @@ describe('Company replica transport snapshot', () => {
         NOW,
       ),
     ).toThrow('activation journal')
+
+    const third = sourceFixture([event(1)])
+    writeFileSync(writerCommitJournalPath(third.paths.sequenceState), '{}', {
+      mode: 0o600,
+    })
+    expect(() =>
+      captureCompanyReplicaTransportSnapshot(
+        third.root,
+        third.hostStore,
+        'mac-studio',
+        1,
+        NOW,
+      ),
+    ).toThrow('writer commit journal')
   })
 })
 

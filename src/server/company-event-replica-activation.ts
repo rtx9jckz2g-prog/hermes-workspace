@@ -15,6 +15,7 @@ import {
   readCompanyEventReplicaBundle,
 } from './company-event-replica-bundle'
 import { planCompanyEventReplication } from './company-event-replication'
+import { assertNoCompanyEventWriterCommitJournal } from './company-event-writer-commit'
 import {
   readCompanyEventSequenceState,
   validateCompanyEventSequenceState,
@@ -228,6 +229,7 @@ export function activateCompanyEventReplicaBundle(
       )
     }
     try {
+      assertNoCompanyEventWriterCommitJournal(paths.sequenceState)
       const unfinished = readJournal(journalPath)
       if (unfinished) {
         if (unfinished.expectedMiniEpoch !== expectedMiniEpoch) {

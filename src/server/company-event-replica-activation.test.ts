@@ -19,6 +19,7 @@ import {
   companyEventReplicaActivationJournalPath,
 } from './company-event-replica-activation'
 import { CompanyEventWriter } from './company-event-writer'
+import { writerCommitJournalPath } from './company-event-writer-commit'
 import { canonicalJson, signCompanyEvent } from './company-event-spool'
 import type { CompanyEventReplicaActivationFileOps } from './company-event-replica-activation'
 import type { CompanyEventSequenceState } from './company-event-sequence-state'
@@ -263,6 +264,27 @@ describe('Company event replica live activation', () => {
         NOW,
       ),
     ).toThrow('not an authoritative subset')
+  })
+
+  it('rejects activation while a regular writer commit needs recovery', () => {
+    const f = fixture()
+    const events = [event(1)]
+    seedLive(f.paths, [])
+    applyCompanyEventReplicaBundle(f.bundlePath, events, OBSERVED_AT)
+    writeFileSync(writerCommitJournalPath(f.paths.sequenceState), '{}', {
+      mode: 0o600,
+    })
+
+    expect(() =>
+      activateCompanyEventReplicaBundle(
+        f.workspace,
+        f.bundlePath,
+        sequenceState(events),
+        f.hostStore,
+        1,
+        NOW,
+      ),
+    ).toThrow('writer commit journal')
   })
 
   it('fails closed while the live sequence lock is held', () => {

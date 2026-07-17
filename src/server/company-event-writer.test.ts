@@ -25,6 +25,7 @@ import {
   CompanySequenceStoreError,
 } from './company-event-writer'
 import { CompanyHostControlStore } from './company-host-control-store'
+import { writerCommitJournalPath } from './company-event-writer-commit'
 import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
 
 const TEST_KEY = Buffer.alloc(32, 7)
@@ -150,6 +151,80 @@ describe('CompanyEventWriter', () => {
     ).toHaveLength(2)
     expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
       2,
+    )
+  })
+
+  it('recovers a journaled history-first commit before issuing the next sequence', () => {
+    const { root, paths, hostStore } = fixture()
+    const crashing = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+      (stage) => {
+        if (stage === 'after-history') throw new Error('simulated crash')
+      },
+    )
+    expect(() => crashing.append(taskCreatedDraft('worker-1'), 1_100)).toThrow(
+      'simulated crash',
+    )
+    expect(existsSync(writerCommitJournalPath(paths.sequenceState))).toBe(true)
+
+    const next = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+    ).append(taskCreatedDraft('worker-2'), 1_200)
+    expect(next).toMatchObject({ sequence: 2, eventId: 'mac-studio:1:2' })
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(
+      2,
+    )
+    expect(
+      JSON.parse(readFileSync(paths.sequenceState, 'utf8')),
+    ).toMatchObject({ lastSequence: 2, lastHostEpoch: 1 })
+    expect(existsSync(writerCommitJournalPath(paths.sequenceState))).toBe(false)
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      2,
+    )
+  })
+
+  it('recovers a committed worker intent without duplicate history before ACK', () => {
+    const { root, paths, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(
+      join(root, 'worker-intents'),
+      () => TEST_KEY,
+    )
+    const intent = workerIntent()
+    intents.enqueue(intent)
+    const crashing = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+      (stage) => {
+        if (stage === 'after-sequence') throw new Error('simulated crash')
+      },
+    )
+    expect(() => crashing.ingestWorkerIntent(intent, intents, 1_100)).toThrow(
+      'simulated crash',
+    )
+    expect(intents.pending()).toEqual([intent])
+
+    const replayed = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+    ).ingestWorkerIntent(intent, intents, 1_200)
+    expect(replayed).toMatchObject({ sequence: 1, eventId: 'mac-studio:1:1' })
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(
+      1,
+    )
+    expect(intents.pending()).toEqual([])
+    expect(existsSync(writerCommitJournalPath(paths.sequenceState))).toBe(false)
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      1,
     )
   })
 
@@ -548,6 +623,68 @@ describe('CompanyEventWriter', () => {
       expect(intents.pending()).toEqual([])
     },
   )
+
+  it('recovers an atomic multi-intent batch after a history-first crash', () => {
+    const { root, paths, hostStore } = fixture()
+    const intents = new CompanyWorkerIntentSpool(
+      join(root, 'worker-intents'),
+      () => TEST_KEY,
+    )
+    const first = workerIntent({
+      intentId: 'crash-batch-01',
+      taskId: 'crash-batch-task-a',
+    })
+    const second = workerIntent({
+      intentId: 'crash-batch-02',
+      taskId: 'crash-batch-task-b',
+    })
+    intents.enqueue(first)
+    intents.enqueue(second)
+    const crashing = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+      (stage) => {
+        if (stage === 'after-history') throw new Error('batch crash')
+      },
+    )
+    expect(() =>
+      crashing.ingestPendingWorkerIntents(
+        intents,
+        () => undefined,
+        1_100,
+      ),
+    ).toThrow('batch crash')
+    expect(existsSync(writerCommitJournalPath(paths.sequenceState))).toBe(true)
+
+    let taskIds: Array<string> = []
+    const replayed = new CompanyEventWriter(
+      root,
+      hostStore,
+      'mac-studio',
+      1,
+    ).ingestPendingWorkerIntents(
+      intents,
+      (_events, tasks) => {
+        taskIds = tasks.map((task) => task.id)
+      },
+      1_200,
+    )
+    expect(replayed).toHaveLength(2)
+    expect(taskIds).toEqual(['crash-batch-task-a', 'crash-batch-task-b'])
+    expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(
+      2,
+    )
+    expect(
+      JSON.parse(readFileSync(paths.sequenceState, 'utf8')),
+    ).toMatchObject({ lastSequence: 2, lastHostEpoch: 1 })
+    expect(new CompanyEventSpool(paths.eventSpool).listPending()).toHaveLength(
+      2,
+    )
+    expect(intents.pending()).toEqual([])
+    expect(existsSync(writerCommitJournalPath(paths.sequenceState))).toBe(false)
+  })
 
   it('ACKs only after task projection is durable and recovers callback failure idempotently', () => {
     const { root, paths, hostStore } = fixture()
