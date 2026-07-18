@@ -6,13 +6,16 @@ import {
 } from 'node:crypto'
 import {
   chmodSync,
+  closeSync,
   existsSync,
+  fsyncSync,
+  lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -21,11 +24,13 @@ import {
   InvalidTaskTransitionError,
   assertCompanyTaskStatusTransition,
 } from '../lib/company-board-state'
+import { loadBundledPmOnboardingCertifications } from './company-pm-onboarding-certification-evidence'
 import {
   InvalidCompanyEventError,
   assertCompanyEventPayload,
   canonicalJson,
 } from './company-event-spool'
+import type { FleetNodeId } from '../lib/fleet-types'
 import type {
   CompanyEventPayloadMap,
   CompanyEventType,
@@ -75,8 +80,8 @@ type WorkerIntentBase = {
   companyId: 'minisoft-ai'
   workerId: string
   actorId: string
-  teamId: 'mini'
-  nodeId: 'mini'
+  teamId: FleetNodeId
+  nodeId: FleetNodeId
   taskId: string | null
   runId: string | null
   occurredAt: string
@@ -102,10 +107,13 @@ export type CompanyWorkerIntentKeyResolver = (
 ) => Buffer | undefined
 
 export class InvalidCompanyWorkerIntentError extends Error {}
+export class CompanyWorkerIntentStorageError extends InvalidCompanyWorkerIntentError {}
 export class CompanyWorkerIntentConflictError extends Error {}
 
 export function createCompanyWorkerIntentKey(path: string): Buffer {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const directory = dirname(path)
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  assertPrivateIntentDirectory(directory)
   const key = randomBytes(INTENT_KEY_BYTES)
   writeFileSync(path, key, { flag: 'wx', mode: 0o600 })
   chmodSync(path, 0o600)
@@ -115,21 +123,28 @@ export function createCompanyWorkerIntentKey(path: string): Buffer {
 export function readCompanyWorkerIntentKey(path: string): Buffer {
   let key: Buffer
   try {
-    const mode = statSync(path).mode & 0o777
+    assertPrivateIntentDirectory(dirname(path))
+    const stat = lstatSync(path)
+    const mode = stat.mode & 0o777
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      throw new CompanyWorkerIntentStorageError(
+        'Worker intent key must be a regular file, not a symlink',
+      )
+    }
     if (mode !== 0o600) {
-      throw new InvalidCompanyWorkerIntentError(
+      throw new CompanyWorkerIntentStorageError(
         'Worker intent key must have mode 0600',
       )
     }
     key = readFileSync(path)
   } catch (error) {
     if (error instanceof InvalidCompanyWorkerIntentError) throw error
-    throw new InvalidCompanyWorkerIntentError(
+    throw new CompanyWorkerIntentStorageError(
       `Worker intent key is unavailable: ${String(error)}`,
     )
   }
   if (key.length !== INTENT_KEY_BYTES) {
-    throw new InvalidCompanyWorkerIntentError('Worker intent key is corrupt')
+    throw new CompanyWorkerIntentStorageError('Worker intent key is corrupt')
   }
   return key
 }
@@ -211,9 +226,7 @@ function validateUnsignedWorkerIntent(
   }
   if (
     input.schemaVersion !== 1 ||
-    input.companyId !== 'minisoft-ai' ||
-    input.teamId !== 'mini' ||
-    input.nodeId !== 'mini'
+    input.companyId !== 'minisoft-ai'
   ) {
     throw new InvalidCompanyWorkerIntentError('Worker intent header is invalid')
   }
@@ -223,6 +236,23 @@ function validateUnsignedWorkerIntent(
   if (input.actorId !== input.workerId) {
     throw new InvalidCompanyWorkerIntentError(
       'Worker intent actorId must match workerId',
+    )
+  }
+  const worker = DEFAULT_COMPANY_WORKERS.find(
+    (candidate) => candidate.id === input.workerId,
+  )
+  const certifiedAt =
+    loadBundledPmOnboardingCertifications().get(input.workerId) ??
+    worker?.onboardingCertifiedAt ??
+    null
+  if (
+    !worker ||
+    worker.teamId !== input.teamId ||
+    worker.executionNodeId !== input.nodeId ||
+    certifiedAt === null
+  ) {
+    throw new InvalidCompanyWorkerIntentError(
+      'Worker is unknown, uncertified, or mismatched with team/execution node',
     )
   }
   for (const [field, value] of [
@@ -275,19 +305,6 @@ function validateUnsignedWorkerIntent(
   ) {
     throw new InvalidCompanyWorkerIntentError(
       'Handoff source node must match authenticated worker node',
-    )
-  }
-  const worker = DEFAULT_COMPANY_WORKERS.find(
-    (candidate) => candidate.id === input.workerId,
-  )
-  if (
-    !worker ||
-    worker.teamId !== 'mini' ||
-    worker.onboardingCertifiedAt === null ||
-    worker.status !== 'ready'
-  ) {
-    throw new InvalidCompanyWorkerIntentError(
-      'Worker is unknown, uncertified, or not ready',
     )
   }
   const stage = (input.payload as { stage?: unknown }).stage
@@ -391,6 +408,29 @@ export function validateCompanyWorkerIntent(
   return input as CompanyWorkerIntentV1
 }
 
+function assertPrivateIntentDirectory(path: string): void {
+  const stat = lstatSync(path)
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new CompanyWorkerIntentStorageError(
+      'Worker intent spool path must be a private directory, not a symlink',
+    )
+  }
+  if ((stat.mode & 0o077) !== 0) {
+    throw new CompanyWorkerIntentStorageError(
+      'Worker intent spool directory must not be accessible by group or others',
+    )
+  }
+}
+
+function fsyncPath(path: string): void {
+  const descriptor = openSync(path, 'r')
+  try {
+    fsyncSync(descriptor)
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
 export class CompanyWorkerIntentSpool {
   private readonly pendingDirectory: string
   private readonly acknowledgedDirectory: string
@@ -403,9 +443,14 @@ export class CompanyWorkerIntentSpool {
     this.pendingDirectory = join(rootDirectory, 'pending')
     this.acknowledgedDirectory = join(rootDirectory, 'acknowledged')
     this.rejectedDirectory = join(rootDirectory, 'rejected')
+    mkdirSync(rootDirectory, { recursive: true, mode: 0o700 })
+    assertPrivateIntentDirectory(rootDirectory)
     mkdirSync(this.pendingDirectory, { recursive: true, mode: 0o700 })
     mkdirSync(this.acknowledgedDirectory, { recursive: true, mode: 0o700 })
     mkdirSync(this.rejectedDirectory, { recursive: true, mode: 0o700 })
+    assertPrivateIntentDirectory(this.pendingDirectory)
+    assertPrivateIntentDirectory(this.acknowledgedDirectory)
+    assertPrivateIntentDirectory(this.rejectedDirectory)
   }
 
   validate(input: unknown): CompanyWorkerIntentV1 {
@@ -449,9 +494,16 @@ export class CompanyWorkerIntentSpool {
         })
         created.push(path)
         chmodSync(path, 0o600)
+        fsyncPath(path)
       })
+      if (created.length > 0) fsyncPath(this.pendingDirectory)
     } catch (error) {
       created.forEach((path) => rmSync(path, { force: true }))
+      try {
+        if (created.length > 0) fsyncPath(this.pendingDirectory)
+      } catch {
+        // Preserve the original storage failure; exact retries remain idempotent.
+      }
       throw error
     }
     return planned.map(({ intent }) => intent)

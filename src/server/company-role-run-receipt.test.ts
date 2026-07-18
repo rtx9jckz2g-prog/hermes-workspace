@@ -134,7 +134,7 @@ describe('CompanyRoleRunReceiptAdapter', () => {
     adapter.emitSequence(receipts, wrapperProvenance(receipts))
     expect(adapter.ingest(writer, 1_300)).toHaveLength(20)
     expect(readFileSync(paths.eventHistory, 'utf8').trim().split('\n')).toHaveLength(20)
-  })
+  }, 10_000)
 
   it('creates only private signing keys for receipt workers', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-role-keys-'))

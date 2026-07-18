@@ -1,5 +1,12 @@
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, statSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,6 +25,7 @@ import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-inten
 const TEST_KEY = Buffer.alloc(32, 7)
 const MINI_KEY = Buffer.alloc(32, 9)
 const BUILDER_KEY = Buffer.alloc(32, 11)
+const MAC_KEY = Buffer.alloc(32, 13)
 
 function transitionIntent(
   overrides: Partial<
@@ -58,6 +66,36 @@ describe('CompanyWorkerIntentSpool', () => {
     expect(statSync(path).mode & 0o777).toBe(0o600)
   })
 
+  it('rejects symlinked keys and spool directories', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-worker-symlink-'))
+    const realKey = join(root, 'real.key')
+    createCompanyWorkerIntentKey(realKey)
+    const linkedKey = join(root, 'linked.key')
+    symlinkSync(realKey, linkedKey)
+    expect(() => readCompanyWorkerIntentKey(linkedKey)).toThrow(
+      'regular file, not a symlink',
+    )
+
+    const realSpool = join(root, 'real-spool')
+    mkdirSync(realSpool, { mode: 0o700 })
+    const linkedSpool = join(root, 'linked-spool')
+    symlinkSync(realSpool, linkedSpool)
+    expect(() => new CompanyWorkerIntentSpool(linkedSpool, () => TEST_KEY)).toThrow(
+      'private directory, not a symlink',
+    )
+    expect(readdirSync(realSpool)).toEqual([])
+  })
+
+  it('rejects a spool directory accessible by group or others', () => {
+    const root = mkdtempSync(join(tmpdir(), 'company-worker-permissions-'))
+    const spoolRoot = join(root, 'spool')
+    mkdirSync(spoolRoot, { mode: 0o700 })
+    chmodSync(spoolRoot, 0o755)
+    expect(() => new CompanyWorkerIntentSpool(spoolRoot, () => TEST_KEY)).toThrow(
+      'must not be accessible by group or others',
+    )
+  })
+
   it('authenticates intents with keyed HMAC-SHA256 and no unkeyed fallback', () => {
     const unsigned = transitionIntent()
     const signed = signCompanyWorkerIntent(unsigned, TEST_KEY)
@@ -73,6 +111,39 @@ describe('CompanyWorkerIntentSpool', () => {
     expect(() =>
       validateCompanyWorkerIntent(signed, Buffer.alloc(32, 8)),
     ).toThrow(InvalidCompanyWorkerIntentError)
+  })
+
+  it('accepts the owner-approved Mac PM only on its exact team and execution node', () => {
+    const unsigned = {
+      ...transitionIntent(),
+      intentId: 'mac-pm-heartbeat-001',
+      workerId: 'mac-pm',
+      actorId: 'mac-pm',
+      teamId: 'mac-studio',
+      nodeId: 'mac-studio',
+      taskId: null,
+      eventType: 'worker.heartbeat',
+      payload: {
+        workerId: 'mac-pm',
+        status: 'working',
+        lastSeen: '2026-07-18T07:00:00.000Z',
+      },
+    } as UnsignedCompanyWorkerIntentV1
+    const signed = signCompanyWorkerIntent(unsigned, MAC_KEY)
+
+    expect(validateCompanyWorkerIntent(signed, MAC_KEY)).toEqual(signed)
+    expect(() =>
+      signCompanyWorkerIntent(
+        { ...unsigned, teamId: 'mini' } as UnsignedCompanyWorkerIntentV1,
+        MAC_KEY,
+      ),
+    ).toThrow('mismatched with team/execution node')
+    expect(() =>
+      signCompanyWorkerIntent(
+        { ...unsigned, nodeId: 'mini' } as UnsignedCompanyWorkerIntentV1,
+        MAC_KEY,
+      ),
+    ).toThrow('mismatched with team/execution node')
   })
 
   it('binds spool authentication to the claimed worker identity', () => {
