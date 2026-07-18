@@ -129,6 +129,10 @@ export class CompanyEventWriter {
     )
   }
 
+  readAuthoritativeHistory(): Array<CompanyEventEnvelopeV1> {
+    return readAllCompanyEvents(this.workspaceStateDir)
+  }
+
   append(draft: CompanyEventDraft, nowMs = Date.now()): CompanyEventEnvelopeV1 {
     const event = this.appendPlanned(() => draft, nowMs)
     if (!event) throw new CompanySequenceStoreError('Append planner returned no event')

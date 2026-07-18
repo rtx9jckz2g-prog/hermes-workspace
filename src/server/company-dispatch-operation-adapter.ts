@@ -286,7 +286,7 @@ export function verifyCompanyDispatchOperationPermit(
   return permit
 }
 
-function validateReceipt(
+export function validateCompanySandboxExecutionReceipt(
   input: unknown,
   operationId: string,
 ): CompanySandboxExecutionReceiptV1 {
@@ -337,7 +337,7 @@ export function completeSandboxCompanyDispatchOperation(input: {
   replayed: boolean
 } {
   const request = validateCompanyDispatchExecutionRequest(input.request)
-  const receipt = validateReceipt(input.receipt, request.operationId)
+  const receipt = validateCompanySandboxExecutionReceipt(input.receipt, request.operationId)
   const digest = requestDigest(request)
   const completedDigest = receiptDigest(receipt)
   if (
@@ -395,6 +395,62 @@ export function completeSandboxCompanyDispatchOperation(input: {
     receiptDigest: completedDigest,
     replayed,
   }
+}
+
+export function recoverReservedCompanyDispatchOperationPermit(input: {
+  writer: CompanyEventWriter
+  request: unknown
+  permitKey: Buffer
+}): {
+  request: CompanyDispatchExecutionRequestV1
+  permit: CompanyDispatchOperationPermitV1
+} {
+  const request = validateCompanyDispatchExecutionRequest(input.request)
+  assertPermitKey(input.permitKey)
+  const digest = requestDigest(request)
+  const operation = projectCompanyDispatchOperationState(
+    input.writer.readAuthoritativeHistory(),
+  ).operations.find((candidate) => candidate.operationId === request.operationId)
+  if (
+    !operation ||
+    operation.status !== 'reserved' ||
+    operation.requestDigest !== digest
+  ) {
+    throw new CompanyDispatchOperationConflictError(
+      'Reserved operation cannot be recovered for this request',
+    )
+  }
+  const permit = signPermit(
+    {
+      schemaVersion: 1,
+      kind: 'company-dispatch-operation-permit',
+      operationId: operation.operationId,
+      taskId: operation.taskId,
+      action: operation.action,
+      workSpecDigest: request.workSpecDigest,
+      requestDigest: operation.requestDigest,
+      claimId: operation.claimId,
+      claimEpoch: operation.claimEpoch,
+      workerId: operation.workerId,
+      nodeId: operation.nodeId,
+      runId: operation.runId,
+      issuedAt: operation.issuedAt,
+      expiresAt: operation.permitExpiresAt,
+    },
+    input.permitKey,
+  )
+  verifyCompanyDispatchOperationPermit(
+    permit,
+    input.permitKey,
+    request,
+    {
+      workerId: operation.workerId,
+      nodeId: operation.nodeId,
+      runId: operation.runId,
+    },
+    Date.parse(operation.issuedAt),
+  )
+  return { request, permit }
 }
 
 export function runSandboxCompanyDispatchOperation(input: {
@@ -556,7 +612,7 @@ export function runSandboxCompanyDispatchOperation(input: {
     },
     input.nowMs,
   )
-  const receipt = validateReceipt(
+  const receipt = validateCompanySandboxExecutionReceipt(
     input.executor(structuredClone(request), structuredClone(permit)),
     request.operationId,
   )
