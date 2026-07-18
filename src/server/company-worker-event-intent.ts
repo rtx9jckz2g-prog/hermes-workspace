@@ -81,7 +81,6 @@ export type WorkerEventType = Exclude<
 >
 
 type WorkerIntentBase = {
-  schemaVersion: 1
   intentId: string
   companyId: 'minisoft-ai'
   workerId: string
@@ -93,19 +92,52 @@ type WorkerIntentBase = {
   occurredAt: string
 }
 
+export type CompanyWorkerDispatchBindingV1 = {
+  claimId: string
+  claimEpoch: number
+}
+
 export type UnsignedCompanyWorkerIntentV1 = {
   [K in WorkerEventType]: WorkerIntentBase & {
+    schemaVersion: 1
     eventType: K
     payload: CompanyEventPayloadMap[K]
   }
 }[WorkerEventType]
 
+export type UnsignedCompanyWorkerIntentV2 = {
+  [K in WorkerEventType]: WorkerIntentBase & {
+    schemaVersion: 2
+    dispatch: K extends 'worker.heartbeat'
+      ? null
+      : CompanyWorkerDispatchBindingV1
+    eventType: K
+    payload: CompanyEventPayloadMap[K]
+  }
+}[WorkerEventType]
+
+export type UnsignedCompanyWorkerIntent =
+  | UnsignedCompanyWorkerIntentV1
+  | UnsignedCompanyWorkerIntentV2
+
 export type CompanyWorkerIntentV1 = UnsignedCompanyWorkerIntentV1 & {
   checksum: string
 }
 
-export type PendingCompanyWorkerIntent =
-  | { status: 'accepted'; fileName: string; intent: CompanyWorkerIntentV1 }
+export type CompanyWorkerIntentV2 = UnsignedCompanyWorkerIntentV2 & {
+  checksum: string
+}
+
+export type CompanyWorkerIntent =
+  | CompanyWorkerIntentV1
+  | CompanyWorkerIntentV2
+
+export type CompanyWorkerIntentEnqueueResult<TIntent extends CompanyWorkerIntent = CompanyWorkerIntent> =
+  | { status: 'accepted'; fileName: string; intent: TIntent }
+  | { status: 'replayed'; fileName: string; intent: TIntent }
+
+export type PendingCompanyWorkerIntent<TIntent extends CompanyWorkerIntent = CompanyWorkerIntent> =
+  | { status: 'accepted'; fileName: string; intent: TIntent }
   | { status: 'rejected'; fileName: string; error: unknown }
 
 export type CompanyWorkerIntentKeyResolver = (
@@ -176,12 +208,12 @@ export function getCompanyWorkerIntentKeyPath(
   return join(directory, `${workerId}.key`)
 }
 
-function unsignedJson(intent: UnsignedCompanyWorkerIntentV1): JsonValue {
+function unsignedJson(intent: UnsignedCompanyWorkerIntent): JsonValue {
   return intent as unknown as JsonValue
 }
 
 export function checksumCompanyWorkerIntent(
-  intent: UnsignedCompanyWorkerIntentV1,
+  intent: UnsignedCompanyWorkerIntent,
   key: Buffer,
 ): string {
   if (!Buffer.isBuffer(key) || key.length !== INTENT_KEY_BYTES) {
@@ -197,14 +229,22 @@ export function checksumCompanyWorkerIntent(
 export function signCompanyWorkerIntent(
   intent: UnsignedCompanyWorkerIntentV1,
   key: Buffer,
-): CompanyWorkerIntentV1 {
+): CompanyWorkerIntentV1
+export function signCompanyWorkerIntent(
+  intent: UnsignedCompanyWorkerIntentV2,
+  key: Buffer,
+): CompanyWorkerIntentV2
+export function signCompanyWorkerIntent(
+  intent: UnsignedCompanyWorkerIntent,
+  key: Buffer,
+): CompanyWorkerIntent {
   validateUnsignedWorkerIntent(intent)
   return { ...intent, checksum: checksumCompanyWorkerIntent(intent, key) }
 }
 
 function validateUnsignedWorkerIntent(
   input: unknown,
-): asserts input is UnsignedCompanyWorkerIntentV1 {
+): asserts input is UnsignedCompanyWorkerIntent {
   if (!isRecord(input)) {
     throw new InvalidCompanyWorkerIntentError('Worker intent must be an object')
   }
@@ -222,6 +262,7 @@ function validateUnsignedWorkerIntent(
     'eventType',
     'payload',
   ])
+  if (input.schemaVersion === 2) expectedKeys.add('dispatch')
   if (
     Object.keys(input).length !== expectedKeys.size ||
     Object.keys(input).some((key) => !expectedKeys.has(key))
@@ -231,7 +272,7 @@ function validateUnsignedWorkerIntent(
     )
   }
   if (
-    input.schemaVersion !== 1 ||
+    ![1, 2].includes(input.schemaVersion as number) ||
     input.companyId !== 'minisoft-ai'
   ) {
     throw new InvalidCompanyWorkerIntentError('Worker intent header is invalid')
@@ -269,7 +310,9 @@ function validateUnsignedWorkerIntent(
   }
   if (
     typeof input.occurredAt !== 'string' ||
-    !Number.isFinite(Date.parse(input.occurredAt))
+    !Number.isFinite(Date.parse(input.occurredAt)) ||
+    (input.schemaVersion === 2 &&
+      new Date(Date.parse(input.occurredAt)).toISOString() !== input.occurredAt)
   ) {
     throw new InvalidCompanyWorkerIntentError('occurredAt is invalid')
   }
@@ -288,6 +331,45 @@ function validateUnsignedWorkerIntent(
     throw new InvalidCompanyWorkerIntentError(
       `${String(input.eventType)} requires taskId`,
     )
+  }
+  if (input.schemaVersion === 2) {
+    if (input.eventType === 'worker.heartbeat') {
+      if (input.dispatch !== null) {
+        throw new InvalidCompanyWorkerIntentError(
+          'Heartbeat intent must not carry a dispatch fence',
+        )
+      }
+    } else {
+      if (input.runId === null) {
+        throw new InvalidCompanyWorkerIntentError(
+          'Task-scoped V2 intent requires runId',
+        )
+      }
+      if (!isRecord(input.dispatch)) {
+        throw new InvalidCompanyWorkerIntentError(
+          'Task-scoped V2 intent requires a dispatch fence',
+        )
+      }
+      const dispatchKeys = Object.keys(input.dispatch)
+      if (
+        dispatchKeys.length !== 2 ||
+        !dispatchKeys.includes('claimId') ||
+        !dispatchKeys.includes('claimEpoch')
+      ) {
+        throw new InvalidCompanyWorkerIntentError(
+          'Dispatch fence contains missing or non-allowlisted fields',
+        )
+      }
+      assertIdentifier(input.dispatch.claimId, 'dispatch.claimId')
+      if (
+        !Number.isSafeInteger(input.dispatch.claimEpoch) ||
+        (input.dispatch.claimEpoch as number) < 1
+      ) {
+        throw new InvalidCompanyWorkerIntentError(
+          'dispatch.claimEpoch must be a positive safe integer',
+        )
+      }
+    }
   }
   try {
     assertCompanyEventPayload(input.eventType as WorkerEventType, input.payload)
@@ -349,6 +431,9 @@ function validateUnsignedWorkerIntent(
   const roleAuthorized = Boolean(
     worker.role === 'senior-pm' ||
     input.eventType === 'worker.heartbeat' ||
+    (worker.role === 'pm' &&
+      input.schemaVersion === 2 &&
+      ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
     (worker.role === 'developer' &&
       ['task.transitioned', 'handoff.created'].includes(input.eventType)) ||
     (worker.role === 'reviewer' &&
@@ -391,7 +476,7 @@ function validateUnsignedWorkerIntent(
 export function validateCompanyWorkerIntent(
   input: unknown,
   key?: Buffer,
-): CompanyWorkerIntentV1 {
+): CompanyWorkerIntent {
   if (!isRecord(input) || typeof input.checksum !== 'string') {
     throw new InvalidCompanyWorkerIntentError(
       'Worker intent checksum is missing',
@@ -411,7 +496,7 @@ export function validateCompanyWorkerIntent(
   ) {
     throw new InvalidCompanyWorkerIntentError('Worker intent checksum mismatch')
   }
-  return input as CompanyWorkerIntentV1
+  return input as CompanyWorkerIntent
 }
 
 function assertPrivateIntentDirectory(path: string): void {
@@ -437,7 +522,9 @@ function fsyncPath(path: string): void {
   }
 }
 
-export class CompanyWorkerIntentSpool {
+export class CompanyWorkerIntentSpool<
+  TIntent extends CompanyWorkerIntent = CompanyWorkerIntentV1,
+> {
   private readonly pendingDirectory: string
   private readonly acknowledgedDirectory: string
   private readonly rejectedDirectory: string
@@ -459,17 +546,20 @@ export class CompanyWorkerIntentSpool {
     assertPrivateIntentDirectory(this.rejectedDirectory)
   }
 
-  validate(input: unknown): CompanyWorkerIntentV1 {
-    return validateCompanyWorkerIntent(input, this.resolveKey(input))
+  validate(input: unknown): TIntent {
+    return validateCompanyWorkerIntent(
+      input,
+      this.resolveKey(input),
+    ) as TIntent
   }
 
-  enqueue(intent: CompanyWorkerIntentV1): CompanyWorkerIntentV1 {
+  enqueue(intent: TIntent): TIntent {
     return this.enqueueBatch([intent])[0]
   }
 
   enqueueBatch(
-    intents: ReadonlyArray<CompanyWorkerIntentV1>,
-  ): Array<CompanyWorkerIntentV1> {
+    intents: ReadonlyArray<TIntent>,
+  ): Array<TIntent> {
     const validated = intents.map((intent) => this.validate(intent))
     const intentIds = new Set<string>()
     const planned = validated.map((intent) => {
@@ -515,7 +605,7 @@ export class CompanyWorkerIntentSpool {
     return planned.map(({ intent }) => intent)
   }
 
-  pending(): Array<CompanyWorkerIntentV1> {
+  pending(): Array<TIntent> {
     return readdirSync(this.pendingDirectory)
       .filter((name) => name.endsWith('.json'))
       .sort()
@@ -526,7 +616,7 @@ export class CompanyWorkerIntentSpool {
       )
   }
 
-  pendingEntries(): Array<PendingCompanyWorkerIntent> {
+  pendingEntries(): Array<PendingCompanyWorkerIntent<TIntent>> {
     return readdirSync(this.pendingDirectory)
       .filter((name) => name.endsWith('.json'))
       .sort()

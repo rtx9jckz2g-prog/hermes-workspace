@@ -10,7 +10,7 @@ import {
   getCompanyWorkerIntentKeyPath,
   readCompanyWorkerIntentKey,
 } from './company-worker-event-intent'
-import type { CompanyWorkerIntentV1 } from './company-worker-event-intent'
+import type { CompanyWorkerIntent } from './company-worker-event-intent'
 
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 const MAX_BODY_BYTES = 256 * 1024
@@ -200,10 +200,20 @@ export async function handleCompanyCentralIntentIntake(
   ) {
     return response(result('rejected', 'client-host-rejected', requestId), 403)
   }
+  if (
+    raw.intents.some(
+      (intent) =>
+        isRecord(intent) &&
+        intent.eventType !== 'worker.heartbeat' &&
+        intent.schemaVersion !== 2,
+    )
+  ) {
+    return response(result('rejected', 'intent-invalid', requestId), 422)
+  }
 
   const paths = getCompanyBoardPaths(options.stateDir)
   try {
-    const spool = new CompanyWorkerIntentSpool(
+    const spool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
       paths.workerIntentSpool,
       (workerId) => {
         if (!DEFAULT_COMPANY_WORKERS.some((worker) => worker.id === workerId)) {
@@ -215,7 +225,7 @@ export async function handleCompanyCentralIntentIntake(
       },
     )
     const accepted = spool.enqueueBatch(
-      raw.intents as Array<CompanyWorkerIntentV1>,
+      raw.intents as Array<CompanyWorkerIntent>,
     )
     return response(result('accepted', 'accepted', requestId, accepted.length), 202)
   } catch (error) {

@@ -20,7 +20,11 @@ import {
   validateCompanyWorkerIntent,
 } from './company-worker-event-intent'
 import { canonicalJson } from './company-event-spool'
-import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
+import type {
+  CompanyWorkerIntent,
+  UnsignedCompanyWorkerIntentV1,
+  UnsignedCompanyWorkerIntentV2,
+} from './company-worker-event-intent'
 
 const TEST_KEY = Buffer.alloc(32, 7)
 const MINI_KEY = Buffer.alloc(32, 9)
@@ -43,6 +47,34 @@ function transitionIntent(
     taskId: 'cert-reviewer-001',
     runId: 'run-reviewer-001',
     occurredAt: '2026-07-12T02:17:00.000Z',
+    eventType: 'task.transitioned',
+    payload: {
+      from: 'working',
+      to: 'review_requested',
+      revision: 0,
+      reason: null,
+    },
+    ...overrides,
+  }
+}
+
+function claimedMacIntent(
+  overrides: Partial<
+    Extract<UnsignedCompanyWorkerIntentV2, { eventType: 'task.transitioned' }>
+  > = {},
+): Extract<UnsignedCompanyWorkerIntentV2, { eventType: 'task.transitioned' }> {
+  return {
+    schemaVersion: 2,
+    intentId: 'intent-mac-claimed-001',
+    companyId: 'minisoft-ai',
+    workerId: 'mac-pm',
+    actorId: 'mac-pm',
+    teamId: 'mac-studio',
+    nodeId: 'mac-studio',
+    taskId: 'TASK-001',
+    runId: 'run-001',
+    occurredAt: '2026-07-18T08:00:10.000Z',
+    dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 1 },
     eventType: 'task.transitioned',
     payload: {
       from: 'working',
@@ -111,6 +143,99 @@ describe('CompanyWorkerIntentSpool', () => {
     expect(() =>
       validateCompanyWorkerIntent(signed, Buffer.alloc(32, 8)),
     ).toThrow(InvalidCompanyWorkerIntentError)
+  })
+
+  it('authenticates V2 task intents with an exact claim fence and persists them generically', () => {
+    const unsigned = claimedMacIntent()
+    const signed = signCompanyWorkerIntent(unsigned, MAC_KEY)
+    expect(signed.schemaVersion).toBe(2)
+    expect(signed.dispatch).toEqual({
+      claimId: 'dispatch-claim-001',
+      claimEpoch: 1,
+    })
+    expect(validateCompanyWorkerIntent(signed, MAC_KEY)).toEqual(signed)
+
+    const spool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
+      mkdtempSync(join(tmpdir(), 'company-worker-v2-')),
+      () => MAC_KEY,
+    )
+    expect(spool.enqueue(signed)).toEqual(signed)
+    expect(spool.pending()).toEqual([signed])
+
+    expect(() =>
+      validateCompanyWorkerIntent(
+        {
+          ...signed,
+          dispatch: { ...signed.dispatch, claimEpoch: 2 },
+        },
+        MAC_KEY,
+      ),
+    ).toThrow('checksum mismatch')
+  })
+
+  it('requires exact V2 dispatch binding and keeps heartbeat claim-free', () => {
+    const { dispatch: _dispatch, ...missingDispatch } = claimedMacIntent()
+    expect(() =>
+      signCompanyWorkerIntent(
+        missingDispatch as unknown as UnsignedCompanyWorkerIntentV2,
+        MAC_KEY,
+      ),
+    ).toThrow('missing or non-allowlisted fields')
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...claimedMacIntent(),
+          dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 0 },
+        } as UnsignedCompanyWorkerIntentV2,
+        MAC_KEY,
+      ),
+    ).toThrow('positive safe integer')
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...claimedMacIntent(),
+          dispatch: {
+            claimId: 'dispatch-claim-001',
+            claimEpoch: 1,
+            extra: true,
+          },
+        } as unknown as UnsignedCompanyWorkerIntentV2,
+        MAC_KEY,
+      ),
+    ).toThrow('non-allowlisted fields')
+
+    const heartbeat = {
+      schemaVersion: 2,
+      intentId: 'mac-pm-heartbeat-v2',
+      companyId: 'minisoft-ai',
+      workerId: 'mac-pm',
+      actorId: 'mac-pm',
+      teamId: 'mac-studio',
+      nodeId: 'mac-studio',
+      taskId: null,
+      runId: null,
+      occurredAt: '2026-07-18T08:00:10.000Z',
+      dispatch: null,
+      eventType: 'worker.heartbeat',
+      payload: {
+        workerId: 'mac-pm',
+        status: 'working',
+        lastSeen: '2026-07-18T08:00:10.000Z',
+      },
+    } satisfies UnsignedCompanyWorkerIntentV2
+    expect(validateCompanyWorkerIntent(
+      signCompanyWorkerIntent(heartbeat, MAC_KEY),
+      MAC_KEY,
+    ).schemaVersion).toBe(2)
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...heartbeat,
+          dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 1 },
+        } as unknown as UnsignedCompanyWorkerIntentV2,
+        MAC_KEY,
+      ),
+    ).toThrow('must not carry a dispatch fence')
   })
 
   it('accepts the owner-approved Mac PM only on its exact team and execution node', () => {

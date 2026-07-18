@@ -7,12 +7,17 @@ import { getCompanyBoardPaths } from './company-board-paths'
 import { handleCompanyCentralIntentIntake } from './company-central-intent-intake'
 import {
   CompanyWorkerIntentSpool,
+  checksumCompanyWorkerIntent,
   createCompanyWorkerIntentKey,
   getCompanyWorkerIntentKeyPath,
   readCompanyWorkerIntentKey,
   signCompanyWorkerIntent,
 } from './company-worker-event-intent'
-import type { UnsignedCompanyWorkerIntentV1 } from './company-worker-event-intent'
+import type {
+  CompanyWorkerIntent,
+  UnsignedCompanyWorkerIntentV1,
+  UnsignedCompanyWorkerIntentV2,
+} from './company-worker-event-intent'
 
 const CREDENTIAL = 'central-intake-test-credential'
 
@@ -45,6 +50,32 @@ function intent(key: Buffer, overrides: Partial<UnsignedCompanyWorkerIntentV1> =
     },
     ...overrides,
   } as UnsignedCompanyWorkerIntentV1, key)
+}
+
+function claimedTaskIntent(key: Buffer) {
+  return signCompanyWorkerIntent(
+    {
+      schemaVersion: 2,
+      intentId: 'mac-pm-task-v2-001',
+      companyId: 'minisoft-ai',
+      workerId: 'mac-pm',
+      actorId: 'mac-pm',
+      teamId: 'mac-studio',
+      nodeId: 'mac-studio',
+      taskId: 'TASK-001',
+      runId: 'run-001',
+      occurredAt: '2026-07-18T08:00:10.000Z',
+      dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 1 },
+      eventType: 'task.transitioned',
+      payload: {
+        from: 'working',
+        to: 'review_requested',
+        revision: 0,
+        reason: null,
+      },
+    } satisfies UnsignedCompanyWorkerIntentV2,
+    key,
+  )
 }
 
 function request(payload: unknown, credential = CREDENTIAL, method = 'POST') {
@@ -99,6 +130,69 @@ describe('Mini central authoritative intent intake', () => {
       () => key,
     )
     expect(spool.pending()).toHaveLength(1)
+  })
+
+  it('durably accepts a claim-bound V2 Mac task intent without committing it', async () => {
+    const { stateDir, paths, key } = fixture()
+    const signed = claimedTaskIntent(key)
+    const response = await handleCompanyCentralIntentIntake(
+      request(body([signed])),
+      { stateDir, credential: CREDENTIAL, allowedClientHostId: 'mac-studio' },
+    )
+    expect(response.status).toBe(202)
+    expect(await parsed(response)).toMatchObject({
+      code: 'accepted',
+      accepted: 1,
+      committed: false,
+      remoteDispatchEnabled: false,
+    })
+    const spool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
+      paths.workerIntentSpool,
+      () => key,
+    )
+    expect(spool.pending()).toEqual([signed])
+  })
+
+  it('rejects an unbound V1 Mac task mutation without persisting it', async () => {
+    const { stateDir, paths, key } = fixture()
+    const unsigned = {
+      schemaVersion: 1,
+      intentId: 'mac-pm-task-v1-unbound',
+      companyId: 'minisoft-ai',
+      workerId: 'mac-pm',
+      actorId: 'mac-pm',
+      teamId: 'mac-studio',
+      nodeId: 'mac-studio',
+      taskId: 'TASK-001',
+      runId: 'run-001',
+      occurredAt: '2026-07-18T08:00:10.000Z',
+      eventType: 'task.transitioned',
+      payload: {
+        from: 'working',
+        to: 'review_requested',
+        revision: 0,
+        reason: null,
+      },
+    } satisfies UnsignedCompanyWorkerIntentV1
+    const unbound = {
+      ...unsigned,
+      checksum: checksumCompanyWorkerIntent(unsigned, key),
+    }
+    const response = await handleCompanyCentralIntentIntake(
+      request(body([unbound])),
+      { stateDir, credential: CREDENTIAL, allowedClientHostId: 'mac-studio' },
+    )
+    expect(response.status).toBe(422)
+    expect(await parsed(response)).toMatchObject({
+      code: 'intent-invalid',
+      accepted: 0,
+      committed: false,
+    })
+    const spool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
+      paths.workerIntentSpool,
+      () => key,
+    )
+    expect(spool.pending()).toEqual([])
   })
 
   it('rejects multi-intent publication until atomic batch manifests exist', async () => {

@@ -9,6 +9,10 @@ import {
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_COMPANY_WORKERS } from '../lib/company-board-state'
+import {
+  CompanyDispatchClaimFencedError,
+  assertCompanyDispatchFence,
+} from '../lib/company-dispatch-lease'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { readAllCompanyEvents, writeCompanyTasks } from './company-board-store'
 import {
@@ -44,8 +48,8 @@ import type {
 } from '../lib/company-board-types'
 import type { BoardHostId } from '../lib/company-host-lease'
 import type {
+  CompanyWorkerIntent,
   CompanyWorkerIntentSpool,
-  CompanyWorkerIntentV1,
 } from './company-worker-event-intent'
 
 export type CompanyEventDraft = {
@@ -162,9 +166,9 @@ export class CompanyEventWriter {
     })
   }
 
-  ingestWorkerIntent(
+  ingestWorkerIntent<TIntent extends CompanyWorkerIntent>(
     input: unknown,
-    intentSpool: CompanyWorkerIntentSpool,
+    intentSpool: CompanyWorkerIntentSpool<TIntent>,
     nowMs = Date.now(),
   ): CompanyEventEnvelopeV1 {
     const intent = intentSpool.validate(input)
@@ -173,6 +177,9 @@ export class CompanyEventWriter {
       const state = readWriterSequenceState(this.paths.sequenceState)
       assertCompanyWriterStateMatchesHistory(history, state)
       const { event, nextState } = this.prepareIntent(intent, state, nowMs)
+      if (nextState) {
+        this.assertIntentDispatchFence(history, intent, nowMs)
+      }
       const candidateEvents = this.candidateHistory(history, event)
       projectCompanyDispatchState(history)
       this.assertIntentAuthority(intent, projectCompanyTasks(history))
@@ -197,8 +204,8 @@ export class CompanyEventWriter {
     })
   }
 
-  ingestPendingWorkerIntents(
-    intentSpool: CompanyWorkerIntentSpool,
+  ingestPendingWorkerIntents<TIntent extends CompanyWorkerIntent>(
+    intentSpool: CompanyWorkerIntentSpool<TIntent>,
     afterCommit: (
       events: Array<CompanyEventEnvelopeV1>,
       tasks: Array<CompanyTask>,
@@ -213,8 +220,8 @@ export class CompanyEventWriter {
       let history = previousHistory
       let state = previousState
       const events: Array<CompanyEventEnvelopeV1> = []
-      const acceptedIntents: Array<CompanyWorkerIntentV1> = []
-      const rejectedIntents: Array<CompanyWorkerIntentV1> = []
+      const acceptedIntents: Array<TIntent> = []
+      const rejectedIntents: Array<TIntent> = []
       let tasks = projectCompanyTasks(history)
       projectCompanyDispatchState(history)
       let stateChanged = false
@@ -230,6 +237,9 @@ export class CompanyEventWriter {
         const intent = entry.intent
         try {
           const prepared = this.prepareIntent(intent, state, nowMs)
+          if (prepared.nextState) {
+            this.assertIntentDispatchFence(history, intent, nowMs)
+          }
           this.assertIntentAuthority(intent, tasks)
           const candidateEvents = this.candidateHistory(history, prepared.event)
           const candidateTasks = projectCompanyTasks(candidateEvents)
@@ -284,7 +294,7 @@ export class CompanyEventWriter {
   }
 
   private prepareIntent(
-    intent: CompanyWorkerIntentV1,
+    intent: CompanyWorkerIntent,
     state: CompanyEventSequenceState,
     nowMs: number,
   ): { event: CompanyEventEnvelopeV1; nextState: CompanyEventSequenceState | null } {
@@ -338,8 +348,52 @@ export class CompanyEventWriter {
     return [...history, event]
   }
 
+  private assertIntentDispatchFence(
+    history: Array<CompanyEventEnvelopeV1>,
+    intent: CompanyWorkerIntent,
+    nowMs: number,
+  ): void {
+    if (intent.eventType === 'worker.heartbeat') return
+    if (intent.schemaVersion === 1) {
+      if (intent.nodeId !== 'mini') {
+        throw new InvalidCompanyWorkerIntentAuthorityError(
+          'Remote task mutation requires a claim-bound V2 intent',
+        )
+      }
+      return
+    }
+    if (
+      intent.taskId === null ||
+      intent.runId === null ||
+      (intent.nodeId !== 'mac-studio' && intent.nodeId !== 'mini')
+    ) {
+      throw new InvalidCompanyWorkerIntentAuthorityError(
+        'Claim-bound V2 intent is missing exact dispatch identity',
+      )
+    }
+    try {
+      assertCompanyDispatchFence(
+        projectCompanyDispatchState(history),
+        {
+          taskId: intent.taskId,
+          workerId: intent.workerId,
+          nodeId: intent.nodeId,
+          runId: intent.runId,
+          claimId: intent.dispatch.claimId,
+          claimEpoch: intent.dispatch.claimEpoch,
+        },
+        nowMs,
+      )
+    } catch (error) {
+      if (error instanceof CompanyDispatchClaimFencedError) {
+        throw new InvalidCompanyWorkerIntentAuthorityError(error.message)
+      }
+      throw error
+    }
+  }
+
   private assertIntentAuthority(
-    intent: CompanyWorkerIntentV1,
+    intent: CompanyWorkerIntent,
     tasks: Array<CompanyTask>,
   ): void {
     const worker = DEFAULT_COMPANY_WORKERS.find(
@@ -520,7 +574,7 @@ export class CompanyEventWriter {
     )
   }
 
-  private draftFromIntent(intent: CompanyWorkerIntentV1): CompanyEventDraft {
+  private draftFromIntent(intent: CompanyWorkerIntent): CompanyEventDraft {
     return {
       eventType: intent.eventType,
       actorId: intent.actorId,

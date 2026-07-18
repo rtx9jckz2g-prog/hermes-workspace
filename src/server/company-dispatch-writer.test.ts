@@ -9,13 +9,24 @@ import { CompanyHostControlStore } from './company-host-control-store'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { readAllCompanyEvents } from './company-board-store'
 import { projectCompanyTasks } from './company-task-projector'
+import {
+  CompanyWorkerIntentSpool,
+  signCompanyWorkerIntent,
+} from './company-worker-event-intent'
+import type {
+  CompanyWorkerIntent,
+  UnsignedCompanyWorkerIntentV2,
+} from './company-worker-event-intent'
 import type { CompanyEventDraft } from './company-event-writer'
 
-function fixture() {
+const CLAIM_NOW = Date.parse('2026-07-18T08:00:00.000Z')
+const MAC_KEY = Buffer.alloc(32, 17)
+
+function fixture(nowMs = 1_000, leaseDurationMs = 30_000) {
   const root = mkdtempSync(join(tmpdir(), 'company-dispatch-writer-'))
   const paths = getCompanyBoardPaths(root)
   const hostStore = new CompanyHostControlStore(paths.hostControl)
-  hostStore.claim('mini', 1_000, 30_000)
+  hostStore.claim('mini', nowMs, leaseDurationMs)
   const writer = new CompanyEventWriter(root, hostStore, 'mini', 1)
   return { root, paths, writer }
 }
@@ -75,6 +86,37 @@ function claimed(
   } as CompanyEventDraft
 }
 
+function claimedWorkerIntent(
+  overrides: Partial<
+    Extract<UnsignedCompanyWorkerIntentV2, { eventType: 'task.transitioned' }>
+  > = {},
+) {
+  return signCompanyWorkerIntent(
+    {
+      schemaVersion: 2,
+      intentId: 'intent-mac-claim-001',
+      companyId: 'minisoft-ai',
+      workerId: 'mac-pm',
+      actorId: 'mac-pm',
+      teamId: 'mac-studio',
+      nodeId: 'mac-studio',
+      taskId: 'TASK-001',
+      runId: 'run-001',
+      occurredAt: '2026-07-18T08:00:05.000Z',
+      dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 1 },
+      eventType: 'task.transitioned',
+      payload: {
+        from: 'queued',
+        to: 'claimed',
+        revision: 0,
+        reason: null,
+      },
+      ...overrides,
+    },
+    MAC_KEY,
+  )
+}
+
 describe('CompanyEventWriter dispatch authority integration', () => {
   it('commits a Mini claim only after task and dispatch projections agree', () => {
     const { root, writer } = fixture()
@@ -95,6 +137,89 @@ describe('CompanyEventWriter dispatch authority integration', () => {
       nodeId: 'mac-studio',
       status: 'active',
     })
+  })
+
+  it('commits only a fresh exact V2 fence and keeps exact replay idempotent after release', () => {
+    const { root, paths, writer } = fixture(CLAIM_NOW, 60_000)
+    writer.append(created(), CLAIM_NOW + 100)
+    writer.append(assigned(), CLAIM_NOW + 200)
+    writer.append(claimed(), CLAIM_NOW + 300)
+    const spool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
+      paths.workerIntentSpool,
+      () => MAC_KEY,
+    )
+    const fresh = claimedWorkerIntent()
+    spool.enqueue(fresh)
+    const committed = writer.ingestWorkerIntent(
+      fresh,
+      spool,
+      CLAIM_NOW + 5_000,
+    )
+    expect(committed).toMatchObject({
+      eventType: 'task.transitioned',
+      sequence: 4,
+      actorId: 'mac-pm',
+    })
+    expect(projectCompanyTasks(readAllCompanyEvents(root))[0].status).toBe(
+      'claimed',
+    )
+
+    const beforeRejected = readFileSync(paths.eventHistory, 'utf8')
+    expect(() =>
+      writer.ingestWorkerIntent(
+        claimedWorkerIntent({
+          intentId: 'intent-mac-claim-wrong-epoch',
+          dispatch: { claimId: 'dispatch-claim-001', claimEpoch: 2 },
+          payload: {
+            from: 'claimed',
+            to: 'planning',
+            revision: 1,
+            reason: null,
+          },
+        }),
+        spool,
+        CLAIM_NOW + 6_000,
+      ),
+    ).toThrow('Dispatch claim identity is fenced')
+    expect(() =>
+      writer.ingestWorkerIntent(
+        claimedWorkerIntent({
+          intentId: 'intent-mac-claim-expired',
+          occurredAt: '2026-07-18T08:00:31.000Z',
+          payload: {
+            from: 'claimed',
+            to: 'planning',
+            revision: 1,
+            reason: null,
+          },
+        }),
+        spool,
+        CLAIM_NOW + 31_000,
+      ),
+    ).toThrow('expired')
+    expect(readFileSync(paths.eventHistory, 'utf8')).toBe(beforeRejected)
+
+    writer.append(
+      {
+        eventType: 'task.dispatch_released',
+        actorId: 'mini',
+        teamId: 'mini',
+        nodeId: 'mini',
+        taskId: 'TASK-001',
+        runId: 'run-001',
+        occurredAt: '2026-07-18T08:00:10.000Z',
+        payload: {
+          claimId: 'dispatch-claim-001',
+          claimEpoch: 1,
+          reason: 'completed',
+        },
+      },
+      CLAIM_NOW + 10_000,
+    )
+    expect(
+      writer.ingestWorkerIntent(fresh, spool, CLAIM_NOW + 11_000).sequence,
+    ).toBe(4)
+    expect(readAllCompanyEvents(root)).toHaveLength(5)
   })
 
   it('rejects unauthorized or wrong-epoch dispatch events before history mutation', () => {
