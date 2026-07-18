@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { getCompanyBoardPaths } from '../src/server/company-board-paths'
 import { CompanyHostControlStore } from '../src/server/company-host-control-store'
 import {
-  COMPANY_REPLICA_MAX_SNAPSHOT_BYTES,
+  COMPANY_REPLICA_MAX_RESPONSE_BYTES,
   CompanyReplicaTransportBusyError,
   captureCompanyReplicaTransportSnapshot,
 } from '../src/server/company-event-replica-transport'
@@ -177,8 +177,13 @@ async function handleReplicaSnapshotRequest(
       lease.epoch,
       Date.now(),
     )
-    const serialized = JSON.stringify(snapshot)
-    if (Buffer.byteLength(serialized) > COMPANY_REPLICA_MAX_SNAPSHOT_BYTES) {
+    const serialized = JSON.stringify({
+      schemaVersion: 1,
+      kind: 'company-event-replica-response',
+      requestId,
+      snapshot,
+    })
+    if (Buffer.byteLength(serialized) > COMPANY_REPLICA_MAX_RESPONSE_BYTES) {
       return sendWebResponse(
         Response.json({ error: 'Snapshot too large', writeEnabled: false }, { status: 413 }),
         outgoing,

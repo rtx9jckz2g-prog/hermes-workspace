@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { CompanyHostControlStore } from './company-host-control-store'
@@ -27,7 +27,10 @@ import { canonicalJson, signCompanyEvent } from './company-event-spool'
 import { writerCommitJournalPath } from './company-event-writer-commit'
 import type { CompanyEventEnvelopeV1 } from '../lib/company-board-types'
 import type { CompanyEventSequenceState } from './company-event-sequence-state'
-import type { CompanyReplicaTransportFileOps } from './company-event-replica-transport'
+import type {
+  CompanyReplicaTransportFileOps,
+  CompanyReplicaTransportSnapshot,
+} from './company-event-replica-transport'
 
 const NOW = 100_000
 const AT = new Date(NOW).toISOString()
@@ -305,6 +308,23 @@ describe('Company replica standby persistence', () => {
     expect(existsSync(`${path}.lock`)).toBe(false)
   })
 
+  it('fsyncs the parent directory after snapshot rename and lock removal', () => {
+    const path = join(
+      mkdtempSync(join(tmpdir(), 'company-replica-durability-')),
+      'snapshot.json',
+    )
+    const directories: Array<string> = []
+    const fileOps: CompanyReplicaTransportFileOps = {
+      writeFile: writeFileSync,
+      chmod: chmodSync,
+      fsyncFile: () => {},
+      fsyncDirectory: (directory) => directories.push(directory),
+      rename: renameSync,
+    }
+    persistCompanyReplicaTransportSnapshot(path, snapshot([event(1)]), fileOps)
+    expect(directories).toEqual([dirname(path), dirname(path)])
+  })
+
   it('rejects source epoch and same-epoch generation rollback', () => {
     const path = join(
       mkdtempSync(join(tmpdir(), 'company-replica-target-')),
@@ -346,6 +366,7 @@ describe('Company replica standby persistence', () => {
       writeFile: writeFileSync,
       chmod: chmodSync,
       fsyncFile: () => {},
+      fsyncDirectory: () => {},
       rename: () => {
         throw new Error('simulated rename failure')
       },
@@ -371,6 +392,28 @@ describe('Company replica standby persistence', () => {
   })
 })
 
+function replicaResponse(
+  snapshotValue: CompanyReplicaTransportSnapshot,
+  requestId: string,
+): Response {
+  return new Response(
+    JSON.stringify({
+      schemaVersion: 1,
+      kind: 'company-event-replica-response',
+      requestId,
+      snapshot: snapshotValue,
+    }),
+    {
+      status: 200,
+      headers: {
+        'cache-control': 'no-store',
+        'content-type': 'application/json; charset=utf-8',
+        'x-company-replica-request-id': requestId,
+      },
+    },
+  )
+}
+
 describe('Company replica pull client', () => {
   it('authenticates, validates and persists a successful pull', async () => {
     const received = snapshot([event(1), event(2)])
@@ -388,12 +431,7 @@ describe('Company replica pull client', () => {
           'x-company-replica-request-id': 'pull-1',
         },
       })
-      return Promise.resolve(
-        new Response(JSON.stringify(received), {
-          status: 200,
-          headers: { 'content-type': 'application/json; charset=utf-8' },
-        }),
-      )
+      return Promise.resolve(replicaResponse(received, 'pull-1'))
     }
 
     const result = await pullCompanyReplicaTransportSnapshot({
@@ -406,6 +444,56 @@ describe('Company replica pull client', () => {
     })
     expect(result).toEqual(received)
     expect(readCompanyReplicaTransportSnapshot(destination)).toEqual(received)
+  })
+
+  it('rejects missing or mismatched response request binding before persistence', async () => {
+    const received = snapshot([event(1)])
+    const wrapper = (bodyRequestId: string) =>
+      JSON.stringify({
+        schemaVersion: 1,
+        kind: 'company-event-replica-response',
+        requestId: bodyRequestId,
+        snapshot: received,
+      })
+    const cases = [
+      new Response(wrapper('pull-bind'), {
+        headers: {
+          'cache-control': 'no-store',
+          'content-type': 'application/json',
+        },
+      }),
+      new Response(wrapper('pull-bind'), {
+        headers: {
+          'cache-control': 'no-store',
+          'content-type': 'application/json',
+          'x-company-replica-request-id': 'another-run',
+        },
+      }),
+      new Response(wrapper('another-run'), {
+        headers: {
+          'cache-control': 'no-store',
+          'content-type': 'application/json',
+          'x-company-replica-request-id': 'pull-bind',
+        },
+      }),
+    ]
+    for (const response of cases) {
+      const destination = join(
+        mkdtempSync(join(tmpdir(), 'company-replica-binding-')),
+        'snapshot.json',
+      )
+      await expect(
+        pullCompanyReplicaTransportSnapshot({
+          url: 'http://100.64.34.12:3190/api/company-board-replica/v1/snapshot',
+          credential: 'dedicated-key',
+          clientHostId: 'mini',
+          requestId: 'pull-bind',
+          destinationPath: destination,
+          fetchImpl: () => Promise.resolve(response),
+        }),
+      ).rejects.toThrow(/headers|request binding/)
+      expect(existsSync(destination)).toBe(false)
+    }
   })
 
   it('rejects a valid snapshot from the client host itself', async () => {
@@ -422,11 +510,7 @@ describe('Company replica pull client', () => {
         requestId: 'pull-self',
         destinationPath: destination,
         fetchImpl: () =>
-          Promise.resolve(
-            new Response(JSON.stringify(selfSource), {
-              headers: { 'content-type': 'application/json' },
-            }),
-          ),
+          Promise.resolve(replicaResponse(selfSource, 'pull-self')),
       }),
     ).rejects.toThrow('unexpected source host')
     expect(existsSync(destination)).toBe(false)
@@ -460,7 +544,11 @@ describe('Company replica pull client', () => {
         fetchImpl: () =>
           Promise.resolve(
             new Response(body, {
-              headers: { 'content-type': 'application/json' },
+              headers: {
+                'cache-control': 'no-store',
+                'content-type': 'application/json',
+                'x-company-replica-request-id': 'pull-large',
+              },
             }),
           ),
       }),
@@ -523,7 +611,11 @@ describe('Company replica pull client', () => {
           Promise.resolve(
             new Response('{broken', {
               status: 200,
-              headers: { 'content-type': 'application/json' },
+              headers: {
+                'cache-control': 'no-store',
+                'content-type': 'application/json',
+                'x-company-replica-request-id': 'pull-3',
+              },
             }),
           ),
       }),

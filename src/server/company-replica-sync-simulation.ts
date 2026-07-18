@@ -92,8 +92,12 @@ function isSafeNullableInteger(value: unknown): value is number | null {
   return value === null || (Number.isSafeInteger(value) && (value as number) >= 0)
 }
 
+const PRODUCTION_REPLICA_URL =
+  'http://100.64.34.12:3190/api/company-board-replica/v1/snapshot'
+
 function isPrivateReplicaUrl(input: unknown): input is string {
   if (typeof input !== 'string' || input.length > 2_048) return false
+  if (input === PRODUCTION_REPLICA_URL) return true
   let url: URL
   try {
     url = new URL(input)
@@ -101,32 +105,17 @@ function isPrivateReplicaUrl(input: unknown): input is string {
     return false
   }
   if (
-    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.protocol !== 'http:' ||
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
-    url.pathname !== '/v1/company-event-replica'
+    url.pathname !== '/api/company-board-replica/v1/snapshot'
   ) {
     return false
   }
   const host = url.hostname.toLowerCase()
-  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true
-  const parts = host.split('.')
-  if (parts.length !== 4) return false
-  const octets = parts.map((part) => Number(part))
-  if (
-    octets.some(
-      (part, index) =>
-        !Number.isInteger(part) ||
-        part < 0 ||
-        part > 255 ||
-        String(part) !== parts[index],
-    )
-  ) {
-    return false
-  }
-  return octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
 }
 
 function isIsolatedStandbyPath(input: unknown): input is string {

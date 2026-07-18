@@ -14,7 +14,7 @@ function input() {
     enabled: true,
     clientHostId: 'mini',
     requestId: 'host008-tick-1',
-    sourceUrl: 'http://100.64.34.12:3190/v1/company-event-replica',
+    sourceUrl: 'http://100.64.34.12:3190/api/company-board-replica/v1/snapshot',
     destinationPath: '/tmp/host008/company-event-replica-standby.json',
     nowMs: 10_000,
     intervalMs: 5_000,
@@ -86,7 +86,7 @@ describe('Company replica sync simulation planner', () => {
       requestId: 'host008-tick-1',
       clientHostId: 'mini',
       expectedSourceHostId: 'mac-studio',
-      sourceUrl: 'http://100.64.34.12:3190/v1/company-event-replica',
+      sourceUrl: 'http://100.64.34.12:3190/api/company-board-replica/v1/snapshot',
       destinationPath: '/tmp/host008/company-event-replica-standby.json',
       dueAtMs: 10_000,
       proposedAtMs: 10_000,
@@ -131,24 +131,26 @@ describe('Company replica sync simulation planner', () => {
   })
 
   it.each([
-    'http://127.0.0.1:3190/v1/company-event-replica',
-    'http://localhost:3190/v1/company-event-replica',
-    'http://[::1]:3190/v1/company-event-replica',
-    'https://100.127.255.255/v1/company-event-replica',
-  ])('accepts only approved loopback or Tailnet endpoint %s', (sourceUrl) => {
+    'http://127.0.0.1:3190/api/company-board-replica/v1/snapshot',
+    'http://localhost:3190/api/company-board-replica/v1/snapshot',
+    'http://[::1]:3190/api/company-board-replica/v1/snapshot',
+    'http://100.64.34.12:3190/api/company-board-replica/v1/snapshot',
+  ])('accepts only loopback fixtures or the pinned production endpoint %s', (sourceUrl) => {
     const value = input()
     value.sourceUrl = sourceUrl
     expect(planCompanyReplicaSyncSimulation(value).state).toBe('proposed')
   })
 
   it.each([
-    'http://0.0.0.0:3190/v1/company-event-replica',
-    'http://192.168.1.2:3190/v1/company-event-replica',
-    'http://100.128.0.1:3190/v1/company-event-replica',
-    'http://example.com/v1/company-event-replica',
-    'ftp://100.64.1.1/v1/company-event-replica',
-    'http://user:secret@100.64.1.1/v1/company-event-replica',
-    'http://100.64.1.1/v1/company-event-replica?token=secret',
+    'http://0.0.0.0:3190/api/company-board-replica/v1/snapshot',
+    'http://192.168.1.2:3190/api/company-board-replica/v1/snapshot',
+    'http://100.128.0.1:3190/api/company-board-replica/v1/snapshot',
+    'https://100.64.34.12:3190/api/company-board-replica/v1/snapshot',
+    'https://wrong-host.tail1deb81.ts.net:3190/api/company-board-replica/v1/snapshot',
+    'http://example.com/api/company-board-replica/v1/snapshot',
+    'ftp://100.64.1.1/api/company-board-replica/v1/snapshot',
+    'http://user:secret@100.64.1.1/api/company-board-replica/v1/snapshot',
+    'http://100.64.1.1/api/company-board-replica/v1/snapshot?token=secret',
     'http://100.64.1.1/health',
   ])('rejects unsafe endpoint %s', (sourceUrl) => {
     const value = input()

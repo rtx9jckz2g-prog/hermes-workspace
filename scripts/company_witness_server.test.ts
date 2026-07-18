@@ -249,9 +249,18 @@ describe('private Company witness server', () => {
     expect(response.headers.get('x-company-replica-request-id')).toBe(
       'server-pull-3',
     )
-    expect(
-      validateCompanyReplicaTransportSnapshot(await response.json()),
-    ).toMatchObject({
+    const body = (await response.json()) as {
+      schemaVersion: number
+      kind: string
+      requestId: string
+      snapshot: unknown
+    }
+    expect(body).toMatchObject({
+      schemaVersion: 1,
+      kind: 'company-event-replica-response',
+      requestId: 'server-pull-3',
+    })
+    expect(validateCompanyReplicaTransportSnapshot(body.snapshot)).toMatchObject({
       sourceLease: { hostId: 'mini', epoch: 1 },
       events: [],
       sequenceState: { lastSequence: 0, sourceIntents: {} },

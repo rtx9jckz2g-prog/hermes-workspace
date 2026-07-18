@@ -33,7 +33,9 @@ import type { CompanyHostControlStore } from './company-host-control-store'
 
 const CHECKSUM = /^[a-f0-9]{64}$/
 const MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024
+const MAX_RESPONSE_BYTES = MAX_SNAPSHOT_BYTES + 512
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
+const RESPONSE_KEYS = ['kind', 'requestId', 'schemaVersion', 'snapshot']
 const SNAPSHOT_KEYS = [
   'checksum',
   'events',
@@ -72,10 +74,18 @@ export type CompanyReplicaTransportSnapshot = {
   checksum: string
 }
 
+export type CompanyReplicaSnapshotResponseV1 = {
+  schemaVersion: 1
+  kind: 'company-event-replica-response'
+  requestId: string
+  snapshot: CompanyReplicaTransportSnapshot
+}
+
 export type CompanyReplicaTransportFileOps = {
   writeFile: typeof writeFileSync
   chmod: typeof chmodSync
   fsyncFile: (path: string) => void
+  fsyncDirectory: (path: string) => void
   rename: typeof renameSync
 }
 
@@ -83,6 +93,14 @@ const DEFAULT_FILE_OPS: CompanyReplicaTransportFileOps = {
   writeFile: writeFileSync,
   chmod: chmodSync,
   fsyncFile: (path) => {
+    const descriptor = openSync(path, 'r')
+    try {
+      fsyncSync(descriptor)
+    } finally {
+      closeSync(descriptor)
+    }
+  },
+  fsyncDirectory: (path) => {
     const descriptor = openSync(path, 'r')
     try {
       fsyncSync(descriptor)
@@ -396,10 +414,12 @@ export function persistCompanyReplicaTransportSnapshot(
     fileOps.chmod(temporary, 0o600)
     fileOps.fsyncFile(temporary)
     fileOps.rename(temporary, path)
+    fileOps.fsyncDirectory(dirname(path))
     return structuredClone(incoming)
   } finally {
     rmSync(temporary, { force: true })
     rmSync(lockPath, { recursive: true, force: true })
+    fileOps.fsyncDirectory(dirname(path))
   }
 }
 
@@ -456,6 +476,9 @@ export type PullCompanyReplicaSnapshotInput = {
   destinationPath: string
   timeoutMs?: number
   fetchImpl?: typeof fetch
+  beforePersist?: (
+    snapshot: CompanyReplicaTransportSnapshot,
+  ) => void | Promise<void>
 }
 
 async function readBoundedReplicaResponse(
@@ -472,7 +495,7 @@ async function readBoundedReplicaResponse(
       const item = await reader.read()
       if (item.done) break
       bytes += item.value.byteLength
-      if (bytes > MAX_SNAPSHOT_BYTES) {
+      if (bytes > MAX_RESPONSE_BYTES) {
         await reader.cancel('replica response exceeds size limit')
         throw new CompanyReplicaTransportError(
           'Replica response exceeds size limit',
@@ -528,8 +551,10 @@ export async function pullCompanyReplicaTransportSnapshot(
     if (
       !Number.isFinite(contentLength) ||
       contentLength < 0 ||
-      contentLength > MAX_SNAPSHOT_BYTES ||
-      !response.headers.get('content-type')?.startsWith('application/json')
+      contentLength > MAX_RESPONSE_BYTES ||
+      !response.headers.get('content-type')?.startsWith('application/json') ||
+      response.headers.get('x-company-replica-request-id') !== input.requestId ||
+      response.headers.get('cache-control') !== 'no-store'
     ) {
       throw new CompanyReplicaTransportError(
         'Invalid replica response headers',
@@ -552,7 +577,18 @@ export async function pullCompanyReplicaTransportSnapshot(
       `Replica response is not valid JSON: ${String(error)}`,
     )
   }
-  const validated = validateCompanyReplicaTransportSnapshot(parsed)
+  if (
+    !isRecord(parsed) ||
+    !hasExactKeys(parsed, RESPONSE_KEYS) ||
+    parsed.schemaVersion !== 1 ||
+    parsed.kind !== 'company-event-replica-response' ||
+    parsed.requestId !== input.requestId
+  ) {
+    throw new CompanyReplicaTransportError(
+      'Replica response request binding is invalid',
+    )
+  }
+  const validated = validateCompanyReplicaTransportSnapshot(parsed.snapshot)
   const expectedSource =
     input.clientHostId === 'mini' ? 'mac-studio' : 'mini'
   if (validated.sourceLease.hostId !== expectedSource) {
@@ -560,6 +596,7 @@ export async function pullCompanyReplicaTransportSnapshot(
       'Replica response came from an unexpected source host',
     )
   }
+  await input.beforePersist?.(structuredClone(validated))
   return persistCompanyReplicaTransportSnapshot(
     input.destinationPath,
     validated,
@@ -567,3 +604,4 @@ export async function pullCompanyReplicaTransportSnapshot(
 }
 
 export const COMPANY_REPLICA_MAX_SNAPSHOT_BYTES = MAX_SNAPSHOT_BYTES
+export const COMPANY_REPLICA_MAX_RESPONSE_BYTES = MAX_RESPONSE_BYTES
