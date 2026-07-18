@@ -168,6 +168,25 @@ export type CompanyEventPayloadMap = {
     runId: string
     expiresAt: string
   }
+  'task.operation_reserved': {
+    operationId: string
+    requestDigest: string
+    action: 'company-task-run'
+    claimId: string
+    claimEpoch: number
+    workerId: string
+    nodeId: 'mac-studio' | 'mini'
+    runId: string
+    permitExpiresAt: string
+  }
+  'task.operation_completed': {
+    operationId: string
+    requestDigest: string
+    claimId: string
+    claimEpoch: number
+    outcome: 'succeeded' | 'failed'
+    receiptDigest: string
+  }
   'review.requested': {
     stage: 'pm' | 'mini'
     revision: number

@@ -78,6 +78,8 @@ export type WorkerEventType = Exclude<
   | 'task.dispatch_expired'
   | 'task.dispatch_released'
   | 'task.dispatch_reassigned'
+  | 'task.operation_reserved'
+  | 'task.operation_completed'
 >
 
 type WorkerIntentBase = {

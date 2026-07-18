@@ -87,6 +87,27 @@ function claimedMacIntent(
 }
 
 describe('CompanyWorkerIntentSpool', () => {
+  it('rejects authority-only operation events before worker intent signing', () => {
+    const forged = {
+      ...claimedMacIntent(),
+      eventType: 'task.operation_reserved',
+      payload: {
+        operationId: 'forged-operation-001',
+        requestDigest: 'a'.repeat(64),
+        action: 'company-task-run',
+        claimId: 'dispatch-claim-001',
+        claimEpoch: 1,
+        workerId: 'mac-pm',
+        nodeId: 'mac-studio',
+        runId: 'run-001',
+        permitExpiresAt: '2026-07-18T08:00:11.000Z',
+      },
+    } as unknown as UnsignedCompanyWorkerIntentV2
+    expect(() => signCompanyWorkerIntent(forged, MAC_KEY)).toThrow(
+      'Worker event type is not allowed for local intents',
+    )
+  })
+
   it('creates and reads a private per-installation HMAC key', () => {
     const root = mkdtempSync(join(tmpdir(), 'company-worker-key-'))
     const path = join(root, 'local-intent.key')

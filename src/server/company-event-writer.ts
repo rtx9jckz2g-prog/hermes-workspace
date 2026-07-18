@@ -24,6 +24,7 @@ import {
   InvalidCompanyDispatchProjectionError,
   projectCompanyDispatchState,
 } from './company-dispatch-projector'
+import { projectCompanyDispatchOperationState } from './company-dispatch-operation-projector'
 import {
   InvalidCompanyTaskProjectionError,
   projectCompanyTasks,
@@ -158,6 +159,7 @@ export class CompanyEventWriter {
       const targetEvents = this.candidateHistory(history, event)
       projectCompanyTasks(targetEvents)
       projectCompanyDispatchState(targetEvents)
+      projectCompanyDispatchOperationState(targetEvents)
       const targetState: CompanyEventSequenceState = {
         schemaVersion: 1,
         lastSequence: sequence,
@@ -195,9 +197,11 @@ export class CompanyEventWriter {
       }
       const candidateEvents = this.candidateHistory(history, event)
       projectCompanyDispatchState(history)
+      projectCompanyDispatchOperationState(history)
       this.assertIntentAuthority(intent, projectCompanyTasks(history))
       const tasks = projectCompanyTasks(candidateEvents)
       projectCompanyDispatchState(candidateEvents)
+      projectCompanyDispatchOperationState(candidateEvents)
       if (nextState) {
         this.commitStore.commit({
           hostId: this.hostId,
@@ -237,6 +241,7 @@ export class CompanyEventWriter {
       const rejectedIntents: Array<TIntent> = []
       let tasks = projectCompanyTasks(history)
       projectCompanyDispatchState(history)
+      projectCompanyDispatchOperationState(history)
       let stateChanged = false
 
       // Validate and project the whole batch in memory before reserving sequence
@@ -257,6 +262,7 @@ export class CompanyEventWriter {
           const candidateEvents = this.candidateHistory(history, prepared.event)
           const candidateTasks = projectCompanyTasks(candidateEvents)
           projectCompanyDispatchState(candidateEvents)
+          projectCompanyDispatchOperationState(candidateEvents)
 
           if (prepared.nextState) {
             state = prepared.nextState

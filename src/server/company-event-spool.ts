@@ -34,6 +34,8 @@ const EVENT_TYPES = new Set<CompanyEventEnvelopeV1['eventType']>([
   'task.dispatch_expired',
   'task.dispatch_released',
   'task.dispatch_reassigned',
+  'task.operation_reserved',
+  'task.operation_completed',
   'review.requested',
   'review.rejected',
   'review.approved',
@@ -100,6 +102,12 @@ function assertIdentifier(
 ): asserts value is string {
   if (typeof value !== 'string' || !IDENTIFIER.test(value)) {
     throw new InvalidCompanyEventError(`${field} is not a valid identifier`)
+  }
+}
+
+function assertSha256(value: unknown, field: string): asserts value is string {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
+    throw new InvalidCompanyEventError(`${field} must be a SHA-256 digest`)
   }
 }
 
@@ -281,6 +289,46 @@ export function assertCompanyEventPayload(
       dispatchNode(payload.nodeId, 'payload.nodeId')
       assertIdentifier(payload.runId, 'payload.runId')
       canonicalTimestamp(payload.expiresAt, 'payload.expiresAt')
+      return
+    case 'task.operation_reserved':
+      exact([
+        'operationId',
+        'requestDigest',
+        'action',
+        'claimId',
+        'claimEpoch',
+        'workerId',
+        'nodeId',
+        'runId',
+        'permitExpiresAt',
+      ])
+      assertIdentifier(payload.operationId, 'payload.operationId')
+      assertSha256(payload.requestDigest, 'payload.requestDigest')
+      if (payload.action !== 'company-task-run')
+        throw new InvalidCompanyEventError('payload.action is invalid')
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      dispatchNode(payload.nodeId, 'payload.nodeId')
+      assertIdentifier(payload.runId, 'payload.runId')
+      canonicalTimestamp(payload.permitExpiresAt, 'payload.permitExpiresAt')
+      return
+    case 'task.operation_completed':
+      exact([
+        'operationId',
+        'requestDigest',
+        'claimId',
+        'claimEpoch',
+        'outcome',
+        'receiptDigest',
+      ])
+      assertIdentifier(payload.operationId, 'payload.operationId')
+      assertSha256(payload.requestDigest, 'payload.requestDigest')
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      if (!['succeeded', 'failed'].includes(payload.outcome as string))
+        throw new InvalidCompanyEventError('payload.outcome is invalid')
+      assertSha256(payload.receiptDigest, 'payload.receiptDigest')
       return
     case 'review.requested':
     case 'review.approved':
