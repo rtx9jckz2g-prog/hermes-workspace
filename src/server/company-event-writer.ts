@@ -129,10 +129,23 @@ export class CompanyEventWriter {
   }
 
   append(draft: CompanyEventDraft, nowMs = Date.now()): CompanyEventEnvelopeV1 {
+    const event = this.appendPlanned(() => draft, nowMs)
+    if (!event) throw new CompanySequenceStoreError('Append planner returned no event')
+    return event
+  }
+
+  appendPlanned(
+    planner: (
+      history: ReadonlyArray<CompanyEventEnvelopeV1>,
+    ) => CompanyEventDraft | null,
+    nowMs = Date.now(),
+  ): CompanyEventEnvelopeV1 | null {
     return this.withWriterAuthority(nowMs, () => {
       const history = readAllCompanyEvents(this.workspaceStateDir)
       const state = readWriterSequenceState(this.paths.sequenceState)
       assertCompanyWriterStateMatchesHistory(history, state)
+      const draft = planner(structuredClone(history))
+      if (draft === null) return null
       if (this.hostEpoch < state.lastHostEpoch) {
         throw new CompanySequenceStoreError(
           'Host epoch is older than the authoritative sequence state',
