@@ -175,6 +175,27 @@ describe('CompanyWorkerIntentSpool', () => {
     expect(() => spool.enqueue(impersonated)).toThrow('checksum mismatch')
   })
 
+  it('rejects dispatch-authority events from worker intent producers', () => {
+    expect(() =>
+      signCompanyWorkerIntent(
+        {
+          ...transitionIntent(),
+          eventType: 'task.dispatch_claimed',
+          payload: {
+            requestId: 'dispatch-request-forged',
+            claimId: 'dispatch-claim-forged',
+            claimEpoch: 1,
+            workerId: 'builder-mini',
+            nodeId: 'mini',
+            runId: 'run-reviewer-001',
+            expiresAt: '2026-07-12T02:17:30.000Z',
+          },
+        } as unknown as UnsignedCompanyWorkerIntentV1,
+        TEST_KEY,
+      ),
+    ).toThrow('Worker event type is not allowed')
+  })
+
   it('rejects task.created without a taskId before signing', () => {
     expect(() =>
       signCompanyWorkerIntent(

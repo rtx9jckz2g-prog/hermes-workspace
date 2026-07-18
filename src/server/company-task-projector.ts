@@ -4,6 +4,9 @@ import {
   assertCompanyTaskStatusTransition,
   transitionCompanyTask,
 } from '../lib/company-board-state'
+import {
+  loadBundledPmOnboardingCertifications,
+} from './company-pm-onboarding-certification-evidence'
 import type {
   CompanyEventEnvelopeV1,
   CompanyTask,
@@ -198,6 +201,43 @@ export function projectCompanyTasks(
         const task = requireTask(tasks, event)
         const next = event.payload.stage === 'pm' ? 'mini_review' : 'approved'
         tasks.set(task.id, applyReviewTransition(task, next, event))
+        break
+      }
+      case 'task.dispatch_reassigned': {
+        const task = requireTask(tasks, event)
+        const worker = DEFAULT_COMPANY_WORKERS.find(
+          (candidate) => candidate.id === event.payload.workerId,
+        )
+        const certifiedAt =
+          loadBundledPmOnboardingCertifications().get(event.payload.workerId) ??
+          worker?.onboardingCertifiedAt ??
+          null
+        if (
+          event.actorId !== 'mini' ||
+          event.teamId !== 'mini' ||
+          event.nodeId !== 'mini' ||
+          !worker ||
+          worker.executionNodeId !== event.payload.nodeId ||
+          certifiedAt === null ||
+          ![
+            'queued',
+            'claimed',
+            'planning',
+            'working',
+            'blocked',
+            'rework',
+          ].includes(task.status)
+        ) {
+          throw new InvalidCompanyTaskProjectionError(
+            'Dispatch reassignment is not authorized for task or worker',
+          )
+        }
+        tasks.set(task.id, {
+          ...task,
+          assignedWorkerId: worker.id,
+          executionNodeId: event.payload.nodeId,
+          updatedAt: event.occurredAt,
+        })
         break
       }
       case 'handoff.created': {

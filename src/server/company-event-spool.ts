@@ -29,6 +29,11 @@ const EVENT_TYPES = new Set<CompanyEventEnvelopeV1['eventType']>([
   'task.created',
   'task.assigned',
   'task.transitioned',
+  'task.dispatch_claimed',
+  'task.dispatch_renewed',
+  'task.dispatch_expired',
+  'task.dispatch_released',
+  'task.dispatch_reassigned',
   'review.requested',
   'review.rejected',
   'review.approved',
@@ -153,6 +158,20 @@ export function assertCompanyEventPayload(
     if (typeof value !== 'string' || !TEAM_IDS.has(value))
       throw new InvalidCompanyEventError(`${field} must be a known node`)
   }
+  const dispatchNode = (value: unknown, field: string) => {
+    if (value !== 'mac-studio' && value !== 'mini')
+      throw new InvalidCompanyEventError(`${field} must be a dispatch node`)
+  }
+  const positiveInteger = (value: unknown, field: string) => {
+    integer(value, field)
+    if ((value as number) < 1)
+      throw new InvalidCompanyEventError(`${field} must be positive`)
+  }
+  const canonicalTimestamp = (value: unknown, field: string) => {
+    assertIsoTimestamp(value, field)
+    if (new Date(Date.parse(value as string)).toISOString() !== value)
+      throw new InvalidCompanyEventError(`${field} must be canonical UTC ISO`)
+  }
 
   switch (eventType) {
     case 'worker.registered':
@@ -199,6 +218,69 @@ export function assertCompanyEventPayload(
       integer(payload.revision, 'payload.revision')
       if (payload.reason !== null)
         assertShortString(payload.reason, 'payload.reason', 500)
+      return
+    case 'task.dispatch_claimed':
+      exact([
+        'requestId',
+        'claimId',
+        'claimEpoch',
+        'workerId',
+        'nodeId',
+        'runId',
+        'expiresAt',
+      ])
+      assertIdentifier(payload.requestId, 'payload.requestId')
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      dispatchNode(payload.nodeId, 'payload.nodeId')
+      assertIdentifier(payload.runId, 'payload.runId')
+      canonicalTimestamp(payload.expiresAt, 'payload.expiresAt')
+      return
+    case 'task.dispatch_renewed':
+      exact(['claimId', 'claimEpoch', 'expiresAt'])
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      canonicalTimestamp(payload.expiresAt, 'payload.expiresAt')
+      return
+    case 'task.dispatch_expired':
+      exact(['claimId', 'claimEpoch', 'expiredAt'])
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      canonicalTimestamp(payload.expiredAt, 'payload.expiredAt')
+      return
+    case 'task.dispatch_released':
+      exact(['claimId', 'claimEpoch', 'reason'])
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      if (
+        !['completed', 'blocked', 'cancelled', 'operator'].includes(
+          payload.reason as string,
+        )
+      )
+        throw new InvalidCompanyEventError('payload.reason is invalid')
+      return
+    case 'task.dispatch_reassigned':
+      exact([
+        'priorClaimId',
+        'priorClaimEpoch',
+        'requestId',
+        'claimId',
+        'claimEpoch',
+        'workerId',
+        'nodeId',
+        'runId',
+        'expiresAt',
+      ])
+      assertIdentifier(payload.priorClaimId, 'payload.priorClaimId')
+      positiveInteger(payload.priorClaimEpoch, 'payload.priorClaimEpoch')
+      assertIdentifier(payload.requestId, 'payload.requestId')
+      assertIdentifier(payload.claimId, 'payload.claimId')
+      positiveInteger(payload.claimEpoch, 'payload.claimEpoch')
+      assertIdentifier(payload.workerId, 'payload.workerId')
+      dispatchNode(payload.nodeId, 'payload.nodeId')
+      assertIdentifier(payload.runId, 'payload.runId')
+      canonicalTimestamp(payload.expiresAt, 'payload.expiresAt')
       return
     case 'review.requested':
     case 'review.approved':

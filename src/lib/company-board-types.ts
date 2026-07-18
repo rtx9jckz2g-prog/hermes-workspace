@@ -133,6 +133,41 @@ export type CompanyEventPayloadMap = {
     revision: number
     reason: string | null
   }
+  'task.dispatch_claimed': {
+    requestId: string
+    claimId: string
+    claimEpoch: number
+    workerId: string
+    nodeId: 'mac-studio' | 'mini'
+    runId: string
+    expiresAt: string
+  }
+  'task.dispatch_renewed': {
+    claimId: string
+    claimEpoch: number
+    expiresAt: string
+  }
+  'task.dispatch_expired': {
+    claimId: string
+    claimEpoch: number
+    expiredAt: string
+  }
+  'task.dispatch_released': {
+    claimId: string
+    claimEpoch: number
+    reason: 'completed' | 'blocked' | 'cancelled' | 'operator'
+  }
+  'task.dispatch_reassigned': {
+    priorClaimId: string
+    priorClaimEpoch: number
+    requestId: string
+    claimId: string
+    claimEpoch: number
+    workerId: string
+    nodeId: 'mac-studio' | 'mini'
+    runId: string
+    expiresAt: string
+  }
   'review.requested': {
     stage: 'pm' | 'mini'
     revision: number

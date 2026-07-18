@@ -71,7 +71,13 @@ const WORKER_EVENT_TYPES = new Set<WorkerEventType>([
 
 export type WorkerEventType = Exclude<
   CompanyEventType,
-  'worker.registered' | 'host.changed'
+  | 'worker.registered'
+  | 'host.changed'
+  | 'task.dispatch_claimed'
+  | 'task.dispatch_renewed'
+  | 'task.dispatch_expired'
+  | 'task.dispatch_released'
+  | 'task.dispatch_reassigned'
 >
 
 type WorkerIntentBase = {

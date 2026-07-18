@@ -17,6 +17,10 @@ import {
   validateCompanyEvent,
 } from './company-event-spool'
 import {
+  InvalidCompanyDispatchProjectionError,
+  projectCompanyDispatchState,
+} from './company-dispatch-projector'
+import {
   InvalidCompanyTaskProjectionError,
   projectCompanyTasks,
 } from './company-task-projector'
@@ -136,6 +140,7 @@ export class CompanyEventWriter {
       )
       const targetEvents = this.candidateHistory(history, event)
       projectCompanyTasks(targetEvents)
+      projectCompanyDispatchState(targetEvents)
       const targetState: CompanyEventSequenceState = {
         schemaVersion: 1,
         lastSequence: sequence,
@@ -169,8 +174,10 @@ export class CompanyEventWriter {
       assertCompanyWriterStateMatchesHistory(history, state)
       const { event, nextState } = this.prepareIntent(intent, state, nowMs)
       const candidateEvents = this.candidateHistory(history, event)
+      projectCompanyDispatchState(history)
       this.assertIntentAuthority(intent, projectCompanyTasks(history))
       const tasks = projectCompanyTasks(candidateEvents)
+      projectCompanyDispatchState(candidateEvents)
       if (nextState) {
         this.commitStore.commit({
           hostId: this.hostId,
@@ -209,6 +216,7 @@ export class CompanyEventWriter {
       const acceptedIntents: Array<CompanyWorkerIntentV1> = []
       const rejectedIntents: Array<CompanyWorkerIntentV1> = []
       let tasks = projectCompanyTasks(history)
+      projectCompanyDispatchState(history)
       let stateChanged = false
 
       // Validate and project the whole batch in memory before reserving sequence
@@ -225,6 +233,7 @@ export class CompanyEventWriter {
           this.assertIntentAuthority(intent, tasks)
           const candidateEvents = this.candidateHistory(history, prepared.event)
           const candidateTasks = projectCompanyTasks(candidateEvents)
+          projectCompanyDispatchState(candidateEvents)
 
           if (prepared.nextState) {
             state = prepared.nextState
@@ -237,6 +246,7 @@ export class CompanyEventWriter {
         } catch (error) {
           if (
             error instanceof InvalidCompanyTaskProjectionError ||
+            error instanceof InvalidCompanyDispatchProjectionError ||
             error instanceof InvalidCompanyWorkerIntentAuthorityError ||
             error instanceof CompanyWorkerIntentConflictError
           ) {
@@ -409,6 +419,9 @@ export class CompanyEventWriter {
             this.hostEpoch,
           )
           if (recovered) {
+            const recoveredHistory = readAllCompanyEvents(this.workspaceStateDir)
+            projectCompanyTasks(recoveredHistory)
+            projectCompanyDispatchState(recoveredHistory)
             for (const event of recovered.committedEvents) this.project(event)
             this.commitStore.complete()
           }
