@@ -159,6 +159,25 @@ describe('Company dispatch takeover controller', () => {
     expect(planCompanyDispatchController(offline, NOW)).toMatchObject({
       reason: 'assign-fallback-worker',
     })
+
+    const spoofedNode = taskHistory(true)
+    spoofedNode[2] = event(3, {
+      eventType: 'worker.heartbeat',
+      actorId: 'mac-pm',
+      teamId: 'mini',
+      nodeId: 'mini',
+      taskId: null,
+      runId: null,
+      occurredAt: '2026-07-18T08:59:59.000Z',
+      payload: {
+        workerId: 'mac-pm',
+        status: 'working',
+        lastSeen: '2026-07-18T08:59:59.000Z',
+      },
+    })
+    expect(planCompanyDispatchController(spoofedNode, NOW)).toMatchObject({
+      reason: 'assign-fallback-worker',
+    })
   })
 
   it('waits for Mac claim expiry, then atomically fences it to Mini', () => {
@@ -232,6 +251,18 @@ describe('Company dispatch takeover controller', () => {
         claimTtlMs: 60_001,
       }),
     ).toThrow('policy is invalid')
+    for (const invalidTime of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      8_640_000_000_000_001,
+      8_640_000_000_000_000 -
+        DEFAULT_COMPANY_DISPATCH_CONTROLLER_POLICY.claimTtlMs +
+        1,
+    ]) {
+      expect(() =>
+        planCompanyDispatchController(history, invalidTime),
+      ).toThrow('Controller time is outside the supported Date range')
+    }
   })
 
   it('runs manually under Mini writer authority without enabling a service', () => {

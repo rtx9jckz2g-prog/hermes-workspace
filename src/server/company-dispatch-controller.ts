@@ -17,6 +17,8 @@ const MIN_HEARTBEAT_FRESH_MS = 5_000
 const MAX_HEARTBEAT_FRESH_MS = 120_000
 const MIN_CLAIM_TTL_MS = 15_000
 const MAX_CLAIM_TTL_MS = 60_000
+const MIN_CONTROLLER_TIME_MS = 0
+const MAX_JAVASCRIPT_DATE_MS = 8_640_000_000_000_000
 const DISPATCHABLE = new Set<CompanyTaskStatus>([
   'queued',
   'claimed',
@@ -132,14 +134,21 @@ function assertEligibleWorker(workerId: string, nodeId: string): void {
 function latestPreferredHeartbeat(
   events: ReadonlyArray<CompanyEventEnvelopeV1>,
   workerId: string,
+  nodeId: string,
 ): CompanyEventEnvelopeV1 | null {
+  const worker = DEFAULT_COMPANY_WORKERS.find(
+    (candidate) => candidate.id === workerId,
+  )
+  if (!worker) return null
   return [...events]
     .reverse()
     .find(
       (event) =>
         event.eventType === 'worker.heartbeat' &&
         event.actorId === workerId &&
-        event.payload.workerId === workerId,
+        event.payload.workerId === workerId &&
+        event.teamId === worker.teamId &&
+        event.nodeId === nodeId,
     ) ?? null
 }
 
@@ -148,7 +157,11 @@ function preferredHealthy(
   nowMs: number,
   policy: CompanyDispatchControllerPolicyV1,
 ): boolean {
-  const heartbeat = latestPreferredHeartbeat(events, policy.preferredWorkerId)
+  const heartbeat = latestPreferredHeartbeat(
+    events,
+    policy.preferredWorkerId,
+    policy.preferredNodeId,
+  )
   if (
     !heartbeat ||
     heartbeat.eventType !== 'worker.heartbeat' ||
@@ -189,9 +202,15 @@ export function planCompanyDispatchController(
   requestedPolicy: CompanyDispatchControllerPolicyV1 =
     DEFAULT_COMPANY_DISPATCH_CONTROLLER_POLICY,
 ): CompanyDispatchControllerPlan {
-  if (!Number.isFinite(nowMs)) throw new Error('Controller time is invalid')
-  const occurredAt = new Date(nowMs).toISOString()
   const policy = validatePolicy(requestedPolicy)
+  if (
+    !Number.isSafeInteger(nowMs) ||
+    nowMs < MIN_CONTROLLER_TIME_MS ||
+    nowMs > MAX_JAVASCRIPT_DATE_MS - policy.claimTtlMs
+  ) {
+    throw new Error('Controller time is outside the supported Date range')
+  }
+  const occurredAt = new Date(nowMs).toISOString()
   assertEligibleWorker(policy.preferredWorkerId, policy.preferredNodeId)
   assertEligibleWorker(policy.fallbackWorkerId, policy.fallbackNodeId)
   const events = structuredClone(input) as Array<CompanyEventEnvelopeV1>
