@@ -12,6 +12,10 @@ import { projectCompanyDispatchState } from './company-dispatch-projector'
 import { CompanyEventWriter } from './company-event-writer'
 import { signCompanyEvent } from './company-event-spool'
 import { CompanyHostControlStore } from './company-host-control-store'
+import {
+  CompanyWorkerIntentSpool,
+  signCompanyWorkerIntent,
+} from './company-worker-event-intent'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { readAllCompanyEvents } from './company-board-store'
 import { projectCompanyTasks } from './company-task-projector'
@@ -20,8 +24,10 @@ import type {
   UnsignedCompanyEventV1,
 } from '../lib/company-board-types'
 import type { CompanyEventDraft } from './company-event-writer'
+import type { CompanyWorkerIntent } from './company-worker-event-intent'
 
 const NOW = Date.parse('2026-07-18T09:00:00.000Z')
+const REHEARSAL_MAC_KEY = Buffer.alloc(32, 41)
 
 function event(sequence: number, draft: CompanyEventDraft): CompanyEventEnvelopeV1 {
   return signCompanyEvent({
@@ -263,6 +269,172 @@ describe('Company dispatch takeover controller', () => {
         planCompanyDispatchController(history, invalidTime),
       ).toThrow('Controller time is outside the supported Date range')
     }
+  })
+
+  it('rehearses isolated Mac Studio to Mini to Mac fencing and controlled failback', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dispatch-controller-drill-'))
+    const paths = getCompanyBoardPaths(root)
+    const hostStore = new CompanyHostControlStore(paths.hostControl)
+    hostStore.claim('mini', NOW, 60_000)
+    const writer = new CompanyEventWriter(root, hostStore, 'mini', 1)
+    for (const item of taskHistory(true)) {
+      writer.append(
+        {
+          eventType: item.eventType,
+          actorId: item.actorId,
+          teamId: item.teamId,
+          nodeId: item.nodeId,
+          taskId: item.taskId,
+          runId: item.runId,
+          occurredAt: item.occurredAt,
+          payload: item.payload,
+        } as CompanyEventDraft,
+        NOW,
+      )
+    }
+    const policy = {
+      ...DEFAULT_COMPANY_DISPATCH_CONTROLLER_POLICY,
+      claimTtlMs: 15_000,
+    }
+
+    const macClaimed = runCompanyDispatchControllerOnce({
+      writer,
+      nowMs: NOW + 1_000,
+      policy,
+    })
+    expect(macClaimed.event).toMatchObject({
+      eventType: 'task.dispatch_claimed',
+      payload: { claimEpoch: 1, nodeId: 'mac-studio' },
+    })
+    if (
+      !macClaimed.event ||
+      macClaimed.event.eventType !== 'task.dispatch_claimed'
+    ) {
+      throw new Error('Mac claim missing from rehearsal')
+    }
+
+    const miniTakeover = runCompanyDispatchControllerOnce({
+      writer,
+      nowMs: NOW + 16_000,
+      policy,
+    })
+    expect(miniTakeover.event).toMatchObject({
+      eventType: 'task.dispatch_reassigned',
+      payload: {
+        priorClaimEpoch: 1,
+        claimEpoch: 2,
+        nodeId: 'mini',
+      },
+    })
+    if (
+      !miniTakeover.event ||
+      miniTakeover.event.eventType !== 'task.dispatch_reassigned'
+    ) {
+      throw new Error('Mini takeover missing from rehearsal')
+    }
+
+    const historyBeforeStaleIntent = readAllCompanyEvents(root)
+    const staleMacIntent = signCompanyWorkerIntent(
+      {
+        schemaVersion: 2,
+        intentId: 'rehearsal-stale-mac-intent-001',
+        companyId: 'minisoft-ai',
+        workerId: 'mac-pm',
+        actorId: 'mac-pm',
+        teamId: 'mac-studio',
+        nodeId: 'mac-studio',
+        taskId: 'TASK-001',
+        runId: macClaimed.event.payload.runId,
+        occurredAt: new Date(NOW + 17_000).toISOString(),
+        dispatch: {
+          claimId: macClaimed.event.payload.claimId,
+          claimEpoch: 1,
+        },
+        eventType: 'task.transitioned',
+        payload: {
+          from: 'queued',
+          to: 'claimed',
+          revision: 0,
+          reason: 'stale Mac must be fenced after Mini takeover',
+        },
+      },
+      REHEARSAL_MAC_KEY,
+    )
+    const intentSpool = new CompanyWorkerIntentSpool<CompanyWorkerIntent>(
+      join(root, 'rehearsal-worker-intents'),
+      () => REHEARSAL_MAC_KEY,
+    )
+    expect(() =>
+      writer.ingestWorkerIntent(
+        staleMacIntent,
+        intentSpool,
+        NOW + 17_000,
+      ),
+    ).toThrow('Dispatch claim was superseded')
+    expect(readAllCompanyEvents(root)).toEqual(historyBeforeStaleIntent)
+
+    writer.append(
+      {
+        eventType: 'worker.heartbeat',
+        actorId: 'mac-pm',
+        teamId: 'mac-studio',
+        nodeId: 'mac-studio',
+        taskId: null,
+        runId: null,
+        occurredAt: new Date(NOW + 30_000).toISOString(),
+        payload: {
+          workerId: 'mac-pm',
+          status: 'ready',
+          lastSeen: new Date(NOW + 30_000).toISOString(),
+        },
+      },
+      NOW + 30_000,
+    )
+    const controlledFailback = writer.append(
+      {
+        eventType: 'task.dispatch_reassigned',
+        actorId: 'mini',
+        teamId: 'mini',
+        nodeId: 'mini',
+        taskId: 'TASK-001',
+        runId: 'rehearsal-run-mac-epoch-3',
+        occurredAt: new Date(NOW + 31_000).toISOString(),
+        payload: {
+          priorClaimId: miniTakeover.event.payload.claimId,
+          priorClaimEpoch: 2,
+          requestId: 'rehearsal-request-mac-epoch-3',
+          claimId: 'rehearsal-claim-mac-epoch-3',
+          claimEpoch: 3,
+          workerId: 'mac-pm',
+          nodeId: 'mac-studio',
+          runId: 'rehearsal-run-mac-epoch-3',
+          expiresAt: new Date(NOW + 46_000).toISOString(),
+        },
+      },
+      NOW + 31_000,
+    )
+    expect(controlledFailback).toMatchObject({
+      eventType: 'task.dispatch_reassigned',
+      payload: { priorClaimEpoch: 2, claimEpoch: 3, nodeId: 'mac-studio' },
+    })
+    expect(
+      runCompanyDispatchControllerOnce({
+        writer,
+        nowMs: NOW + 32_000,
+        policy,
+      }),
+    ).toMatchObject({
+      applied: false,
+      reason: 'active-preferred-claim',
+      automaticSchedulerEnabled: false,
+      remoteExecutionStarted: false,
+      serviceInstalled: false,
+    })
+    expect(projectCompanyDispatchState(readAllCompanyEvents(root)).claims).toMatchObject([
+      { claimEpoch: 1, status: 'expired', nodeId: 'mac-studio' },
+      { claimEpoch: 2, status: 'expired', nodeId: 'mini' },
+      { claimEpoch: 3, status: 'active', nodeId: 'mac-studio' },
+    ])
   })
 
   it('runs manually under Mini writer authority without enabling a service', () => {
