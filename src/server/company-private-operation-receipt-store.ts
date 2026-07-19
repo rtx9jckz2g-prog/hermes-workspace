@@ -39,25 +39,33 @@ export type CompanyPrivateOperationExecutionClaimV1 = {
   schemaVersion: 1
   operationId: string
   requestDigest: string
+  requestAction: 'company-task-run'
+  workSpecDigest: string
   taskId: string
   runId: string
   workerId: string
   nodeId: string
   claimId: string
   claimEpoch: number
+  permitIssuedAt: string
+  permitExpiresAt: string
+  permitSignature: string
 }
 
 export type CompanyPrivateOperationClaimResult =
   | { status: 'acquired'; claim: CompanyPrivateOperationExecutionClaimV1 }
-  | { status: 'busy' }
+  | { status: 'reconciliation-required' }
   | { status: 'completed'; receipt: CompanySandboxExecutionReceiptV1 }
 
 export type CompanyPrivateOperationReceiptStoreOptions = {
   faultAfterReceiptTempFsync?: () => void
+  faultBeforeFinishPersistence?: () => void
 }
 
-function assertNoMacAcl(path: string): void {
+function assertSafeMacAcl(path: string, allowStandardAncestorDeny = false): void {
   if (process.platform !== 'darwin') return
+  // The same-UID owner is the trusted administrative boundary. Ancestors may
+  // carry only macOS's standard deny-delete entry; every other ACL is rejected.
   let output: string
   try {
     output = execFileSync('/bin/ls', ['-ldeb', path], {
@@ -73,12 +81,19 @@ function assertNoMacAcl(path: string): void {
   }
   const lines = output.trimEnd().split('\n')
   const permissionToken = lines[0]?.trimStart().split(/\s+/, 1)[0] ?? ''
+  const aclEntries = lines.slice(1).filter((line) => /^\s*\d+:/.test(line))
+  const onlyStandardAncestorDeny =
+    allowStandardAncestorDeny &&
+    aclEntries.length > 0 &&
+    aclEntries.every((line) =>
+      /^\s*\d+:\s+(?:group:everyone|ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C) deny delete(?: inherited)?\s*$/.test(line),
+    )
   if (
-    permissionToken.endsWith('+') ||
-    lines.slice(1).some((line) => /^\s*\d+:/.test(line))
+    (permissionToken.endsWith('+') || aclEntries.length > 0) &&
+    !onlyStandardAncestorDeny
   ) {
     throw new CompanyPrivateOperationReceiptStoreError(
-      'Operation receipt paths must not carry macOS ACL entries',
+      'Operation receipt paths must not carry unsafe macOS ACL entries',
     )
   }
 }
@@ -100,7 +115,7 @@ function assertTrustedPathComponents(path: string): void {
         'Operation receipt path components must be trusted directories',
       )
     }
-    assertNoMacAcl(current)
+    assertSafeMacAcl(current, current !== path)
   }
 }
 
@@ -116,7 +131,7 @@ function assertPrivateDirectory(path: string): void {
       'Operation receipt directory must be a private real directory',
     )
   }
-  assertNoMacAcl(path)
+  assertSafeMacAcl(path, true)
 }
 
 function ensurePrivateDirectory(path: string): void {
@@ -138,6 +153,19 @@ function fsyncDirectory(path: string): void {
   } finally {
     closeSync(descriptor)
   }
+}
+
+function clearReconciliation(claimDirectory: string): void {
+  const path = join(claimDirectory, 'reconciliation.json')
+  if (existsSync(path)) { unlinkSync(path); fsyncDirectory(claimDirectory) }
+}
+
+function persistBoundedJson(path: string, value: unknown, maximumBytes = MAX_CLAIM_BYTES): void {
+  const bytes = Buffer.from(`${JSON.stringify(value)}\n`, 'utf8')
+  if (bytes.length > maximumBytes) throw new CompanyPrivateOperationReceiptStoreError('Operation journal exceeds bounded size')
+  const temporary = `${path}.${randomUUID()}.tmp`; let descriptor = -1
+  try { descriptor = openSync(temporary, 'wx', 0o600); writeFileSync(descriptor, bytes); fsyncSync(descriptor) } finally { if (descriptor >= 0) closeSync(descriptor) }
+  renameSync(temporary, path); fsyncDirectory(resolve(path, '..'))
 }
 
 function validateOperationId(operationId: string): void {
@@ -177,6 +205,9 @@ function executionClaim(
   if (
     values.some((value) => !IDENTIFIER.test(value)) ||
     !SHA256.test(permit.requestDigest) ||
+    !SHA256.test(permit.signature) ||
+    typeof permit.issuedAt !== 'string' ||
+    typeof permit.expiresAt !== 'string' ||
     !Number.isSafeInteger(permit.claimEpoch) ||
     permit.claimEpoch < 1 ||
     permit.operationId !== request.operationId ||
@@ -191,13 +222,36 @@ function executionClaim(
     schemaVersion: 1,
     operationId: request.operationId,
     requestDigest: permit.requestDigest,
+    requestAction: request.action,
+    workSpecDigest: request.workSpecDigest,
     taskId: request.taskId,
     runId: permit.runId,
     workerId: permit.workerId,
     nodeId: permit.nodeId,
     claimId: permit.claimId,
     claimEpoch: permit.claimEpoch,
+    permitIssuedAt: permit.issuedAt,
+    permitExpiresAt: permit.expiresAt,
+    permitSignature: permit.signature,
   }
+}
+
+function sameClaim(left: CompanyPrivateOperationExecutionClaimV1, right: CompanyPrivateOperationExecutionClaimV1): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+function readClaimFile(claimDirectory: string): CompanyPrivateOperationExecutionClaimV1 {
+  const path = join(claimDirectory, 'claim.json')
+  const stat = lstatSync(path)
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size < 2 || stat.size > MAX_CLAIM_BYTES || (stat.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) throw new CompanyPrivateOperationReceiptStoreError('Operation execution claim integrity is invalid')
+  assertSafeMacAcl(path)
+  let value: unknown
+  try { value = JSON.parse(readFileSync(path, 'utf8')) } catch { throw new CompanyPrivateOperationReceiptStoreError('Operation execution claim is malformed') }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CompanyPrivateOperationReceiptStoreError('Operation execution claim is invalid')
+  const record = value as Record<string, unknown>
+  const expectedKeys = ['schemaVersion','operationId','requestDigest','requestAction','workSpecDigest','taskId','runId','workerId','nodeId','claimId','claimEpoch','permitIssuedAt','permitExpiresAt','permitSignature'].sort()
+  if (Object.keys(record).sort().join(',') !== expectedKeys.join(',') || record.schemaVersion !== 1) throw new CompanyPrivateOperationReceiptStoreError('Operation execution claim is invalid')
+  return record as unknown as CompanyPrivateOperationExecutionClaimV1
 }
 
 export class CompanyPrivateOperationReceiptStore {
@@ -255,7 +309,7 @@ export class CompanyPrivateOperationReceiptStore {
         'Operation receipt file integrity is invalid',
       )
     }
-    assertNoMacAcl(path)
+    assertSafeMacAcl(path)
     let raw: unknown
     try {
       raw = JSON.parse(readFileSync(path, 'utf8')) as unknown
@@ -273,10 +327,15 @@ export class CompanyPrivateOperationReceiptStore {
   ): CompanyPrivateOperationClaimResult {
     const claim = executionClaim(request, permit)
     assertPrivateDirectory(this.directory)
+    const claimDirectory = join(this.directory, `${claim.operationId}.executing`)
+    if (existsSync(claimDirectory)) {
+      assertPrivateDirectory(claimDirectory)
+      const persisted = readClaimFile(claimDirectory)
+      if (!sameClaim(persisted, claim)) throw new CompanyPrivateOperationReceiptConflictError('Operation execution claim conflicts with incoming request or permit')
+    }
+    if (existsSync(join(claimDirectory, 'reconciliation.json'))) return { status: 'reconciliation-required' }
     const completed = this.read(claim.operationId)
     if (completed !== null) return { status: 'completed', receipt: completed }
-
-    const claimDirectory = join(this.directory, `${claim.operationId}.executing`)
     try {
       mkdirSync(claimDirectory, { mode: 0o700 })
       assertPrivateDirectory(claimDirectory)
@@ -284,10 +343,13 @@ export class CompanyPrivateOperationReceiptStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
         assertPrivateDirectory(claimDirectory)
+        const persisted = readClaimFile(claimDirectory)
+        if (!sameClaim(persisted, claim)) throw new CompanyPrivateOperationReceiptConflictError('Operation execution claim conflicts with incoming request or permit')
         const raced = this.read(claim.operationId)
-        return raced === null
-          ? { status: 'busy' }
-          : { status: 'completed', receipt: raced }
+        if (raced !== null) return { status: 'completed', receipt: raced }
+        const reconciliationPath = join(claimDirectory, 'reconciliation.json')
+        if (!existsSync(reconciliationPath)) persistBoundedJson(reconciliationPath, { schemaVersion: 1, operationId: claim.operationId, outcome: 'uncertain', disposition: 'operator-reconciliation-required', observedAt: new Date().toISOString() })
+        return { status: 'reconciliation-required' }
       }
       throw new CompanyPrivateOperationReceiptStoreError(
         'Operation execution claim could not be created',
@@ -316,12 +378,13 @@ export class CompanyPrivateOperationReceiptStore {
       if (descriptor >= 0) closeSync(descriptor)
     }
     renameSync(temporaryPath, finalPath)
+    persistBoundedJson(join(claimDirectory, 'lifecycle.json'), { schemaVersion: 1, operationId: claim.operationId, state: 'started', claimId: claim.claimId, claimEpoch: claim.claimEpoch })
     fsyncDirectory(claimDirectory)
     fsyncDirectory(this.directory)
     return { status: 'acquired', claim }
   }
 
-  persistClaimed(input: unknown): CompanySandboxExecutionReceiptV1 {
+  persistClaimed(input: unknown, request: Readonly<CompanyDispatchExecutionRequestV1>, permit: Readonly<CompanyDispatchOperationPermitV1>): CompanySandboxExecutionReceiptV1 {
     const operationId =
       typeof input === 'object' && input !== null && !Array.isArray(input)
         ? (input as { operationId?: unknown }).operationId
@@ -337,6 +400,9 @@ export class CompanyPrivateOperationReceiptStore {
       `${receipt.operationId}.executing`,
     )
     assertPrivateDirectory(claimDirectory)
+    const incomingClaim = executionClaim(request, permit)
+    const persistedClaim = readClaimFile(claimDirectory)
+    if (receipt.operationId !== incomingClaim.operationId || !sameClaim(persistedClaim, incomingClaim)) throw new CompanyPrivateOperationReceiptConflictError('Operation terminal receipt claim binding conflicts')
     const existing = this.read(receipt.operationId)
     if (existing !== null) {
       if (!sameReceipt(existing, receipt)) {
@@ -344,6 +410,8 @@ export class CompanyPrivateOperationReceiptStore {
           'Operation receipt conflicts with persisted outcome',
         )
       }
+      persistBoundedJson(join(claimDirectory, 'lifecycle.json'), { schemaVersion: 1, operationId: receipt.operationId, state: 'finished', outcome: receipt.outcome, resultCode: receipt.resultCode })
+      clearReconciliation(claimDirectory)
       return existing
     }
 
@@ -375,13 +443,25 @@ export class CompanyPrivateOperationReceiptStore {
     if (existsSync(path)) {
       const raced = this.read(receipt.operationId)
       unlinkSync(temporaryPath)
-      if (raced !== null && sameReceipt(raced, receipt)) return raced
+      if (raced !== null && sameReceipt(raced, receipt)) {
+        persistBoundedJson(join(claimDirectory, 'lifecycle.json'), { schemaVersion: 1, operationId: receipt.operationId, state: 'finished', outcome: receipt.outcome, resultCode: receipt.resultCode })
+        clearReconciliation(claimDirectory)
+        return raced
+      }
       throw new CompanyPrivateOperationReceiptConflictError(
         'Operation receipt conflicts with concurrent persistence',
       )
     }
     renameSync(temporaryPath, path)
     fsyncDirectory(this.directory)
+    try {
+      this.options.faultBeforeFinishPersistence?.()
+      persistBoundedJson(join(claimDirectory, 'lifecycle.json'), { schemaVersion: 1, operationId: receipt.operationId, state: 'finished', outcome: receipt.outcome, resultCode: receipt.resultCode })
+      clearReconciliation(claimDirectory)
+    } catch {
+      try { persistBoundedJson(join(claimDirectory, 'reconciliation.json'), { schemaVersion: 1, operationId: receipt.operationId, outcome: 'uncertain', disposition: 'operator-reconciliation-required', observedAt: new Date().toISOString() }) } catch {}
+      throw new CompanyPrivateOperationReceiptStoreError('Operation finish persistence failed; operator reconciliation is required')
+    }
     return this.read(receipt.operationId) as CompanySandboxExecutionReceiptV1
   }
 }

@@ -260,7 +260,6 @@ describe('private claim-bound operation transport', () => {
       transportRequestMade: true,
       remoteReceiptAccepted: true,
       networkUsed: true,
-      productionExecutionEnabled: false,
     })
     expect(replay).toMatchObject({
       status: 'already-completed',

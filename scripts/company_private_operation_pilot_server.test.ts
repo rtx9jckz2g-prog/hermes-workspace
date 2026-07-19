@@ -105,7 +105,7 @@ describe('persistent private operation safe pilot', () => {
     if (process.platform === 'darwin') {
       const aclFixture = fixture()
       execFileSync('/bin/chmod', ['+a', 'group:everyone allow read', aclFixture.paths.config])
-      expect(() => readCompanyPrivateOperationPilotConfig(aclFixture.paths.config)).toThrow('must not carry macOS ACL')
+      expect(() => readCompanyPrivateOperationPilotConfig(aclFixture.paths.config)).toThrow('unsafe macOS ACL')
     }
   })
 

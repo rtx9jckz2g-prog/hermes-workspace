@@ -129,7 +129,7 @@ function isTailscaleIpv4(value: string): boolean {
   return octets.every((octet, index) => Number.isInteger(octet) && octet >= 0 && octet <= 255 && String(octet) === parts[index]) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
 }
 
-function assertNoMacAcl(path: string): void {
+function assertSafeMacAcl(path: string, allowStandardAncestorDeny = false): void {
   if (process.platform !== 'darwin') return
   let output: string
   try {
@@ -144,8 +144,15 @@ function assertNoMacAcl(path: string): void {
   }
   const lines = output.trimEnd().split('\n')
   const permissionToken = lines[0]?.trimStart().split(/\s+/, 1)[0] ?? ''
-  if (permissionToken.endsWith('+') || lines.slice(1).some((line) => /^\s*\d+:/.test(line))) {
-    throw new CompanyPrivateOperationPilotConfigurationError('Pilot paths must not carry macOS ACL entries')
+  const aclEntries = lines.slice(1).filter((line) => /^\s*\d+:/.test(line))
+  const onlyStandardAncestorDeny =
+    allowStandardAncestorDeny &&
+    aclEntries.length > 0 &&
+    aclEntries.every((line) =>
+      /^\s*\d+:\s+group:everyone deny delete\s*$/.test(line),
+    )
+  if ((permissionToken.endsWith('+') || aclEntries.length > 0) && !onlyStandardAncestorDeny) {
+    throw new CompanyPrivateOperationPilotConfigurationError('Pilot paths must not carry unsafe macOS ACL entries')
   }
 }
 
@@ -160,11 +167,11 @@ function assertTrustedParentPath(path: string): void {
     if (!stat.isDirectory() || stat.isSymbolicLink() || (stat.mode & 0o022) !== 0 || (currentUid !== null && stat.uid !== 0 && stat.uid !== currentUid)) {
       throw new CompanyPrivateOperationPilotConfigurationError('Pilot parent paths must be trusted directories')
     }
-    assertNoMacAcl(current)
+    assertSafeMacAcl(current, true)
   }
 }
 
-function readPrivateRegularFile(path: string, maximumBytes: number): string {
+export function readPrivateRegularFile(path: string, maximumBytes: number): string {
   if (!isAbsolute(path) || resolve(path) !== path || realpathSync.native(path) !== path) {
     throw new CompanyPrivateOperationPilotConfigurationError('Pilot file path must be physical and canonical')
   }
@@ -173,7 +180,7 @@ function readPrivateRegularFile(path: string, maximumBytes: number): string {
   if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size < 1 || stat.size > maximumBytes || (stat.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && stat.uid !== process.getuid())) {
     throw new CompanyPrivateOperationPilotConfigurationError('Pilot file must be private and owner-controlled')
   }
-  assertNoMacAcl(path)
+  assertSafeMacAcl(path)
   return readFileSync(path, 'utf8')
 }
 
@@ -212,20 +219,20 @@ function readKillSwitch(path: string): boolean {
   return readPrivateRegularFile(path, 32) === 'enabled\n'
 }
 
-function requireEnabled(path: string): void {
+export function requireEnabled(path: string): void {
   if (!readKillSwitch(path)) {
     throw new CompanyPrivateOperationPilotConfigurationError('Private operation pilot is disabled')
   }
 }
 
-function readBearer(path: string): string {
+export function readBearer(path: string): string {
   const value = readPrivateRegularFile(path, MAX_SECRET_BYTES).trim()
   const bytes = Buffer.byteLength(value)
   if (bytes < 32 || bytes > 256) throw new CompanyPrivateOperationPilotConfigurationError('Pilot Bearer credential is invalid')
   return value
 }
 
-function readPublicKey(path: string): KeyObject {
+export function readPublicKey(path: string): KeyObject {
   try {
     const key = createPublicKey(readPrivateRegularFile(path, MAX_SECRET_BYTES))
     if (key.asymmetricKeyType !== 'ed25519') throw new Error('wrong-key-type')

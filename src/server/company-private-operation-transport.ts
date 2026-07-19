@@ -140,10 +140,7 @@ export type CompanyPrivateOperationRunResultV1 = {
   receiptDigest: string
   transportRequestMade: boolean
   remoteReceiptAccepted: boolean
-  productionExecutionEnabled: false
   networkUsed: boolean
-  processSpawned: false
-  serviceInstalled: false
 }
 
 export class CompanyPrivateOperationTransportError extends Error {}
@@ -651,7 +648,7 @@ export async function handleCompanyPrivateOperationExecution(
   } catch {
     return errorResponse('executor-uncertain', 503, envelope.requestId)
   }
-  if (executionClaim.status === 'busy') {
+  if (executionClaim.status === 'reconciliation-required') {
     return errorResponse('executor-uncertain', 503, envelope.requestId)
   }
   if (executionClaim.status === 'completed') {
@@ -679,7 +676,7 @@ export async function handleCompanyPrivateOperationExecution(
       await options.executor(envelope.executionRequest, permit),
       envelope.executionRequest.operationId,
     )
-    receipt = options.receiptStore.persistClaimed(executed)
+    receipt = options.receiptStore.persistClaimed(executed, envelope.executionRequest, permit)
   } catch {
     return errorResponse('executor-uncertain', 503, envelope.requestId)
   }
@@ -918,10 +915,7 @@ export async function runPrivateCompanyDispatchOperation(input: {
       receiptDigest: replay.receiptDigest,
       transportRequestMade: false,
       remoteReceiptAccepted: false,
-      productionExecutionEnabled: false,
       networkUsed: false,
-      processSpawned: false,
-      serviceInstalled: false,
     }
   } catch (error) {
     if (error === captureSignal) {
@@ -966,10 +960,7 @@ export async function runPrivateCompanyDispatchOperation(input: {
     receiptDigest: completion.receiptDigest,
     transportRequestMade: true,
     remoteReceiptAccepted: true,
-    productionExecutionEnabled: false,
     networkUsed: true,
-    processSpawned: false,
-    serviceInstalled: false,
   }
 }
 

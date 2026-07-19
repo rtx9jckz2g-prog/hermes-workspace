@@ -79,9 +79,9 @@ describe('private operation receipt store', () => {
     const root = privateStateRoot('operation-receipt-store-')
     const store = new CompanyPrivateOperationReceiptStore(root)
     expect(store.claim(request(), permit()).status).toBe('acquired')
-    expect(store.claim(request(), permit()).status).toBe('busy')
-    expect(store.persistClaimed(receipt())).toEqual(receipt())
-    expect(store.persistClaimed(receipt())).toEqual(receipt())
+    expect(store.claim(request(), permit()).status).toBe('reconciliation-required')
+    expect(store.persistClaimed(receipt(), request(), permit())).toEqual(receipt())
+    expect(store.persistClaimed(receipt(), request(), permit())).toEqual(receipt())
     expect(store.read(OPERATION_ID)).toEqual(receipt())
     expect(store.claim(request(), permit())).toEqual({
       status: 'completed',
@@ -101,8 +101,10 @@ describe('private operation receipt store', () => {
     const serializedClaim = readFileSync(claimPath, 'utf8')
     expect(serializedClaim).toContain('"requestDigest"')
     expect(serializedClaim).toContain('"claimEpoch":1')
-    expect(serializedClaim).not.toContain('signature')
-    expect(serializedClaim).not.toContain('issuedAt')
+    expect(serializedClaim).toContain('"permitSignature"')
+    expect(serializedClaim).toContain('"permitIssuedAt"')
+    expect(serializedClaim).toContain('"requestAction"')
+    expect(serializedClaim).toContain('"workSpecDigest"')
     const serialized = readFileSync(path, 'utf8')
     expect(serialized).not.toContain('authorization')
     expect(serialized).not.toContain('signature')
@@ -113,11 +115,35 @@ describe('private operation receipt store', () => {
     const root = privateStateRoot('operation-receipt-conflict-')
     const store = new CompanyPrivateOperationReceiptStore(root)
     expect(store.claim(request(), permit()).status).toBe('acquired')
-    store.persistClaimed(receipt())
-    expect(() => store.persistClaimed(receipt('failed'))).toThrow(
+    store.persistClaimed(receipt(), request(), permit())
+    expect(() => store.persistClaimed(receipt('failed'), request(), permit())).toThrow(
       CompanyPrivateOperationReceiptConflictError,
     )
   })
+
+  it('conflicts on every changed immutable request and permit field during terminal replay', () => {
+    const cases: Array<[string, () => [CompanyDispatchExecutionRequestV1, CompanyDispatchOperationPermitV1]]> = [
+      ['request action', () => [{ ...request(), action: 'forged' as 'company-task-run' }, permit()]],
+      ['workSpecDigest', () => [{ ...request(), workSpecDigest: 'e'.repeat(64) }, { ...permit(), workSpecDigest: 'e'.repeat(64) }]],
+      ['requestDigest', () => [request(), { ...permit(), requestDigest: 'e'.repeat(64) }]],
+      ['taskId', () => [{ ...request(), taskId: 'TASK-OTHER' }, { ...permit(), taskId: 'TASK-OTHER' }]],
+      ['runId', () => [request(), { ...permit(), runId: 'run-other' }]],
+      ['workerId', () => [request(), { ...permit(), workerId: 'other-worker' }]],
+      ['nodeId', () => [request(), { ...permit(), nodeId: 'mini' }]],
+      ['claimId', () => [request(), { ...permit(), claimId: 'claim-other' }]],
+      ['claimEpoch', () => [request(), { ...permit(), claimEpoch: 2 }]],
+      ['issuedAt', () => [request(), { ...permit(), issuedAt: '2026-07-18T13:00:01.000Z' }]],
+      ['expiresAt', () => [request(), { ...permit(), expiresAt: '2026-07-18T13:00:06.000Z' }]],
+      ['signature', () => [request(), { ...permit(), signature: 'e'.repeat(64) }]],
+    ]
+    for (const [name, changed] of cases) {
+      const root = privateStateRoot(`operation-receipt-replay-${name.replace(/[^a-z]/gi, '-')}-`)
+      const store = new CompanyPrivateOperationReceiptStore(root)
+      store.claim(request(), permit()); store.persistClaimed(receipt(), request(), permit())
+      const [changedRequest, changedPermit] = changed()
+      expect(() => store.claim(changedRequest, changedPermit), name).toThrow()
+    }
+  }, 20_000)
 
   it('leaves no partial final receipt and keeps execution fail-closed after a staging crash', () => {
     const root = privateStateRoot('operation-receipt-crash-')
@@ -127,14 +153,26 @@ describe('private operation receipt store', () => {
       },
     })
     expect(crashing.claim(request(), permit()).status).toBe('acquired')
-    expect(() => crashing.persistClaimed(receipt())).toThrow(
+    expect(() => crashing.persistClaimed(receipt(), request(), permit())).toThrow(
       CompanyPrivateOperationReceiptStoreError,
     )
     expect(crashing.read(OPERATION_ID)).toBeNull()
 
     const restarted = new CompanyPrivateOperationReceiptStore(root)
-    expect(restarted.claim(request(), permit()).status).toBe('busy')
+    expect(restarted.claim(request(), permit()).status).toBe('reconciliation-required')
     expect(restarted.read(OPERATION_ID)).toBeNull()
+  })
+
+  it('rejects finish persistence faults and reserves the operation for reconciliation', () => {
+    const root = privateStateRoot('operation-receipt-finish-fault-')
+    const store = new CompanyPrivateOperationReceiptStore(root, {
+      faultBeforeFinishPersistence: () => { throw new Error('simulated finish fault') },
+    })
+    expect(store.claim(request(), permit()).status).toBe('acquired')
+    expect(() => store.persistClaimed(receipt(), request(), permit())).toThrow('reconciliation')
+    const restarted = new CompanyPrivateOperationReceiptStore(root)
+    expect(restarted.claim(request(), permit()).status).toBe('reconciliation-required')
+    expect(readFileSync(join(root, `company-board/private-operation-receipts/${OPERATION_ID}.executing/reconciliation.json`), 'utf8')).toContain('operator-reconciliation-required')
   })
 
   it('rejects macOS ACLs on the state root and terminal receipt', () => {
@@ -150,7 +188,7 @@ describe('private operation receipt store', () => {
     const receiptRoot = privateStateRoot('operation-receipt-acl-file-')
     const store = new CompanyPrivateOperationReceiptStore(receiptRoot)
     store.claim(request(), permit())
-    store.persistClaimed(receipt())
+    store.persistClaimed(receipt(), request(), permit())
     const receiptPath = join(
       receiptRoot,
       `company-board/private-operation-receipts/${OPERATION_ID}.json`,
@@ -162,11 +200,20 @@ describe('private operation receipt store', () => {
     )
   })
 
+  it('allows only the standard macOS deny-delete ACL on an ancestor directory', () => {
+    if (process.platform !== 'darwin') return
+    const ancestor = privateStateRoot('operation-receipt-standard-ancestor-acl-')
+    execFileSync('/bin/chmod', ['+a', 'group:everyone deny delete', ancestor])
+    const state = join(ancestor, 'state')
+    mkdirSync(state, { mode: 0o700 })
+    expect(() => new CompanyPrivateOperationReceiptStore(state)).not.toThrow()
+  })
+
   it('rejects public permissions and symlink receipt files', () => {
     const publicRoot = privateStateRoot('operation-receipt-public-')
     const publicStore = new CompanyPrivateOperationReceiptStore(publicRoot)
     publicStore.claim(request(), permit())
-    publicStore.persistClaimed(receipt())
+    publicStore.persistClaimed(receipt(), request(), permit())
     const publicPath = join(
       publicRoot,
       `company-board/private-operation-receipts/${OPERATION_ID}.json`,
