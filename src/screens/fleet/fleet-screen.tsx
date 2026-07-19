@@ -15,6 +15,9 @@ import {
 import { SchedulerObservatory } from './scheduler-observatory'
 import { UsageObservatory } from './usage-observatory'
 import { FleetRoomRoster } from './fleet-room-roster'
+import { FleetRouteStatus } from './fleet-route-status'
+import { FleetTaskLineage } from './fleet-task-lineage'
+import type { CompanyBoardRouteResolution } from '@/lib/company-board-resolver'
 import type {
   FleetRuntimeSourceAvailability,
   FleetSourceEvidenceMap,
@@ -145,7 +148,7 @@ function unavailableCompanyBoard(): CompanyBoardState {
       leaseEpoch: null,
       leaseExpiresAt: null,
       failoverReady: false,
-      pendingSyncEvents: 0,
+      pendingSyncEvents: null,
       note: 'Company Board source unavailable; Fleet is showing node truth only.',
     },
     teams: [],
@@ -161,15 +164,20 @@ export async function fetchFleetSources(): Promise<{
   tasks: TaskSource
   metrics: MetricsSource
   board: CompanyBoardState
+  route: CompanyBoardRouteResolution | null
   boardAvailable: boolean
   sourceAvailability: FleetRuntimeSourceAvailability
   sourceEvidence: FleetSourceEvidenceMap
 }> {
-  const [base, boardResult, swarmResult, taskResult, metricsResult] =
+  const [base, boardResult, routeResult, swarmResult, taskResult, metricsResult] =
     await Promise.all([
       fetchJson<FleetState>('/api/fleet-state'),
       fetchOptionalJson<CompanyBoardState | null>(
         '/api/company-board-state',
+        null,
+      ),
+      fetchOptionalJson<CompanyBoardRouteResolution | null>(
+        '/api/company-board-route',
         null,
       ),
       fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
@@ -182,6 +190,7 @@ export async function fetchFleetSources(): Promise<{
     tasks: taskResult.data,
     metrics: metricsResult.data,
     board: boardResult.data ?? unavailableCompanyBoard(),
+    route: routeResult.available ? routeResult.data : null,
     boardAvailable: boardResult.available && boardResult.data !== null,
     sourceAvailability: {
       swarm: swarmResult.available,
@@ -332,6 +341,20 @@ export function buildFleetOfficeProjection(
     state,
     viewModel: buildFleetViewModel(state, data.board, now, data.sourceEvidence),
   }
+}
+
+export function companyRouteIsLive(
+  route: CompanyBoardRouteResolution | null,
+  now = Date.now(),
+): boolean {
+  return classifyFleetSource(
+    {
+      available: route !== null,
+      timestamp: route?.resolvedAt ?? null,
+      error: route === null ? 'Route discovery unavailable' : null,
+    },
+    now,
+  ).status === 'live'
 }
 
 export function reconcileFleetSelection(
@@ -613,17 +636,27 @@ export function FleetScreen() {
           </p>
           <p>
             <span className="font-semibold text-[#f8ebc9]">Host:</span>{' '}
-            {data.board.host.mode.replaceAll('_', ' ')} · epoch{' '}
-            {data.board.host.leaseEpoch ?? 'none'} ·{' '}
-            {data.board.host.failoverReady
-              ? 'failover ready'
-              : 'failover not ready'}
+            {viewModel.sources.board.status === 'live'
+              ? data.board.host.mode.replaceAll('_', ' ')
+              : 'hidden while Board truth is stale or unavailable'}
           </p>
           <p className="text-slate-300 sm:col-span-4">
             Status uses text as well as color. Motion preference:{' '}
             {reducedMotion ? 'reduced' : 'standard'}.
           </p>
         </section>
+
+        <FleetRouteStatus
+          board={data.board}
+          route={data.route}
+          boardLive={viewModel.sources.board.status === 'live'}
+          routeLive={companyRouteIsLive(data.route)}
+        />
+
+        <FleetTaskLineage
+          board={data.board}
+          boardLive={viewModel.sources.board.status === 'live'}
+        />
 
         <SchedulerObservatory state={state} />
 

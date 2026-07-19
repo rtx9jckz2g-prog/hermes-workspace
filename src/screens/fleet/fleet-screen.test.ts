@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applyCompanyBoardRegistry,
   buildFleetOfficeProjection,
+  companyRouteIsLive,
   fetchFleetSources,
   reconcileFleetSelection,
 } from './fleet-screen'
@@ -37,6 +38,25 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('Company Board route freshness', () => {
+  const now = Date.parse('2026-07-19T00:02:00.000Z')
+  const route = {
+    schemaVersion: 1,
+    resolvedAt: '2026-07-19T00:01:00.000Z',
+    reason: 'lease-holder-ready',
+    readCandidates: [],
+    writeTarget: null,
+  } as const
+
+  it('accepts only a live route observation', () => {
+    expect(companyRouteIsLive(route as never, now)).toBe(true)
+    expect(companyRouteIsLive({ ...route, resolvedAt: '2026-07-18T23:00:00.000Z' } as never, now)).toBe(false)
+    expect(companyRouteIsLive({ ...route, resolvedAt: 'invalid' } as never, now)).toBe(false)
+    expect(companyRouteIsLive({ ...route, resolvedAt: '2026-07-19T00:08:00.001Z' } as never, now)).toBe(false)
+    expect(companyRouteIsLive(null, now)).toBe(false)
+  })
 })
 
 describe('Company Board registry projection', () => {

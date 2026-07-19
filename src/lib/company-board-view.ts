@@ -268,7 +268,7 @@ export function buildCompanyBoardState(
       leaseEpoch: leaseActive ? lease.epoch : null,
       leaseExpiresAt: leaseActive ? lease.expiresAt : null,
       failoverReady: false,
-      pendingSyncEvents: 0,
+      pendingSyncEvents: null,
       note: leaseActive
         ? 'Lease is visible, but remote writes remain disabled until authentication and witness partition gates pass.'
         : 'Observer only; no active authoritative host lease.',
