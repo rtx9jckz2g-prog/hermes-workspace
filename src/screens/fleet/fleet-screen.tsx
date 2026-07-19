@@ -188,11 +188,20 @@ export async function fetchFleetSources(): Promise<{
       10_000,
     ),
   ])
-  const [swarmResult, taskResult, metricsResult] = await Promise.all([
-    fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
-    fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
-    fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
-  ])
+  // These collectors may run synchronous local probes. Keep them sequential so
+  // one probe cannot starve the other responses on the single local Vite server.
+  const swarmResult = await fetchOptionalJson<SwarmHealthSource>(
+    '/api/swarm-health',
+    {},
+  )
+  const taskResult = await fetchOptionalJson<TaskSource>(
+    '/api/claude-tasks?include_done=true',
+    {},
+  )
+  const metricsResult = await fetchOptionalJson<MetricsSource>(
+    '/api/system-metrics',
+    {},
+  )
   return {
     base,
     swarm: swarmResult.data,

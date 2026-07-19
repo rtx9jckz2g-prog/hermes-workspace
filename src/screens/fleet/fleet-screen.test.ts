@@ -843,7 +843,7 @@ describe('fetchFleetSources', () => {
     })
   })
 
-  it('does not block Fleet and Board truth when an optional source hangs', async () => {
+  it('preserves Fleet and Board truth after the bounded optional-source budget', async () => {
     vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',
