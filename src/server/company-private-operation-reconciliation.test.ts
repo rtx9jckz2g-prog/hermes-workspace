@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { canonicalJson } from './company-event-spool'
-import { createCompanyPrivateProductionExecutor } from './company-private-operation-production-executor'
+import { AUDITED_CAPABILITY_REGISTRY_DIGEST, AUDITED_CAPABILITY_REGISTRY_VERSION, createCompanyPrivateProductionExecutor } from './company-private-operation-production-executor'
 import { reconcileCompanyPrivateOperation } from './company-private-operation-reconciliation'
 import { CompanyPrivateOperationReceiptStore } from './company-private-operation-receipt-store'
 import type { CompanyDispatchExecutionRequestV1, CompanyDispatchOperationPermitV1 } from './company-dispatch-operation-adapter'
@@ -17,7 +17,7 @@ function fixture() {
   const adapterPath = join(root, 'adapter.py'); writeFileSync(adapterPath, readFileSync(resolve('scripts/company_hermes_safe_readonly_wrapper.py')), { mode: 0o700 })
   const killSwitchPath = join(root, 'kill'); writeFileSync(killSwitchPath, 'enabled\n', { mode: 0o600 })
   const spec = { schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', taskId: 'TASK-1', operationId: 'operation-1', workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-1', taskInput: { instruction: 'fail before runtime\u0001' } }; const bytes = Buffer.from(canonicalJson(spec as JsonValue)); const workSpecDigest = createHash('sha256').update(bytes).digest('hex'); writeFileSync(join(specs, `${workSpecDigest}.json`), bytes, { mode: 0o600 })
-  const configPath = join(root, 'executor.json'); writeFileSync(configPath, canonicalJson({ schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', productionExecutionEnabled: true, killSwitchPath, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath } as JsonValue), { mode: 0o600 })
+  const configPath = join(root, 'executor.json'); writeFileSync(configPath, canonicalJson({ schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', capabilityRegistryVersion: AUDITED_CAPABILITY_REGISTRY_VERSION, capabilityRegistryDigest: AUDITED_CAPABILITY_REGISTRY_DIGEST, productionExecutionEnabled: true, killSwitchPath, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath } as JsonValue), { mode: 0o600 })
   const request: CompanyDispatchExecutionRequestV1 = { schemaVersion: 1, operationId: 'operation-1', taskId: 'TASK-1', action: 'company-task-run', workSpecDigest }
   const permit: CompanyDispatchOperationPermitV1 = { schemaVersion: 1, kind: 'company-dispatch-operation-permit', operationId: 'operation-1', taskId: 'TASK-1', action: 'company-task-run', workSpecDigest, requestDigest: 'a'.repeat(64), claimId: 'claim-1', claimEpoch: 1, workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-1', issuedAt: '2026-07-19T00:00:00.000Z', expiresAt: '2026-07-19T00:05:00.000Z', signature: 'b'.repeat(64) }
   return { root, results, journals, configPath, request, permit, workSpecDigest }

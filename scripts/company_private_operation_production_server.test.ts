@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { canonicalJson } from '../src/server/company-event-spool'
+import { AUDITED_CAPABILITY_REGISTRY_DIGEST, AUDITED_CAPABILITY_REGISTRY_VERSION } from '../src/server/company-private-operation-production-executor'
 import { createCompanyPrivateOperationProductionService } from './company_private_operation_production_server'
 import type { JsonValue } from '../src/lib/company-board-types'
 
@@ -20,7 +21,7 @@ function fixture() {
   const { publicKey } = generateKeyPairSync('ed25519'); writeFileSync(publicKeyPath, publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o600 })
   const pilot = { schemaVersion: 1, listenAddress: '100.64.34.12', listenPort: 43192, expectedClientAddress: '100.82.226.48', expectedSigningKeyId: 'mini-signing-v1', publicVerificationKeyPath: publicKeyPath, bearerCredentialPath: bearer, killSwitchPath: kill, stateDir: root, allowlistedWorkSpecDigests: ['a'.repeat(64)] }
   const pilotPath = join(root, 'pilot.json'); writeFileSync(pilotPath, `${JSON.stringify(pilot)}\n`, { mode: 0o600 })
-  const executor = { schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', productionExecutionEnabled: true, killSwitchPath: kill, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath: executable }
+  const executor = { schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', capabilityRegistryVersion: AUDITED_CAPABILITY_REGISTRY_VERSION, capabilityRegistryDigest: AUDITED_CAPABILITY_REGISTRY_DIGEST, productionExecutionEnabled: true, killSwitchPath: kill, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath: executable }
   const executorPath = join(root, 'executor.json'); writeFileSync(executorPath, canonicalJson(executor as JsonValue), { mode: 0o600 })
   const config = { schemaVersion: 1, pilotConfigPath: pilotPath, executorConfigPath: executorPath, workerId: 'mac-pm', runId: 'run-production-canary-v1' }
   const configPath = join(root, 'production.json'); const writeConfig = () => writeFileSync(configPath, canonicalJson(config as JsonValue), { mode: 0o600 }); writeConfig()

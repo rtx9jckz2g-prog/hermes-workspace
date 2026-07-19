@@ -9,7 +9,7 @@ import { CompanyHostControlStore } from '../src/server/company-host-control-stor
 import { canonicalJson } from '../src/server/company-event-spool'
 import { projectCompanyDispatchState } from '../src/server/company-dispatch-projector'
 import { projectCompanyTasks } from '../src/server/company-task-projector'
-import { createCompanyPrivateOperationTransportExecutor, runPrivateCompanyDispatchOperation } from '../src/server/company-private-operation-transport'
+import { COMPANY_PRIVATE_OPERATION_ROUTE, createCompanyPrivateOperationTransportExecutor, runPrivateCompanyDispatchOperation } from '../src/server/company-private-operation-transport'
 import { readPrivateRegularFile } from './company_private_operation_pilot_server'
 import type { CompanyAsyncOperationExecutor } from '../src/server/company-private-operation-transport'
 import type { JsonValue } from '../src/lib/company-board-types'
@@ -27,7 +27,7 @@ export type CompanyPrivateOperationManualDispatchDependencies = {
 function tailscaleEndpoint(value: string): boolean {
   try {
     const url = new URL(value); const parts = url.hostname.split('.'); const octets = parts.map(Number)
-    return url.protocol === 'http:' && url.pathname === '/internal/company/operations/v1/execute' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && Number.isSafeInteger(Number(url.port)) && Number(url.port) >= 1 && Number(url.port) <= 65_535 && parts.length === 4 && octets.every((part, index) => Number.isInteger(part) && part >= 0 && part <= 255 && String(part) === parts[index]) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
+    return url.protocol === 'http:' && url.pathname === COMPANY_PRIVATE_OPERATION_ROUTE && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && Number.isSafeInteger(Number(url.port)) && Number(url.port) >= 1 && Number(url.port) <= 65_535 && parts.length === 4 && octets.every((part, index) => Number.isInteger(part) && part >= 0 && part <= 255 && String(part) === parts[index]) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
   } catch { return false }
 }
 

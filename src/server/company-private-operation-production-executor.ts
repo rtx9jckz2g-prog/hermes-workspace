@@ -22,6 +22,8 @@ export class CompanyPrivateProductionExecutorError extends Error {}
 export type CompanyPrivateProductionExecutorConfigV1 = {
   schemaVersion: 1
   capabilityId: 'hermes-safe-readonly-v1'
+  capabilityRegistryVersion: 'company-production-capabilities-v1'
+  capabilityRegistryDigest: string
   productionExecutionEnabled: boolean
   killSwitchPath: string
   workSpecDirectory: string
@@ -49,6 +51,24 @@ export const AUDITED_ADAPTER_ID = 'hermes-safe-readonly-v1'
 // SHA-256 of scripts/company_hermes_safe_readonly_wrapper.py. Updating the
 // audited wrapper requires an explicit source change and review here as well.
 export const AUDITED_HERMES_SAFE_READONLY_WRAPPER_SHA256 = '75f25448877d92b7c1cb20858b36905c4927da633189eedadc0f81c1179c619c'
+export const AUDITED_CAPABILITY_REGISTRY_VERSION = 'company-production-capabilities-v1'
+export const AUDITED_CAPABILITY_REGISTRY = {
+  schemaVersion: 1,
+  registryVersion: AUDITED_CAPABILITY_REGISTRY_VERSION,
+  capabilities: [{
+    id: AUDITED_ADAPTER_ID,
+    classification: 'read-only',
+    action: 'company-task-run',
+    adapterSha256: AUDITED_HERMES_SAFE_READONLY_WRAPPER_SHA256,
+    provider: 'openrouter',
+    model: 'openai/gpt-oss-20b:free',
+    toolsEnabled: false,
+    workSpecSchemaVersion: 1,
+  }],
+} as const
+export const AUDITED_CAPABILITY_REGISTRY_DIGEST = createHash('sha256')
+  .update(canonicalJson(AUDITED_CAPABILITY_REGISTRY as unknown as JsonValue))
+  .digest('hex')
 const ADAPTER_TIMEOUT_MS = 300_000
 const ADAPTER_TERMINATION_GRACE_MS = 1_000
 
@@ -138,7 +158,7 @@ function readPrivateFile(path: string): Buffer {
 }
 
 export function validateCompanyPrivateProductionExecutorConfig(input: unknown): CompanyPrivateProductionExecutorConfigV1 {
-  if (!record(input) || !exact(input, ['schemaVersion', 'capabilityId', 'productionExecutionEnabled', 'killSwitchPath', 'workSpecDirectory', 'resultDirectory', 'journalDirectory', 'adapterPath']) || input.schemaVersion !== 1 || input.capabilityId !== AUDITED_ADAPTER_ID || typeof input.productionExecutionEnabled !== 'boolean' || typeof input.killSwitchPath !== 'string' || typeof input.workSpecDirectory !== 'string' || typeof input.resultDirectory !== 'string' || typeof input.journalDirectory !== 'string' || typeof input.adapterPath !== 'string') {
+  if (!record(input) || !exact(input, ['schemaVersion', 'capabilityId', 'capabilityRegistryVersion', 'capabilityRegistryDigest', 'productionExecutionEnabled', 'killSwitchPath', 'workSpecDirectory', 'resultDirectory', 'journalDirectory', 'adapterPath']) || input.schemaVersion !== 1 || input.capabilityId !== AUDITED_ADAPTER_ID || input.capabilityRegistryVersion !== AUDITED_CAPABILITY_REGISTRY_VERSION || input.capabilityRegistryDigest !== AUDITED_CAPABILITY_REGISTRY_DIGEST || typeof input.productionExecutionEnabled !== 'boolean' || typeof input.killSwitchPath !== 'string' || typeof input.workSpecDirectory !== 'string' || typeof input.resultDirectory !== 'string' || typeof input.journalDirectory !== 'string' || typeof input.adapterPath !== 'string') {
     throw new CompanyPrivateProductionExecutorError('Production executor configuration schema is invalid')
   }
   assertTrustedDirectory(dirname(input.adapterPath))
@@ -147,7 +167,7 @@ export function validateCompanyPrivateProductionExecutorConfig(input: unknown): 
   assertTrustedDirectory(input.resultDirectory)
   assertTrustedDirectory(input.journalDirectory)
   readPrivateFile(input.killSwitchPath)
-  return { schemaVersion: 1, capabilityId: AUDITED_ADAPTER_ID, productionExecutionEnabled: input.productionExecutionEnabled, killSwitchPath: input.killSwitchPath, workSpecDirectory: input.workSpecDirectory, resultDirectory: input.resultDirectory, journalDirectory: input.journalDirectory, adapterPath: input.adapterPath }
+  return { schemaVersion: 1, capabilityId: AUDITED_ADAPTER_ID, capabilityRegistryVersion: AUDITED_CAPABILITY_REGISTRY_VERSION, capabilityRegistryDigest: AUDITED_CAPABILITY_REGISTRY_DIGEST, productionExecutionEnabled: input.productionExecutionEnabled, killSwitchPath: input.killSwitchPath, workSpecDirectory: input.workSpecDirectory, resultDirectory: input.resultDirectory, journalDirectory: input.journalDirectory, adapterPath: input.adapterPath }
 }
 
 export function readCompanyPrivateProductionExecutorConfig(path: string): CompanyPrivateProductionExecutorConfigV1 {
