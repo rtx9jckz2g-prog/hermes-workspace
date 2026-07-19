@@ -82,11 +82,12 @@ async function fetchJson<T>(url: string): Promise<T> {
 async function fetchOptionalJson<T>(
   url: string,
   fallback: T,
+  timeoutMs = 3_000,
 ): Promise<{ data: T; available: boolean; error: string | null }> {
   try {
     const response = await fetch(url, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(3_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {
       return {
@@ -169,21 +170,29 @@ export async function fetchFleetSources(): Promise<{
   sourceAvailability: FleetRuntimeSourceAvailability
   sourceEvidence: FleetSourceEvidenceMap
 }> {
-  const [base, boardResult, routeResult, swarmResult, taskResult, metricsResult] =
-    await Promise.all([
-      fetchJson<FleetState>('/api/fleet-state'),
-      fetchOptionalJson<CompanyBoardState | null>(
-        '/api/company-board-state',
-        null,
-      ),
-      fetchOptionalJson<CompanyBoardRouteResolution | null>(
-        '/api/company-board-route',
-        null,
-      ),
-      fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
-      fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
-      fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
-    ])
+  // Fetch the authoritative Fleet/Board/route wave before slower optional
+  // observability endpoints. Several local API handlers may perform synchronous
+  // collection work; starting all six requests together can starve these critical
+  // responses until their AbortSignal fires even though each endpoint is fast in
+  // isolation. Keep optional source failures bounded without hiding Board truth.
+  const [base, boardResult, routeResult] = await Promise.all([
+    fetchJson<FleetState>('/api/fleet-state'),
+    fetchOptionalJson<CompanyBoardState | null>(
+      '/api/company-board-state',
+      null,
+      10_000,
+    ),
+    fetchOptionalJson<CompanyBoardRouteResolution | null>(
+      '/api/company-board-route',
+      null,
+      10_000,
+    ),
+  ])
+  const [swarmResult, taskResult, metricsResult] = await Promise.all([
+    fetchOptionalJson<SwarmHealthSource>('/api/swarm-health', {}),
+    fetchOptionalJson<TaskSource>('/api/claude-tasks?include_done=true', {}),
+    fetchOptionalJson<MetricsSource>('/api/system-metrics', {}),
+  ])
   return {
     base,
     swarm: swarmResult.data,

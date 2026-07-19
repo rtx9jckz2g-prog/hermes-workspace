@@ -745,6 +745,46 @@ describe('Company Board registry projection', () => {
 })
 
 describe('fetchFleetSources', () => {
+  it('settles Fleet, Board, and route truth before starting optional collectors', async () => {
+    const calls: Array<string> = []
+    let resolveBoard!: (response: Response) => void
+    const boardResponse = new Promise<Response>((resolve) => {
+      resolveBoard = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        const url = String(input)
+        calls.push(url)
+        if (url === '/api/fleet-state')
+          return Promise.resolve(new Response(JSON.stringify(base)))
+        if (url === '/api/company-board-state') return boardResponse
+        if (url === '/api/company-board-route')
+          return Promise.resolve(new Response('{}'))
+        return Promise.resolve(new Response('{}'))
+      }),
+    )
+
+    const result = fetchFleetSources()
+    await Promise.resolve()
+    expect(calls).toEqual([
+      '/api/fleet-state',
+      '/api/company-board-state',
+      '/api/company-board-route',
+    ])
+
+    resolveBoard(new Response(JSON.stringify(board)))
+    await expect(result).resolves.toMatchObject({ boardAvailable: true, board })
+    expect(calls).toEqual([
+      '/api/fleet-state',
+      '/api/company-board-state',
+      '/api/company-board-route',
+      '/api/swarm-health',
+      '/api/claude-tasks?include_done=true',
+      '/api/system-metrics',
+    ])
+  })
+
   it('preserves stale-success timestamps instead of calling sources current', async () => {
     vi.useFakeTimers()
     vi.setSystemTime('2026-07-14T12:00:00Z')
