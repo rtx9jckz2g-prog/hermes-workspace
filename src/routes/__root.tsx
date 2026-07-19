@@ -12,8 +12,8 @@ import {
   getRootSurfaceState,
   shouldSuppressPostOnboardingOverlays,
 } from './-root-layout-state'
-import { fetchClaudeAuthStatus } from '@/lib/claude-auth'
 import type { AuthStatus } from '@/lib/claude-auth'
+import { fetchClaudeAuthStatus } from '@/lib/claude-auth'
 import { SearchModal } from '@/components/search/search-modal'
 import { UsageMeter } from '@/components/usage-meter'
 import { TerminalShortcutListener } from '@/components/terminal-shortcut-listener'
@@ -161,6 +161,10 @@ export const Route = createRootRoute({
       {
         name: 'theme-color',
         content: '#0A0E1A',
+      },
+      {
+        name: 'mobile-web-app-capable',
+        content: 'yes',
       },
       {
         name: 'apple-mobile-web-app-capable',
@@ -316,7 +320,7 @@ function RootLayout() {
             modelConfigured?: boolean
           } | null,
         ) => {
-          if (status?.ok || (status?.chatReady && status?.modelConfigured)) {
+          if (status?.ok || (status?.chatReady && status.modelConfigured)) {
             localStorage.setItem(ONBOARDING_KEY, 'true')
             syncOnboardingCompletion()
           }
