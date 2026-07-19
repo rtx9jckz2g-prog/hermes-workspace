@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   applyCompanyBoardRegistry,
   buildFleetOfficeProjection,
+  combineFleetSources,
   companyRouteIsLive,
-  fetchFleetSources,
+  fetchFleetCriticalSources,
+  fetchFleetOptionalSources,
   reconcileFleetSelection,
 } from './fleet-screen'
 import { mergeFleetSources } from '@/lib/fleet-state'
@@ -744,8 +746,13 @@ describe('Company Board registry projection', () => {
   })
 })
 
-describe('fetchFleetSources', () => {
-  it('settles Fleet, Board, and route truth before starting optional collectors', async () => {
+async function fetchAllFleetSources() {
+  const critical = await fetchFleetCriticalSources()
+  return combineFleetSources(critical, await fetchFleetOptionalSources())
+}
+
+describe('Fleet source fetches', () => {
+  it('publishes Fleet, Board, and route truth before starting optional collectors', async () => {
     const calls: Array<string> = []
     let resolveBoard!: (response: Response) => void
     const boardResponse = new Promise<Response>((resolve) => {
@@ -765,7 +772,7 @@ describe('fetchFleetSources', () => {
       }),
     )
 
-    const result = fetchFleetSources()
+    const result = fetchFleetCriticalSources()
     await Promise.resolve()
     expect(calls).toEqual([
       '/api/fleet-state',
@@ -779,10 +786,51 @@ describe('fetchFleetSources', () => {
       '/api/fleet-state',
       '/api/company-board-state',
       '/api/company-board-route',
+    ])
+
+    await expect(fetchFleetOptionalSources()).resolves.toMatchObject({
+      sourceAvailability: { swarm: true, tasks: true, metrics: true },
+    })
+    expect(calls).toEqual([
+      '/api/fleet-state',
+      '/api/company-board-state',
+      '/api/company-board-route',
       '/api/swarm-health',
       '/api/claude-tasks?include_done=true',
       '/api/system-metrics',
     ])
+  })
+
+  it('bounds the mandatory Fleet request and can project critical truth while optional signals are pending', async () => {
+    let fleetSignal: AbortSignal | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/fleet-state') {
+          fleetSignal = init?.signal ?? null
+          return Promise.resolve(new Response(JSON.stringify(base)))
+        }
+        if (url === '/api/company-board-state')
+          return Promise.resolve(new Response(JSON.stringify(board)))
+        return Promise.resolve(new Response('{}'))
+      }),
+    )
+
+    const critical = await fetchFleetCriticalSources()
+    expect(fleetSignal).toBeInstanceOf(AbortSignal)
+    const combined = combineFleetSources(critical, null)
+    expect(combined).toMatchObject({
+      board,
+      boardAvailable: true,
+      sourceAvailability: { swarm: false, tasks: false, metrics: false },
+      sourceEvidence: {
+        fleet: { available: true },
+        board: { available: true },
+        swarm: { available: false, error: 'signal pending' },
+      },
+    })
+    expect(buildFleetOfficeProjection(combined).state).toBeDefined()
   })
 
   it('preserves stale-success timestamps instead of calling sources current', async () => {
@@ -830,7 +878,7 @@ describe('fetchFleetSources', () => {
       }),
     )
 
-    const result = await fetchFleetSources()
+    const result = await fetchAllFleetSources()
     expect(result.sourceEvidence).toMatchObject({
       fleet: { available: true, timestamp: '2026-07-14T11:00:00Z' },
       board: { available: true, timestamp: '2026-07-14T11:00:00Z' },
@@ -864,7 +912,7 @@ describe('fetchFleetSources', () => {
       }),
     )
 
-    const result = fetchFleetSources()
+    const result = fetchAllFleetSources()
     await vi.advanceTimersByTimeAsync(3_001)
     await expect(result).resolves.toMatchObject({
       base,
@@ -889,7 +937,7 @@ describe('fetchFleetSources', () => {
       }),
     )
 
-    await expect(fetchFleetSources()).resolves.toMatchObject({
+    await expect(fetchAllFleetSources()).resolves.toMatchObject({
       base,
       boardAvailable: false,
       board: {

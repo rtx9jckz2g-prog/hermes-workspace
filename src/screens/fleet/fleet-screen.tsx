@@ -73,8 +73,11 @@ function fleetTaskStatus(status: CompanyTaskStatus): FleetTaskStatus {
   return 'in_progress'
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store' })
+async function fetchJson<T>(url: string, timeoutMs = 10_000): Promise<T> {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(timeoutMs),
+  })
   if (!response.ok) throw new Error(`${url} returned ${response.status}`)
   return response.json() as Promise<T>
 }
@@ -159,22 +162,25 @@ function unavailableCompanyBoard(): CompanyBoardState {
   }
 }
 
-export async function fetchFleetSources(): Promise<{
+export interface FleetCriticalSources {
   base: FleetState
-  swarm: SwarmHealthSource
-  tasks: TaskSource
-  metrics: MetricsSource
   board: CompanyBoardState
   route: CompanyBoardRouteResolution | null
   boardAvailable: boolean
+  sourceEvidence: Pick<FleetSourceEvidenceMap, 'fleet' | 'board'>
+}
+
+export interface FleetOptionalSources {
+  swarm: SwarmHealthSource
+  tasks: TaskSource
+  metrics: MetricsSource
   sourceAvailability: FleetRuntimeSourceAvailability
-  sourceEvidence: FleetSourceEvidenceMap
-}> {
-  // Fetch the authoritative Fleet/Board/route wave before slower optional
-  // observability endpoints. Several local API handlers may perform synchronous
-  // collection work; starting all six requests together can starve these critical
-  // responses until their AbortSignal fires even though each endpoint is fast in
-  // isolation. Keep optional source failures bounded without hiding Board truth.
+  sourceEvidence: Pick<FleetSourceEvidenceMap, 'swarm' | 'tasks' | 'metrics'>
+}
+
+export type FleetSources = FleetCriticalSources & FleetOptionalSources
+
+export async function fetchFleetCriticalSources(): Promise<FleetCriticalSources> {
   const [base, boardResult, routeResult] = await Promise.all([
     fetchJson<FleetState>('/api/fleet-state'),
     fetchOptionalJson<CompanyBoardState | null>(
@@ -188,6 +194,23 @@ export async function fetchFleetSources(): Promise<{
       10_000,
     ),
   ])
+  return {
+    base,
+    board: boardResult.data ?? unavailableCompanyBoard(),
+    route: routeResult.available ? routeResult.data : null,
+    boardAvailable: boardResult.available && boardResult.data !== null,
+    sourceEvidence: {
+      fleet: { available: true, timestamp: base.generatedAt, error: null },
+      board: {
+        available: boardResult.available && boardResult.data !== null,
+        timestamp: boardResult.data?.generatedAt ?? null,
+        error: boardResult.error,
+      },
+    },
+  }
+}
+
+export async function fetchFleetOptionalSources(): Promise<FleetOptionalSources> {
   // These collectors may run synchronous local probes. Keep them sequential so
   // one probe cannot starve the other responses on the single local Vite server.
   const swarmResult = await fetchOptionalJson<SwarmHealthSource>(
@@ -203,25 +226,15 @@ export async function fetchFleetSources(): Promise<{
     {},
   )
   return {
-    base,
     swarm: swarmResult.data,
     tasks: taskResult.data,
     metrics: metricsResult.data,
-    board: boardResult.data ?? unavailableCompanyBoard(),
-    route: routeResult.available ? routeResult.data : null,
-    boardAvailable: boardResult.available && boardResult.data !== null,
     sourceAvailability: {
       swarm: swarmResult.available,
       tasks: taskResult.available,
       metrics: metricsResult.available,
     },
     sourceEvidence: {
-      fleet: { available: true, timestamp: base.generatedAt, error: null },
-      board: {
-        available: boardResult.available && boardResult.data !== null,
-        timestamp: boardResult.data?.generatedAt ?? null,
-        error: boardResult.error,
-      },
       swarm: {
         available: swarmResult.available,
         timestamp: swarmResult.data.checkedAt ?? null,
@@ -237,6 +250,32 @@ export async function fetchFleetSources(): Promise<{
         timestamp: metricsResult.data.checkedAt ?? null,
         error: metricsResult.error,
       },
+    },
+  }
+}
+
+function pendingFleetOptionalSources(): FleetOptionalSources {
+  const pending = { available: false, timestamp: null, error: 'signal pending' }
+  return {
+    swarm: {},
+    tasks: {},
+    metrics: {},
+    sourceAvailability: { swarm: false, tasks: false, metrics: false },
+    sourceEvidence: { swarm: pending, tasks: pending, metrics: pending },
+  }
+}
+
+export function combineFleetSources(
+  critical: FleetCriticalSources,
+  optional: FleetOptionalSources | null,
+): FleetSources {
+  const resolvedOptional = optional ?? pendingFleetOptionalSources()
+  return {
+    ...critical,
+    ...resolvedOptional,
+    sourceEvidence: {
+      ...critical.sourceEvidence,
+      ...resolvedOptional.sourceEvidence,
     },
   }
 }
@@ -344,7 +383,7 @@ export function applyCompanyBoardRegistry(
 }
 
 export function buildFleetOfficeProjection(
-  data: Awaited<ReturnType<typeof fetchFleetSources>>,
+  data: FleetSources,
   now = Date.now(),
 ) {
   const merged = mergeFleetSources(
@@ -423,12 +462,23 @@ export function FleetScreen() {
     })
     return () => window.cancelAnimationFrame(frame)
   }, [campusMode, reducedMotion])
-  const query = useQuery({
-    queryKey: ['fleet-office'],
-    queryFn: fetchFleetSources,
+  const criticalQuery = useQuery({
+    queryKey: ['fleet-office-critical'],
+    queryFn: fetchFleetCriticalSources,
     refetchInterval: 30_000,
     placeholderData: keepPreviousData,
   })
+  const optionalQuery = useQuery({
+    queryKey: ['fleet-office-optional'],
+    queryFn: fetchFleetOptionalSources,
+    enabled: false,
+    placeholderData: keepPreviousData,
+  })
+  const refetchOptionalSources = optionalQuery.refetch
+  useEffect(() => {
+    if (criticalQuery.dataUpdatedAt === 0) return
+    void refetchOptionalSources()
+  }, [criticalQuery.dataUpdatedAt, refetchOptionalSources])
   const providerUsageQuery = useQuery({
     queryKey: ['fleet-provider-usage'],
     queryFn: fetchProviderUsage,
@@ -436,9 +486,16 @@ export function FleetScreen() {
     retry: false,
   })
 
+  const data = useMemo(
+    () =>
+      criticalQuery.data
+        ? combineFleetSources(criticalQuery.data, optionalQuery.data ?? null)
+        : null,
+    [criticalQuery.data, optionalQuery.data],
+  )
   const projection = useMemo(
-    () => (query.data ? buildFleetOfficeProjection(query.data) : null),
-    [query.data],
+    () => (data ? buildFleetOfficeProjection(data) : null),
+    [data],
   )
   const state = projection?.state ?? null
 
@@ -451,7 +508,7 @@ export function FleetScreen() {
       setSelectedAgentId(next.selectedAgentId)
   }, [selectedAgentId, selectedNodeId, state])
 
-  if (query.isError) {
+  if (criticalQuery.isError) {
     return (
       <div className="flex h-full items-center justify-center bg-[#101c26] p-6 text-center">
         <div>
@@ -459,13 +516,13 @@ export function FleetScreen() {
             AI Fleet Office could not load
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            {query.error instanceof Error
-              ? query.error.message
+            {criticalQuery.error instanceof Error
+              ? criticalQuery.error.message
               : 'Unknown error'}
           </p>
           <button
             type="button"
-            onClick={() => void query.refetch()}
+            onClick={() => void criticalQuery.refetch()}
             className="mt-4 rounded-lg bg-cyan-300 px-4 py-2 text-sm font-semibold text-slate-950"
           >
             Retry
@@ -475,7 +532,7 @@ export function FleetScreen() {
     )
   }
 
-  if (!state || !query.data || !projection) {
+  if (!state || !data || !projection) {
     return (
       <div
         role="status"
@@ -487,7 +544,6 @@ export function FleetScreen() {
     )
   }
 
-  const data = query.data
   const viewModel = projection.viewModel
   const handleSelectNode = (nodeId: FleetNodeId) => {
     setSelectedNodeId(nodeId)
@@ -608,8 +664,8 @@ export function FleetScreen() {
 
           <button
             type="button"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
+            onClick={() => void criticalQuery.refetch()}
+            disabled={criticalQuery.isFetching || optionalQuery.isFetching}
             title="Refresh Board and fleet state"
             aria-label="Refresh Board and fleet state"
             className="absolute left-1/2 top-2 z-10 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded border border-slate-700/70 bg-[#132634]/90 px-3 py-2 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur hover:bg-[#1b3443] disabled:opacity-50"
@@ -618,7 +674,10 @@ export function FleetScreen() {
               icon={ArrowReloadHorizontalIcon}
               size={13}
               className={
-                query.isFetching && !reducedMotion ? 'animate-spin' : ''
+                (criticalQuery.isFetching || optionalQuery.isFetching) &&
+                !reducedMotion
+                  ? 'animate-spin'
+                  : ''
               }
             />
             {data.board.writeEnabled ? 'WRITES ENABLED' : 'READ ONLY'} · 30s
