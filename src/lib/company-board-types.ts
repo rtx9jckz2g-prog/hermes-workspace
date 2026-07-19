@@ -259,7 +259,7 @@ export type CompanyHostStatus = {
   leaseEpoch: number | null
   leaseExpiresAt: string | null
   failoverReady: boolean
-  pendingSyncEvents: number
+  pendingSyncEvents: number | null
   note: string
 }
 

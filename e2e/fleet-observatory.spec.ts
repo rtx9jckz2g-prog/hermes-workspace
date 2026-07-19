@@ -286,6 +286,80 @@ test('stale node data is disclosed as stale rather than live', async ({
   await expect(page.getByText(/stale/i).first()).toBeVisible()
 })
 
+test('truth panels independently suppress stale Board and stale route evidence', async ({ page }) => {
+  await page.route('**/api/company-board-state', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.generatedAt = new Date().toISOString()
+    await route.fulfill({ response, json })
+  })
+  await page.route('**/api/company-board-route', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.resolvedAt = '2026-07-10T00:00:00.000Z'
+    await route.fulfill({ response, json })
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForCommandCenter(page)
+  const routePanel = page.getByRole('region', { name: 'Fleet route status' })
+  await expect(routePanel).toContainText('Route discovery unavailable or stale')
+  await expect(routePanel).toContainText('Hidden while route discovery is stale or unavailable')
+  await expect(routePanel).not.toContainText('Discovery does not enable writes')
+  expect(await routePanel.innerText()).not.toMatch(/https?:\/\//)
+
+  await page.unroute('**/api/company-board-state')
+  await page.unroute('**/api/company-board-route')
+  await page.route('**/api/company-board-state', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.generatedAt = '2026-07-10T00:00:00.000Z'
+    await route.fulfill({ response, json })
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await waitForCommandCenter(page)
+  await expect(routePanel).toContainText('Board truth unavailable or stale')
+  await expect(page.getByRole('region', { name: 'Fleet task lineage' })).toContainText('Lineage is hidden')
+})
+
+test('truth panels fit a 390px viewport without exposing route URLs', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({
+    ...devices['Pixel 7'],
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await page.route('**/api/update/status', (route) => route.fulfill({ status: 200, json: neutralUpdateStatus }))
+  for (const pattern of ['**/api/company-board-state', '**/api/company-board-route']) {
+    await page.route(pattern, async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      if ('generatedAt' in json) json.generatedAt = new Date().toISOString()
+      if ('resolvedAt' in json) json.resolvedAt = new Date().toISOString()
+      await route.fulfill({ response, json })
+    })
+  }
+  try {
+    const baseURL = String(testInfo.project.use.baseURL)
+    await page.goto(new URL('/fleet', baseURL).toString(), { waitUntil: 'domcontentloaded' })
+    await waitForCommandCenter(page)
+    for (const name of ['Fleet route status', 'Fleet task lineage']) {
+      const panel = page.getByRole('region', { name })
+      await expect(panel).toBeVisible()
+      const box = await panel.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(391)
+      expect(await panel.innerText()).not.toMatch(/https?:\/\//)
+    }
+    const metrics = await page.evaluate(() => ({
+      width: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }))
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width + 1)
+  } finally {
+    await context.close()
+  }
+})
+
 test('optional source failure leaves a usable degraded command center and recovers Board-backed campus on refresh', async ({
   page,
 }) => {
