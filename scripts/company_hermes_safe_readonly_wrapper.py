@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import re
+import stat
 import sys
 import urllib.request
 from typing import Any, NoReturn, TypedDict, cast
@@ -18,6 +19,7 @@ MAX_SPEC_BYTES = 16 * 1024
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 EXPECTED_KEYS = {
     "schemaVersion",
+    "capabilityId",
     "taskId",
     "operationId",
     "workerId",
@@ -30,6 +32,7 @@ HERMES = pathlib.Path.home() / ".hermes" / "hermes-agent" / "venv" / "bin" / "he
 PROVIDER = "openrouter"
 MODEL = "openai/gpt-oss-20b:free"
 ENDPOINTS_URL = "https://openrouter.ai/api/v1/models/openai/gpt-oss-20b%3Afree/endpoints"
+KILL_SWITCH_ENV = "COMPANY_PRODUCTION_KILL_SWITCH"
 
 
 class TaskInput(TypedDict):
@@ -38,6 +41,7 @@ class TaskInput(TypedDict):
 
 class WorkSpec(TypedDict):
     schemaVersion: int
+    capabilityId: str
     taskId: str
     operationId: str
     workerId: str
@@ -61,7 +65,11 @@ def read_spec() -> WorkSpec:
         fail("work spec is malformed")
     if not isinstance(value, dict) or set(value) != EXPECTED_KEYS:
         fail("work spec schema is invalid")
-    if value.get("schemaVersion") != 1 or value.get("nodeId") != "mac-studio":
+    if (
+        value.get("schemaVersion") != 1
+        or value.get("capabilityId") != "hermes-safe-readonly-v1"
+        or value.get("nodeId") != "mac-studio"
+    ):
         fail("work spec identity is invalid")
     for key in ("taskId", "operationId", "workerId", "runId"):
         if not isinstance(value.get(key), str) or not IDENTIFIER.fullmatch(value[key]):
@@ -96,11 +104,34 @@ def verify_model_is_still_free() -> None:
         fail("free model availability check failed")
 
 
+def require_execution_enabled() -> None:
+    value = os.environ.get(KILL_SWITCH_ENV, "")
+    path = pathlib.Path(value)
+    if not value or not path.is_absolute():
+        fail("kill switch path is invalid")
+    try:
+        info = path.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or path.is_symlink()
+            or info.st_uid != os.getuid()
+            or info.st_nlink != 1
+            or info.st_mode & 0o077
+            or path.read_bytes() != b"enabled\n"
+        ):
+            fail("production execution is disabled")
+    except SystemExit:
+        raise
+    except Exception:
+        fail("production execution is disabled")
+
+
 def main() -> None:
     spec = read_spec()
     instruction = spec["taskInput"]["instruction"]
     if not HERMES.is_file() or HERMES.is_symlink():
         fail("pinned Hermes runtime entrypoint is unavailable")
+    require_execution_enabled()
     verify_model_is_still_free()
     prompt = (
         "Company AI Fleet read-only production canary. "
@@ -115,6 +146,7 @@ def main() -> None:
         "LC_ALL": "en_US.UTF-8",
         "NO_COLOR": "1",
     }
+    require_execution_enabled()
     os.execve(
         str(HERMES),
         [

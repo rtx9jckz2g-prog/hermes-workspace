@@ -620,7 +620,10 @@ export async function handleCompanyPrivateOperationExecution(
         options.localExecutionIdentity,
         Date.parse(envelope.permit.issuedAt),
       )
-      const settled = options.receiptStore.read(envelope.requestId)
+      const settled = options.receiptStore.readBound(
+        envelope.executionRequest,
+        permit,
+      )
       if (settled === null) {
         return errorResponse('permit-rejected', 409, envelope.requestId)
       }

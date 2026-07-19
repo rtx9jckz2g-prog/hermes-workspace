@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,6 +23,7 @@ import { CompanyEventWriter } from './company-event-writer'
 import { CompanyHostControlStore } from './company-host-control-store'
 import { getCompanyBoardPaths } from './company-board-paths'
 import { readAllCompanyEvents } from './company-board-store'
+import { canonicalJson } from './company-event-spool'
 import type { AddressInfo } from 'node:net'
 import type {
   CompanyDispatchExecutionRequestV1,
@@ -149,12 +150,13 @@ function signedEnvelope(
   permit: CompanyDispatchOperationPermitV1,
   privateKey = TRANSPORT_PRIVATE_KEY,
   keyId = TRANSPORT_SIGNING_KEY_ID,
+  request = executionRequest(),
 ) {
   const unsigned = {
     schemaVersion: 1 as const,
     kind: 'company-private-operation-execute-request' as const,
-    requestId: executionRequest().operationId,
-    executionRequest: executionRequest(),
+    requestId: request.operationId,
+    executionRequest: request,
     permit,
   }
   return {
@@ -362,6 +364,73 @@ describe('private claim-bound operation transport', () => {
         )
       ).status,
     ).toBe(200)
+    expect(calls).toBe(1)
+  })
+
+  it('rejects an expired terminal replay whose persisted claim binding differs', async () => {
+    const { writer } = fixture()
+    const permit = reservePermit(writer)
+    const stateRoot = privateStateRoot('operation-handler-bound-replay-')
+    let calls = 0
+    const active = handlerOptions(
+      () => {
+        calls += 1
+        return receipt()
+      },
+      { receiptStore: new CompanyPrivateOperationReceiptStore(stateRoot) },
+    )
+    expect(
+      (
+        await handleCompanyPrivateOperationExecution(
+          authenticatedRequest(permit),
+          active,
+          { remoteAddress: '127.0.0.1' },
+        )
+      ).status,
+    ).toBe(200)
+
+    const changedRequest = {
+      ...executionRequest(),
+      taskId: 'TASK-TRANSPORT-OTHER',
+    }
+    const changedPermit = {
+      ...permit,
+      taskId: changedRequest.taskId,
+      requestDigest: createHash('sha256')
+        .update(canonicalJson(changedRequest))
+        .digest('hex'),
+    }
+    const changedEnvelope = signedEnvelope(
+      changedPermit,
+      TRANSPORT_PRIVATE_KEY,
+      TRANSPORT_SIGNING_KEY_ID,
+      changedRequest,
+    )
+    const expired = handlerOptions(
+      () => {
+        calls += 1
+        return receipt()
+      },
+      {
+        receiptStore: new CompanyPrivateOperationReceiptStore(stateRoot),
+        nowMs: () => NOW + 6_000,
+      },
+    )
+    const response = await handleCompanyPrivateOperationExecution(
+      new Request(ENDPOINT, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${TRANSPORT_CREDENTIAL}`,
+          'content-type': 'application/json',
+          'x-company-client-node': 'mini',
+          'x-company-request-id': changedRequest.operationId,
+        },
+        body: JSON.stringify(changedEnvelope),
+      }),
+      expired,
+      { remoteAddress: '127.0.0.1' },
+    )
+    expect(response.status).toBe(409)
     expect(calls).toBe(1)
   })
 

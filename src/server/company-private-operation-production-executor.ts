@@ -21,6 +21,7 @@ export class CompanyPrivateProductionExecutorError extends Error {}
 
 export type CompanyPrivateProductionExecutorConfigV1 = {
   schemaVersion: 1
+  capabilityId: 'hermes-safe-readonly-v1'
   productionExecutionEnabled: boolean
   killSwitchPath: string
   workSpecDirectory: string
@@ -35,6 +36,7 @@ export type CompanyPrivateProductionExecutorOptions = {
 
 type CompanyPrivateProductionWorkSpecV1 = {
   schemaVersion: 1
+  capabilityId: 'hermes-safe-readonly-v1'
   taskId: string
   operationId: string
   workerId: string
@@ -43,10 +45,10 @@ type CompanyPrivateProductionWorkSpecV1 = {
   taskInput: JsonValue
 }
 
-const AUDITED_ADAPTER_ID = 'hermes-safe-readonly-v1'
+export const AUDITED_ADAPTER_ID = 'hermes-safe-readonly-v1'
 // SHA-256 of scripts/company_hermes_safe_readonly_wrapper.py. Updating the
 // audited wrapper requires an explicit source change and review here as well.
-export const AUDITED_HERMES_SAFE_READONLY_WRAPPER_SHA256 = '33e072d3bac88c87ebfd5e62a39231889e985ba88ddff586ac102d370f802137'
+export const AUDITED_HERMES_SAFE_READONLY_WRAPPER_SHA256 = '75f25448877d92b7c1cb20858b36905c4927da633189eedadc0f81c1179c619c'
 const ADAPTER_TIMEOUT_MS = 300_000
 const ADAPTER_TERMINATION_GRACE_MS = 1_000
 
@@ -136,7 +138,7 @@ function readPrivateFile(path: string): Buffer {
 }
 
 export function validateCompanyPrivateProductionExecutorConfig(input: unknown): CompanyPrivateProductionExecutorConfigV1 {
-  if (!record(input) || !exact(input, ['schemaVersion', 'productionExecutionEnabled', 'killSwitchPath', 'workSpecDirectory', 'resultDirectory', 'journalDirectory', 'adapterPath']) || input.schemaVersion !== 1 || typeof input.productionExecutionEnabled !== 'boolean' || typeof input.killSwitchPath !== 'string' || typeof input.workSpecDirectory !== 'string' || typeof input.resultDirectory !== 'string' || typeof input.journalDirectory !== 'string' || typeof input.adapterPath !== 'string') {
+  if (!record(input) || !exact(input, ['schemaVersion', 'capabilityId', 'productionExecutionEnabled', 'killSwitchPath', 'workSpecDirectory', 'resultDirectory', 'journalDirectory', 'adapterPath']) || input.schemaVersion !== 1 || input.capabilityId !== AUDITED_ADAPTER_ID || typeof input.productionExecutionEnabled !== 'boolean' || typeof input.killSwitchPath !== 'string' || typeof input.workSpecDirectory !== 'string' || typeof input.resultDirectory !== 'string' || typeof input.journalDirectory !== 'string' || typeof input.adapterPath !== 'string') {
     throw new CompanyPrivateProductionExecutorError('Production executor configuration schema is invalid')
   }
   assertTrustedDirectory(dirname(input.adapterPath))
@@ -145,7 +147,7 @@ export function validateCompanyPrivateProductionExecutorConfig(input: unknown): 
   assertTrustedDirectory(input.resultDirectory)
   assertTrustedDirectory(input.journalDirectory)
   readPrivateFile(input.killSwitchPath)
-  return { schemaVersion: 1, productionExecutionEnabled: input.productionExecutionEnabled, killSwitchPath: input.killSwitchPath, workSpecDirectory: input.workSpecDirectory, resultDirectory: input.resultDirectory, journalDirectory: input.journalDirectory, adapterPath: input.adapterPath }
+  return { schemaVersion: 1, capabilityId: AUDITED_ADAPTER_ID, productionExecutionEnabled: input.productionExecutionEnabled, killSwitchPath: input.killSwitchPath, workSpecDirectory: input.workSpecDirectory, resultDirectory: input.resultDirectory, journalDirectory: input.journalDirectory, adapterPath: input.adapterPath }
 }
 
 export function readCompanyPrivateProductionExecutorConfig(path: string): CompanyPrivateProductionExecutorConfigV1 {
@@ -162,7 +164,7 @@ function readWorkSpec(config: CompanyPrivateProductionExecutorConfigV1, digest: 
   if (createHash('sha256').update(bytes).digest('hex') !== digest) throw new CompanyPrivateProductionExecutorError('Work spec bytes do not match their digest')
   let parsed: unknown
   try { parsed = JSON.parse(bytes.toString('utf8')) } catch { throw new CompanyPrivateProductionExecutorError('Work spec is malformed') }
-  if (!record(parsed) || !exact(parsed, ['schemaVersion', 'taskId', 'operationId', 'workerId', 'nodeId', 'runId', 'taskInput']) || parsed.schemaVersion !== 1 || typeof parsed.taskId !== 'string' || typeof parsed.operationId !== 'string' || typeof parsed.workerId !== 'string' || parsed.nodeId !== 'mac-studio' || typeof parsed.runId !== 'string' || Buffer.byteLength(canonicalJson(parsed.taskInput as JsonValue)) > 16 * 1024 || ![parsed.taskId, parsed.operationId, parsed.workerId, parsed.runId].every((value) => IDENTIFIER.test(value))) {
+  if (!record(parsed) || !exact(parsed, ['schemaVersion', 'capabilityId', 'taskId', 'operationId', 'workerId', 'nodeId', 'runId', 'taskInput']) || parsed.schemaVersion !== 1 || parsed.capabilityId !== config.capabilityId || typeof parsed.taskId !== 'string' || typeof parsed.operationId !== 'string' || typeof parsed.workerId !== 'string' || parsed.nodeId !== 'mac-studio' || typeof parsed.runId !== 'string' || Buffer.byteLength(canonicalJson(parsed.taskInput as JsonValue)) > 16 * 1024 || ![parsed.taskId, parsed.operationId, parsed.workerId, parsed.runId].every((value) => IDENTIFIER.test(value))) {
     throw new CompanyPrivateProductionExecutorError('Work spec schema is invalid')
   }
   if (Buffer.from(canonicalJson(parsed as JsonValue), 'utf8').compare(bytes) !== 0) throw new CompanyPrivateProductionExecutorError('Work spec bytes are not canonical')
@@ -214,7 +216,7 @@ async function runProcess(config: CompanyPrivateProductionExecutorConfigV1, spec
   try {
     durableJson(config.journalDirectory, journalName, { schemaVersion: 1, operationId, ...binding, state: 'started', startedAt: new Date().toISOString() })
     return await new Promise((resolvePromise, reject) => {
-    const child = spawn(config.adapterPath, [], { cwd: dirname(config.adapterPath), env: {}, shell: false, detached: true, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const child = spawn(config.adapterPath, [], { cwd: dirname(config.adapterPath), env: { COMPANY_PRODUCTION_KILL_SWITCH: config.killSwitchPath }, shell: false, detached: true, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let stdout = Buffer.alloc(0); let stderr = Buffer.alloc(0); let timedOut = false; let disabled = false; let overflow = false; let terminating = false; let settled = false; let killTimer: NodeJS.Timeout | undefined; let exitCode: number | null = null; let exitSignal: NodeJS.Signals | null = null
     const reconciliation = (reason: string) => {
       try { durableJson(config.journalDirectory, journalName, { schemaVersion: 1, operationId, ...binding, state: 'reconciliation-required', reconciliation: 'outcome-uncertain', reason, observedAt: new Date().toISOString() }) } catch {}
@@ -254,7 +256,7 @@ async function runProcess(config: CompanyPrivateProductionExecutorConfigV1, spec
     }
     child.stdout.on('data', (chunk: Buffer) => capture('stdout', chunk)); child.stderr.on('data', (chunk: Buffer) => capture('stderr', chunk))
     const timeout = setTimeout(() => { timedOut = true; terminate() }, ADAPTER_TIMEOUT_MS)
-    const killPoll = setInterval(() => { try { if (!enabled(config.killSwitchPath)) { disabled = true; terminate() } } catch { disabled = true; terminate() } }, 100)
+    const killPoll = setInterval(() => { try { if (!enabled(config.killSwitchPath)) { disabled = true; terminate() } } catch { disabled = true; terminate() } }, 10)
     child.once('error', () => { clearTimeout(timeout); if (killTimer) clearTimeout(killTimer); clearInterval(killPoll); if (!settled) { settled = true; reconciliation('spawn-error'); reject(new CompanyPrivateProductionExecutorError('Production executable spawn failed; operator reconciliation is required')) } })
     child.once('close', (code, signal) => {
       clearTimeout(timeout)

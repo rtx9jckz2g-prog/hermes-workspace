@@ -321,6 +321,32 @@ export class CompanyPrivateOperationReceiptStore {
     return validateCompanySandboxExecutionReceipt(raw, operationId)
   }
 
+  readBound(
+    request: Readonly<CompanyDispatchExecutionRequestV1>,
+    permit: Readonly<CompanyDispatchOperationPermitV1>,
+  ): CompanySandboxExecutionReceiptV1 | null {
+    const incoming = executionClaim(request, permit)
+    const completed = this.read(incoming.operationId)
+    if (completed === null) return null
+    const claimDirectory = join(
+      this.directory,
+      `${incoming.operationId}.executing`,
+    )
+    assertPrivateDirectory(claimDirectory)
+    if (existsSync(join(claimDirectory, 'reconciliation.json'))) {
+      throw new CompanyPrivateOperationReceiptStoreError(
+        'Operation receipt requires reconciliation before replay',
+      )
+    }
+    const persisted = readClaimFile(claimDirectory)
+    if (!sameClaim(persisted, incoming)) {
+      throw new CompanyPrivateOperationReceiptConflictError(
+        'Operation terminal replay claim binding conflicts',
+      )
+    }
+    return completed
+  }
+
   claim(
     request: Readonly<CompanyDispatchExecutionRequestV1>,
     permit: Readonly<CompanyDispatchOperationPermitV1>,

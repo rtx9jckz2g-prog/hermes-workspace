@@ -17,9 +17,9 @@ function fixture(enabled = true) {
   for (const path of [specs, results, journals]) mkdirSync(path, { mode: 0o700 })
   const kill = join(root, 'kill'); writeFileSync(kill, 'enabled\n', { mode: 0o600 })
   const adapterPath = join(root, 'company_hermes_safe_readonly_wrapper.py'); writeFileSync(adapterPath, readFileSync(WRAPPER), { mode: 0o700 })
-  const spec = { schemaVersion: 1, taskId: 'TASK-1', operationId: 'operation-1', workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-1', taskInput: { instruction: 'fail before runtime\u0001' } }
+  const spec = { schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', taskId: 'TASK-1', operationId: 'operation-1', workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-1', taskInput: { instruction: 'fail before runtime\u0001' } }
   const bytes = Buffer.from(canonicalJson(spec as JsonValue)); const digest = createHash('sha256').update(bytes).digest('hex'); writeFileSync(join(specs, `${digest}.json`), bytes, { mode: 0o600 })
-  const config = { schemaVersion: 1, productionExecutionEnabled: enabled, killSwitchPath: kill, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath }
+  const config = { schemaVersion: 1, capabilityId: 'hermes-safe-readonly-v1', productionExecutionEnabled: enabled, killSwitchPath: kill, workSpecDirectory: specs, resultDirectory: results, journalDirectory: journals, adapterPath }
   const configPath = join(root, 'config.json'); const writeConfig = (value: unknown = config) => writeFileSync(configPath, canonicalJson(value as JsonValue), { mode: 0o600 }); writeConfig()
   const request: CompanyDispatchExecutionRequestV1 = { schemaVersion: 1, operationId: 'operation-1', taskId: 'TASK-1', action: 'company-task-run', workSpecDigest: digest }
   const permit: CompanyDispatchOperationPermitV1 = { schemaVersion: 1, kind: 'company-dispatch-operation-permit', operationId: request.operationId, taskId: request.taskId, action: request.action, workSpecDigest: request.workSpecDigest, requestDigest: 'a'.repeat(64), claimId: 'claim-1', claimEpoch: 1, workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-1', issuedAt: '2026-07-19T00:00:00.000Z', expiresAt: '2026-07-19T00:05:00.000Z', signature: 'b'.repeat(64) }

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -7,15 +7,17 @@ import { describe, expect, it } from 'vitest'
 const WRAPPER = new URL('./company_hermes_safe_readonly_wrapper.py', import.meta.url).pathname
 
 function spec() {
-  return JSON.stringify({
+  const validSpec = {
     schemaVersion: 1,
+    capabilityId: 'hermes-safe-readonly-v1',
     taskId: 'TASK-CANARY-001',
     operationId: 'operation-canary-001',
     workerId: 'mac-pm',
     nodeId: 'mac-studio',
     runId: 'run-production-canary-v1',
     taskInput: { instruction: 'Reply exactly CANARY_OK.' },
-  })
+  }
+  return JSON.stringify(validSpec)
 }
 
 describe('fixed Hermes safe read-only wrapper', () => {
@@ -42,12 +44,29 @@ describe('fixed Hermes safe read-only wrapper', () => {
     expect(missingRuntime.stderr).toContain('runtime entrypoint is unavailable')
   })
 
+  it('requires a private enabled kill switch before the model pricing preflight', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-readonly-wrapper-kill-'))
+    const runtimeDirectory = join(home, '.hermes/hermes-agent/venv/bin')
+    mkdirSync(runtimeDirectory, { recursive: true, mode: 0o700 })
+    writeFileSync(join(runtimeDirectory, 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o700 })
+    const disabled = spawnSync('/usr/bin/python3', [WRAPPER], {
+      input: spec(),
+      encoding: 'utf8',
+      env: { HOME: home, PATH: '/usr/bin:/bin' },
+    })
+    expect(disabled.status).toBe(64)
+    expect(disabled.stdout).toBe('')
+    expect(disabled.stderr).toContain('kill switch path is invalid')
+  })
+
   it('uses execve without a shell and hard-codes Hermes safe mode', () => {
     const source = readFileSync(WRAPPER, 'utf8')
     expect(source).toContain('os.execve(')
     expect(source).toContain('PROVIDER = "openrouter"')
     expect(source).toContain('MODEL = "openai/gpt-oss-20b:free"')
     expect(source).toContain('verify_model_is_still_free()')
+    expect(source).toContain('KILL_SWITCH_ENV = "COMPANY_PRODUCTION_KILL_SWITCH"')
+    expect(source.match(/require_execution_enabled\(\)/g)?.length).toBeGreaterThanOrEqual(3)
     expect(source).toContain('"--toolsets",')
     expect(source).not.toMatch(/shell\s*=\s*True|os\.system|subprocess/)
   })

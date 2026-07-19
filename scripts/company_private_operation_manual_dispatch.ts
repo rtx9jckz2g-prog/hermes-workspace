@@ -27,7 +27,7 @@ export type CompanyPrivateOperationManualDispatchDependencies = {
 function tailscaleEndpoint(value: string): boolean {
   try {
     const url = new URL(value); const parts = url.hostname.split('.'); const octets = parts.map(Number)
-    return url.protocol === 'http:' && url.pathname === '/v1/company/operations/execute' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && Number.isSafeInteger(Number(url.port)) && Number(url.port) >= 1 && Number(url.port) <= 65_535 && parts.length === 4 && octets.every((part, index) => Number.isInteger(part) && part >= 0 && part <= 255 && String(part) === parts[index]) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
+    return url.protocol === 'http:' && url.pathname === '/internal/company/operations/v1/execute' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && Number.isSafeInteger(Number(url.port)) && Number(url.port) >= 1 && Number(url.port) <= 65_535 && parts.length === 4 && octets.every((part, index) => Number.isInteger(part) && part >= 0 && part <= 255 && String(part) === parts[index]) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127
   } catch { return false }
 }
 

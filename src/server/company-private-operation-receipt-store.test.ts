@@ -83,6 +83,7 @@ describe('private operation receipt store', () => {
     expect(store.persistClaimed(receipt(), request(), permit())).toEqual(receipt())
     expect(store.persistClaimed(receipt(), request(), permit())).toEqual(receipt())
     expect(store.read(OPERATION_ID)).toEqual(receipt())
+    expect(store.readBound(request(), permit())).toEqual(receipt())
     expect(store.claim(request(), permit())).toEqual({
       status: 'completed',
       receipt: receipt(),
@@ -142,6 +143,7 @@ describe('private operation receipt store', () => {
       store.claim(request(), permit()); store.persistClaimed(receipt(), request(), permit())
       const [changedRequest, changedPermit] = changed()
       expect(() => store.claim(changedRequest, changedPermit), name).toThrow()
+      expect(() => store.readBound(changedRequest, changedPermit), name).toThrow()
     }
   }, 20_000)
 
