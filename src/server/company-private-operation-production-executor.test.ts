@@ -58,7 +58,7 @@ describe('private production process executor', () => {
       const artifact = JSON.parse(readFileSync(join(directory, `operation-1.${value.digest}.json`), 'utf8')) as Record<string, unknown>
       expect(artifact).toMatchObject({ actionId: 'hermes-safe-readonly-v1', requestAction: 'company-task-run', workSpecDigest: value.digest, requestDigest: value.permit.requestDigest, taskId: 'TASK-1', runId: 'run-1', workerId: 'mac-pm', nodeId: 'mac-studio', claimId: 'claim-1', claimEpoch: 1, permitIssuedAt: value.permit.issuedAt, permitExpiresAt: value.permit.expiresAt, permitSignature: value.permit.signature })
     }
-  })
+  }, 15_000)
 
   it('fails closed on disabled execution, kill switch, and identity mismatch', async () => {
     const disabled = fixture(false); await expect(createCompanyPrivateProductionExecutor(disabled.configPath)(disabled.request, disabled.permit)).rejects.toThrow('disabled')

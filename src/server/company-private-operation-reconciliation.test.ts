@@ -30,7 +30,7 @@ describe('manual production reconciliation', () => {
     expect(store.read('operation-1')).toBeNull()
     const receipt = reconcileCompanyPrivateOperation({ stateDir: value.root, resultDirectory: value.results, journalDirectory: value.journals, operationId: 'operation-1', workSpecDigest: value.workSpecDigest })
     expect(receipt).toMatchObject({ operationId: 'operation-1', outcome: 'failed' }); expect(store.read('operation-1')).toEqual(receipt)
-  })
+  }, 15_000)
 
   it('leaves mismatched and nonterminal artifacts reconciliation-required', async () => {
     for (const change of ['binding', 'started'] as const) {

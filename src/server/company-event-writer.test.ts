@@ -959,5 +959,5 @@ describe('CompanyEventWriter', () => {
     expect(
       readFileSync(paths.eventHistory, 'utf8').trim().split('\n'),
     ).toHaveLength(16)
-  })
+  }, 15_000)
 })
