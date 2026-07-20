@@ -60,6 +60,7 @@ type CompanyProductionSchedulerReservationV1 = {
   reservedAt: string
   status: 'reserved' | 'completed'
   completedAt: string | null
+  receiptDigest: string | null
 }
 
 type CompanyProductionSchedulerStateV1 = {
@@ -75,6 +76,7 @@ export type CompanyProductionSchedulerReservationResultV1 =
       reason: string
       schedulerActionAllowed: false
       reconciliationActionAllowed: false
+      archiveActionAllowed: false
       automaticFailoverAllowed: false
     }
   | {
@@ -85,8 +87,10 @@ export type CompanyProductionSchedulerReservationResultV1 =
       operationId: string
       reservationDigest: string
       leaderEpoch: number
+      reservationStatus: 'reserved'
       schedulerActionAllowed: true
       reconciliationActionAllowed: false
+      archiveActionAllowed: false
       automaticFailoverAllowed: false
     }
   | {
@@ -97,8 +101,10 @@ export type CompanyProductionSchedulerReservationResultV1 =
       operationId: string
       reservationDigest: string
       leaderEpoch: number
+      reservationStatus: 'reserved' | 'completed'
       schedulerActionAllowed: false
       reconciliationActionAllowed: boolean
+      archiveActionAllowed: boolean
       automaticFailoverAllowed: false
     }
 
@@ -161,10 +167,10 @@ function assertInsideTrustedRoot(path: string, trustedRoot: string): void {
 }
 
 /**
- * Reads one private scheduler authority file through a no-follow descriptor.
- * Callers must use the same private root for every scheduler authority input.
+ * Reads one private scheduler authority file through a no-follow descriptor and
+ * returns the stable descriptor identity that was also verified against its name.
  */
-export function readCompanyProductionSchedulerPrivateFile(path: string, trustedRoot: string, maximumBytes = 64 * 1024, afterOpen?: (path: string) => void): Buffer {
+export function readCompanyProductionSchedulerPrivateFileSnapshot(path: string, trustedRoot: string, maximumBytes = 64 * 1024, afterOpen?: (path: string) => void): { bytes: Buffer; device: number; inode: number } {
   if (!isAbsolute(path) || resolve(path) !== path) throw new CompanyProductionSchedulerStoreError('Scheduler control path must be absolute')
   assertInsideTrustedRoot(path, trustedRoot)
   let descriptor: number
@@ -179,8 +185,13 @@ export function readCompanyProductionSchedulerPrivateFile(path: string, trustedR
     const after = fstatSync(descriptor)
     const named = lstatSync(path)
     if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || named.isSymbolicLink() || named.dev !== after.dev || named.ino !== after.ino || bytes.length !== after.size) throw new CompanyProductionSchedulerStoreError('Scheduler control file changed during read')
-    return bytes
+    return { bytes, device: after.dev, inode: after.ino }
   } finally { closeSync(descriptor) }
+}
+
+/** Reads one private scheduler authority file through a no-follow descriptor. */
+export function readCompanyProductionSchedulerPrivateFile(path: string, trustedRoot: string, maximumBytes = 64 * 1024, afterOpen?: (path: string) => void): Buffer {
+  return readCompanyProductionSchedulerPrivateFileSnapshot(path, trustedRoot, maximumBytes, afterOpen).bytes
 }
 
 export function createCompanyProductionSchedulerControlSignature(
@@ -217,20 +228,27 @@ function validateState(input: unknown): CompanyProductionSchedulerStateV1 {
     throw new CompanyProductionSchedulerStoreError('Scheduler reservation state is invalid')
   }
   const operationIds = new Set<string>()
+  const reservations: Array<CompanyProductionSchedulerReservationV1> = []
   for (const item of input.reservations) {
-    if (!record(item) || !exact(item, ['schemaVersion', 'operationId', 'candidateDigest', 'leaderEpoch', 'emergencyStopGeneration', 'reservedAt', 'status', 'completedAt']) || item.schemaVersion !== 1 || typeof item.operationId !== 'string' || !IDENTIFIER.test(item.operationId) || typeof item.candidateDigest !== 'string' || !/^[a-f0-9]{64}$/.test(item.candidateDigest) || !Number.isSafeInteger(item.leaderEpoch) || (item.leaderEpoch as number) < 1 || !Number.isSafeInteger(item.emergencyStopGeneration) || (item.emergencyStopGeneration as number) < 1 || (item.status !== 'reserved' && item.status !== 'completed') || operationIds.has(item.operationId)) {
+    const legacy = record(item) && exact(item, ['schemaVersion', 'operationId', 'candidateDigest', 'leaderEpoch', 'emergencyStopGeneration', 'reservedAt', 'status', 'completedAt'])
+    const current = record(item) && exact(item, ['schemaVersion', 'operationId', 'candidateDigest', 'leaderEpoch', 'emergencyStopGeneration', 'reservedAt', 'status', 'completedAt', 'receiptDigest'])
+    if (!record(item) || (!legacy && !current) || item.schemaVersion !== 1 || typeof item.operationId !== 'string' || !IDENTIFIER.test(item.operationId) || typeof item.candidateDigest !== 'string' || !/^[a-f0-9]{64}$/.test(item.candidateDigest) || !Number.isSafeInteger(item.leaderEpoch) || (item.leaderEpoch as number) < 1 || !Number.isSafeInteger(item.emergencyStopGeneration) || (item.emergencyStopGeneration as number) < 1 || (item.status !== 'reserved' && item.status !== 'completed') || operationIds.has(item.operationId)) {
       throw new CompanyProductionSchedulerStoreError('Scheduler reservation entry is invalid')
     }
     canonicalTime(item.reservedAt, 'reservedAt')
     if (item.status === 'reserved' ? item.completedAt !== null : typeof item.completedAt !== 'string') throw new CompanyProductionSchedulerStoreError('Scheduler reservation completion is invalid')
     if (item.completedAt !== null && Date.parse(canonicalTime(item.completedAt, 'completedAt')) < Date.parse(item.reservedAt as string)) throw new CompanyProductionSchedulerStoreError('Scheduler reservation completion precedes reservation')
+    const receiptDigest = legacy ? null : item.receiptDigest
+    if (receiptDigest !== null && (typeof receiptDigest !== 'string' || !/^[a-f0-9]{64}$/.test(receiptDigest))) throw new CompanyProductionSchedulerStoreError('Scheduler reservation receipt digest is invalid')
+    if (item.status === 'reserved' && receiptDigest !== null) throw new CompanyProductionSchedulerStoreError('Reserved scheduler operation cannot have a receipt digest')
     operationIds.add(item.operationId)
+    reservations.push({ ...(item as unknown as CompanyProductionSchedulerReservationV1), receiptDigest })
   }
-  return input as unknown as CompanyProductionSchedulerStateV1
+  return { schemaVersion: 1, activationId: input.activationId, reservations }
 }
 
 function denied(reason: string): CompanyProductionSchedulerReservationResultV1 {
-  return { schemaVersion: 1, allowed: false, reason, schedulerActionAllowed: false, reconciliationActionAllowed: false, automaticFailoverAllowed: false }
+  return { schemaVersion: 1, allowed: false, reason, schedulerActionAllowed: false, reconciliationActionAllowed: false, archiveActionAllowed: false, automaticFailoverAllowed: false }
 }
 
 function candidateDigest(candidate: CompanyProductionSchedulerCandidateV1): string {
@@ -324,8 +342,10 @@ export class CompanyProductionSchedulerReservationStore {
             operationId: input.operationId,
             reservationDigest: reservationDigest(activation.activationId, existing),
             leaderEpoch: existing.leaderEpoch,
+            reservationStatus: existing.status,
             schedulerActionAllowed: false,
             reconciliationActionAllowed: existing.status === 'reserved' && assessment.eligible,
+            archiveActionAllowed: existing.status === 'completed' && assessment.eligible,
             automaticFailoverAllowed: false,
           }
         }
@@ -340,6 +360,7 @@ export class CompanyProductionSchedulerReservationStore {
           reservedAt: input.now,
           status: 'reserved',
           completedAt: null,
+          receiptDigest: null,
         }
         this.persist({ ...state, reservations: [...state.reservations, reservation] })
         return {
@@ -350,8 +371,10 @@ export class CompanyProductionSchedulerReservationStore {
           operationId: input.operationId,
           reservationDigest: reservationDigest(activation.activationId, reservation),
           leaderEpoch: lease.epoch,
+          reservationStatus: 'reserved',
           schedulerActionAllowed: true,
           reconciliationActionAllowed: false,
+          archiveActionAllowed: false,
           automaticFailoverAllowed: false,
         }
       }, input.now))
@@ -360,9 +383,57 @@ export class CompanyProductionSchedulerReservationStore {
     }
   }
 
-  complete(input: { operationId: string; expectedHostEpoch: number; emergencyStopGeneration: number; now: string }): void {
+  withArchiveAuthority<T>(input: {
+    activation: unknown
+    candidate: CompanyProductionSchedulerCandidateV1
+    expectedHostEpoch: number
+    operationId: string
+    receiptDigest: string
+    now: string
+  }, action: (revalidate: () => void) => T): T {
+    if (!IDENTIFIER.test(input.operationId) || !/^[a-f0-9]{64}$/.test(input.receiptDigest) || !Number.isSafeInteger(input.expectedHostEpoch) || input.expectedHostEpoch < 1) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority input is invalid')
+    const activation = validateCompanyProductionSchedulerActivation(input.activation, this.activationAuthorityKey)
     const nowMs = Date.parse(input.now)
-    if (!IDENTIFIER.test(input.operationId) || !Number.isFinite(nowMs) || new Date(nowMs).toISOString() !== input.now) throw new CompanyProductionSchedulerStoreError('Scheduler completion input is invalid')
+    if (!Number.isFinite(nowMs) || new Date(nowMs).toISOString() !== input.now) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority clock is invalid')
+    return this.hostControlStore.withAuthority('mini', input.expectedHostEpoch, nowMs, () => this.withLock(() => {
+      const revalidate = (): void => {
+        const lease = this.hostControlStore.assertAuthority('mini', input.expectedHostEpoch, nowMs)
+        const state = this.read()
+        const control = readCompanyProductionSchedulerControl(this.controlPath, this.trustedRoot, this.activationAuthorityKey, this.options.faultAfterPrivateFileOpen)
+        if (state.activationId !== activation.activationId || control.activationId !== activation.activationId || !control.schedulerEnabled || !control.productionExecutionEnabled || control.emergencyStopGeneration !== activation.emergencyStopGeneration) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority is unavailable')
+        let killSwitchEnabled = false
+        try { killSwitchEnabled = readCompanyProductionSchedulerPrivateFile(control.killSwitchPath, this.trustedRoot, 64, this.options.faultAfterPrivateFileOpen).toString('utf8') === 'enabled\n' } catch { throw new CompanyProductionSchedulerStoreError('Scheduler archive authority is unavailable') }
+        if (!killSwitchEnabled) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority is unavailable')
+        const current = state.reservations.find((item) => item.operationId === input.operationId)
+        if (!current || current.status !== 'completed' || current.receiptDigest !== input.receiptDigest || current.candidateDigest !== candidateDigest(input.candidate) || current.leaderEpoch !== input.expectedHostEpoch || current.emergencyStopGeneration !== activation.emergencyStopGeneration) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority is fenced')
+        const assessment = assessCompanyProductionSchedulerPolicy({
+          activation,
+          authorityKey: this.activationAuthorityKey,
+          runtime: {
+            schemaVersion: 1,
+            schedulerEnabled: control.schedulerEnabled,
+            productionExecutionEnabled: control.productionExecutionEnabled,
+            automaticFailoverEnabled: false,
+            killSwitchEnabled,
+            storageHealthy: true,
+            emergencyStopGeneration: control.emergencyStopGeneration,
+            runningOperations: state.reservations.filter((item) => item.status === 'reserved').length,
+            completedOperations: state.reservations.filter((item) => item.status === 'completed').length,
+            leader: { schemaVersion: 1, leaderId: COMPANY_PRODUCTION_SCHEDULER_LEADER, epoch: lease.epoch, acquiredAt: lease.issuedAt, expiresAt: lease.expiresAt },
+          },
+          candidate: input.candidate,
+          now: input.now,
+        })
+        if (!assessment.eligible) throw new CompanyProductionSchedulerStoreError('Scheduler archive authority is unavailable')
+      }
+      revalidate()
+      return action(revalidate)
+    }, input.now))
+  }
+
+  complete(input: { operationId: string; expectedHostEpoch: number; emergencyStopGeneration: number; receiptDigest: string; now: string }): void {
+    const nowMs = Date.parse(input.now)
+    if (!IDENTIFIER.test(input.operationId) || !/^[a-f0-9]{64}$/.test(input.receiptDigest) || !Number.isFinite(nowMs) || new Date(nowMs).toISOString() !== input.now) throw new CompanyProductionSchedulerStoreError('Scheduler completion input is invalid')
     this.hostControlStore.withAuthority('mini', input.expectedHostEpoch, nowMs, () => this.withLock(() => {
       const state = this.read()
       const control = readCompanyProductionSchedulerControl(this.controlPath, this.trustedRoot, this.activationAuthorityKey, this.options.faultAfterPrivateFileOpen)
@@ -374,9 +445,17 @@ export class CompanyProductionSchedulerReservationStore {
       if (index < 0) throw new CompanyProductionSchedulerStoreError('Scheduler reservation does not exist')
       const current = state.reservations[index]
       if (current.leaderEpoch !== input.expectedHostEpoch || current.emergencyStopGeneration !== input.emergencyStopGeneration) throw new CompanyProductionSchedulerStoreError('Scheduler completion is fenced')
-      if (current.status === 'completed') return
+      if (current.status === 'completed') {
+        if (current.receiptDigest !== null && current.receiptDigest !== input.receiptDigest) throw new CompanyProductionSchedulerStoreError('Scheduler completion receipt conflicts with durable state')
+        if (current.receiptDigest === null) {
+          const reservations = [...state.reservations]
+          reservations[index] = { ...current, receiptDigest: input.receiptDigest }
+          this.persist({ ...state, reservations })
+        }
+        return
+      }
       const reservations = [...state.reservations]
-      reservations[index] = { ...current, status: 'completed', completedAt: input.now }
+      reservations[index] = { ...current, status: 'completed', completedAt: input.now, receiptDigest: input.receiptDigest }
       this.persist({ ...state, reservations })
     }, input.now))
   }

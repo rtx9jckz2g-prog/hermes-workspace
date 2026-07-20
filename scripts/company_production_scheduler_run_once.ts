@@ -6,6 +6,13 @@ import { canonicalJson } from '../src/server/company-event-spool'
 import { getCompanyBoardPaths } from '../src/server/company-board-paths'
 import { CompanyHostControlStore } from '../src/server/company-host-control-store'
 import {
+  archiveCompanyProductionSchedulerCandidate,
+  createCompanyProductionSchedulerCandidateFileDigest,
+  isCompanyProductionSchedulerCandidateSlotEmpty,
+  recoverCompanyProductionSchedulerCandidateTransition,
+  registerCompanyProductionSchedulerCandidate,
+} from '../src/server/company-production-scheduler-candidate-archive'
+import {
   CompanyProductionSchedulerReservationStore,
   readCompanyProductionSchedulerPrivateFile,
 } from '../src/server/company-production-scheduler-store'
@@ -29,6 +36,7 @@ type RunOnceConfigV1 = {
   schedulerControlPath: string
   activationPath: string
   candidatePath: string
+  terminalArchivePath: string
   activationAuthorityKeyPath: string
   dispatchConfigPath: string
 }
@@ -72,7 +80,7 @@ function directRootFile(path: unknown, root: string, name: string): string {
 }
 
 function parseRunOnceConfig(value: unknown, root: string): RunOnceConfigV1 {
-  if (!record(value) || !exact(value, ['schemaVersion', 'trustedRoot', 'schedulerStatePath', 'schedulerControlPath', 'activationPath', 'candidatePath', 'activationAuthorityKeyPath', 'dispatchConfigPath']) || value.schemaVersion !== 1 || value.trustedRoot !== root) throw new CompanyProductionSchedulerRunOnceError('Scheduler run-once configuration is invalid')
+  if (!record(value) || !exact(value, ['schemaVersion', 'trustedRoot', 'schedulerStatePath', 'schedulerControlPath', 'activationPath', 'candidatePath', 'terminalArchivePath', 'activationAuthorityKeyPath', 'dispatchConfigPath']) || value.schemaVersion !== 1 || value.trustedRoot !== root) throw new CompanyProductionSchedulerRunOnceError('Scheduler run-once configuration is invalid')
   return {
     schemaVersion: 1,
     trustedRoot: root,
@@ -80,6 +88,7 @@ function parseRunOnceConfig(value: unknown, root: string): RunOnceConfigV1 {
     schedulerControlPath: directRootFile(value.schedulerControlPath, root, 'schedulerControlPath'),
     activationPath: directRootFile(value.activationPath, root, 'activationPath'),
     candidatePath: directRootFile(value.candidatePath, root, 'candidatePath'),
+    terminalArchivePath: directRootFile(value.terminalArchivePath, root, 'terminalArchivePath'),
     activationAuthorityKeyPath: directRootFile(value.activationAuthorityKeyPath, root, 'activationAuthorityKeyPath'),
     dispatchConfigPath: directRootFile(value.dispatchConfigPath, root, 'dispatchConfigPath'),
   }
@@ -103,9 +112,14 @@ function nowIso(now: number): string {
 }
 
 function confirmedDispatchResult(value: unknown, operationId: string): boolean {
-  if (!record(value) || value.schemaVersion !== 1 || value.kind !== 'company-private-operation-run' || value.operationId !== operationId || value.outcome !== 'succeeded') return false
+  if (!record(value) || value.schemaVersion !== 1 || value.kind !== 'company-private-operation-run' || value.operationId !== operationId || value.outcome !== 'succeeded' || typeof value.receiptDigest !== 'string' || !SHA256.test(value.receiptDigest)) return false
   if (value.status === 'completed') return value.remoteReceiptAccepted === true && value.transportRequestMade === true
   return value.status === 'already-completed' && value.transportRequestMade === false && value.remoteReceiptAccepted === false
+}
+
+function confirmedReceiptDigest(value: unknown, operationId: string): string {
+  if (!confirmedDispatchResult(value, operationId)) throw new CompanyProductionSchedulerRunOnceError('Scheduler result does not contain an exact terminal receipt')
+  return (value as { receiptDigest: string }).receiptDigest
 }
 
 /** Runs exactly one pinned candidate. It does not install or start any recurring scheduler. */
@@ -113,8 +127,14 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
   if (!isAbsolute(configPath) || resolve(configPath) !== configPath) throw new CompanyProductionSchedulerRunOnceError('Scheduler run-once config path must be absolute')
   const root = realpathSync.native(dirname(configPath))
   const config = parseRunOnceConfig(canonicalJsonFile(configPath, root, 16 * 1024), root)
+  const startupNow = dependencies.now?.() ?? Date.now()
+  const startupTimestamp = nowIso(startupNow)
+  recoverCompanyProductionSchedulerCandidateTransition({ candidatePath: config.candidatePath, archivePath: config.terminalArchivePath, trustedRoot: root, now: startupTimestamp })
+  if (isCompanyProductionSchedulerCandidateSlotEmpty({ candidatePath: config.candidatePath, archivePath: config.terminalArchivePath, trustedRoot: root })) return { schemaVersion: 1, status: 'idle' as const, reason: 'candidate-slot-empty' as const }
   const activation = canonicalJsonFile(config.activationPath, root, 16 * 1024)
-  const candidate = parseCandidateEnvelope(canonicalJsonFile(config.candidatePath, root, 16 * 1024), root)
+  const candidateValue = canonicalJsonFile(config.candidatePath, root, 16 * 1024)
+  const candidate = parseCandidateEnvelope(candidateValue, root)
+  const candidateFileDigest = createCompanyProductionSchedulerCandidateFileDigest(Buffer.from(`${canonicalJson(candidateValue as never)}\n`))
   if (candidate.dispatchConfigPath !== config.dispatchConfigPath) throw new CompanyProductionSchedulerRunOnceError('Scheduler candidate dispatch binding is invalid')
   const dispatchConfig = parseCompanyPrivateOperationManualDispatchConfig(readCompanyProductionSchedulerPrivateFile(config.dispatchConfigPath, root, 16 * 1024).toString('utf8'), { schedulerHostEpochSentinel: true })
   if (dispatchConfig.operationId !== candidate.operationId || dispatchConfig.taskId !== candidate.taskId || dispatchConfig.workSpecDigest !== candidate.workSpecDigest) throw new CompanyProductionSchedulerRunOnceError('Scheduler static dispatch binding is invalid')
@@ -125,8 +145,8 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
   const emergencyStopGeneration = record(activation) ? activation.emergencyStopGeneration : null
   if (typeof emergencyStopGeneration !== 'number' || !Number.isSafeInteger(emergencyStopGeneration) || emergencyStopGeneration < 1) throw new CompanyProductionSchedulerRunOnceError('Scheduler activation is invalid')
   const confirmedEmergencyStopGeneration = emergencyStopGeneration
-  const now = dependencies.now?.() ?? Date.now()
-  const timestamp = nowIso(now)
+  const now = startupNow
+  const timestamp = startupTimestamp
   const host = new CompanyHostControlStore(boardPaths.hostControl, {
     readStateFile: (path) => readCompanyProductionSchedulerPrivateFile(path, root, 64 * 1024).toString('utf8'),
     allowLockRecovery: false,
@@ -134,10 +154,38 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
   const lease = host.assertAuthority('mini', host.read().lease?.epoch ?? 0, now)
   const authorizedDispatchConfig = { ...dispatchConfig, hostEpoch: lease.epoch }
   const store = new CompanyProductionSchedulerReservationStore(config.schedulerStatePath, config.schedulerControlPath, host, authorityKey)
+  registerCompanyProductionSchedulerCandidate({ candidatePath: config.candidatePath, archivePath: config.terminalArchivePath, trustedRoot: root, operationId: candidate.operationId, candidateFileDigest, now: timestamp })
+  const archiveTerminalCandidate = (activationId: string, receiptDigest: string, archivedAt: string) => {
+    const terminal = store.read().reservations.find((item) => item.operationId === candidate.operationId)
+    if (!terminal || terminal.status !== 'completed' || terminal.completedAt === null || terminal.receiptDigest !== receiptDigest) throw new CompanyProductionSchedulerRunOnceError('Scheduler terminal reservation is not archiveable')
+    const completedAt: string = terminal.completedAt
+    return store.withArchiveAuthority({ activation, candidate: candidate.policyCandidate, expectedHostEpoch: lease.epoch, operationId: candidate.operationId, receiptDigest, now: archivedAt }, (revalidate) => archiveCompanyProductionSchedulerCandidate({
+      candidatePath: config.candidatePath,
+      archivePath: config.terminalArchivePath,
+      trustedRoot: root,
+      record: {
+        schemaVersion: 1,
+        activationId,
+        operationId: candidate.operationId,
+        candidateDigest: terminal.candidateDigest,
+        candidateFileDigest,
+        receiptDigest,
+        completedAt,
+        archivedAt,
+      },
+    }, { authorizeBeforeCandidateRetire: revalidate }))
+  }
   const reservation = store.reserve({ activation, candidate: candidate.policyCandidate, expectedHostEpoch: lease.epoch, operationId: candidate.operationId, now: timestamp })
   if (!reservation.allowed) return reservation
 
   if (reservation.replay) {
+    if (reservation.reservationStatus === 'completed') {
+      if (!reservation.archiveActionAllowed) return reservation
+      const terminal = store.read().reservations.find((item) => item.operationId === candidate.operationId)
+      if (!terminal?.receiptDigest) throw new CompanyProductionSchedulerRunOnceError('Scheduler completed reservation has no durable receipt digest')
+      const archive = archiveTerminalCandidate(reservation.activationId, terminal.receiptDigest, nowIso(dependencies.now?.() ?? Date.now()))
+      return { ...reservation, status: 'archived' as const, archive }
+    }
     if (!reservation.reconciliationActionAllowed) return reservation
     const reconcile = dependencies.reconcile ?? ((path: string, trusted: CompanyPrivateOperationManualDispatchConfigV1) => reconcileCompanyPrivateOperationManualDispatch(path, { now: dependencies.now, readConfig: (requestedPath) => {
       if (requestedPath !== path) throw new CompanyProductionSchedulerRunOnceError('Scheduler reconciliation config path changed')
@@ -145,8 +193,10 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
     } }))
     const reconciled = await reconcile(config.dispatchConfigPath, authorizedDispatchConfig)
     if (!confirmedDispatchResult(reconciled, candidate.operationId)) throw new CompanyProductionSchedulerRunOnceError('Scheduler reconciliation did not confirm an exact terminal receipt')
-    store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, now: nowIso(dependencies.now?.() ?? Date.now()) })
-    return { ...reservation, status: 'reconciled' as const }
+    const receiptDigest = confirmedReceiptDigest(reconciled, candidate.operationId)
+    store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, receiptDigest, now: nowIso(dependencies.now?.() ?? Date.now()) })
+    const archive = archiveTerminalCandidate(reservation.activationId, receiptDigest, nowIso(dependencies.now?.() ?? Date.now()))
+    return { ...reservation, status: 'reconciled' as const, archive }
   }
 
   const dispatch = dependencies.dispatch ?? ((path: string, trusted: CompanyPrivateOperationManualDispatchConfigV1) => runCompanyPrivateOperationManualDispatch(path, { now: () => now, readConfig: (requestedPath) => {
@@ -155,8 +205,10 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
   } }))
   const dispatched = await dispatch(config.dispatchConfigPath, authorizedDispatchConfig)
   if (!confirmedDispatchResult(dispatched, candidate.operationId)) throw new CompanyProductionSchedulerRunOnceError('Scheduler dispatch did not confirm an exact terminal receipt')
-  store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, now: nowIso(dependencies.now?.() ?? Date.now()) })
-  return { ...reservation, status: 'completed' as const }
+  const receiptDigest = confirmedReceiptDigest(dispatched, candidate.operationId)
+  store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, receiptDigest, now: nowIso(dependencies.now?.() ?? Date.now()) })
+  const archive = archiveTerminalCandidate(reservation.activationId, receiptDigest, nowIso(dependencies.now?.() ?? Date.now()))
+  return { ...reservation, status: 'completed' as const, archive }
 }
 
 async function main(): Promise<void> {

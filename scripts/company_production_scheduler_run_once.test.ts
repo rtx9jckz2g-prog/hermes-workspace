@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { generateKeyPairSync } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -6,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { canonicalJson } from '../src/server/company-event-spool'
 import { getCompanyBoardPaths } from '../src/server/company-board-paths'
 import { CompanyHostControlStore } from '../src/server/company-host-control-store'
+import { CompanyEventWriter } from '../src/server/company-event-writer'
+import { CompanyPrivateOperationTransportUncertainError } from '../src/server/company-private-operation-transport'
 import {
   COMPANY_PRODUCTION_SCHEDULER_LEADER,
   COMPANY_PRODUCTION_SCHEDULER_TASK_CLASS,
@@ -22,6 +25,7 @@ import {
   readCompanyProductionSchedulerPrivateFile,
 } from '../src/server/company-production-scheduler-store'
 import { runCompanyProductionSchedulerOnce } from './company_production_scheduler_run_once'
+import { reconcileCompanyPrivateOperationManualDispatch, runCompanyPrivateOperationManualDispatch } from './company_private_operation_manual_dispatch'
 import type { CompanyProductionSchedulerActivationV1, CompanyProductionSchedulerCandidateV1 } from '../src/server/company-production-scheduler-activation'
 import type { CompanyProductionSchedulerControlV1 } from '../src/server/company-production-scheduler-store'
 import type { JsonValue } from '../src/lib/company-board-types'
@@ -50,6 +54,10 @@ function fixture() {
   const root = realpathSync.native(boardPaths.root)
   const host = new CompanyHostControlStore(boardPaths.hostControl)
   const lease = host.claim('mini', NOW - 60_000, 5 * 60_000).lease!
+  const writer = new CompanyEventWriter(workspaceStateDir, host, 'mini', lease.epoch)
+  writer.append({ eventType: 'task.created', actorId: 'mini', teamId: 'mac-studio', nodeId: 'mini', taskId: 'TASK-ONCE-1', runId: null, occurredAt: new Date(NOW - 500).toISOString(), payload: { level: 'worker', parentTaskId: null, source: 'dashboard', title: 'Scheduler archive canary' } }, NOW - 500)
+  writer.append({ eventType: 'task.assigned', actorId: 'mini', teamId: 'mini', nodeId: 'mini', taskId: 'TASK-ONCE-1', runId: null, occurredAt: new Date(NOW - 400).toISOString(), payload: { workerId: 'mac-pm', executionNodeId: 'mac-studio' } }, NOW - 400)
+  writer.append({ eventType: 'task.dispatch_claimed', actorId: 'mini', teamId: 'mini', nodeId: 'mini', taskId: 'TASK-ONCE-1', runId: 'run-once-1', occurredAt: new Date(NOW - 300).toISOString(), payload: { requestId: 'request-once-1', claimId: 'claim-once-1', claimEpoch: 1, workerId: 'mac-pm', nodeId: 'mac-studio', runId: 'run-once-1', expiresAt: new Date(NOW + 30_000).toISOString() } }, NOW - 300)
   const activationPayload: Omit<CompanyProductionSchedulerActivationV1, 'signature'> = {
     schemaVersion: 1, activationId: 'activation-once-1', enabled: true,
     capabilityId: AUDITED_ADAPTER_ID, capabilityRegistryVersion: AUDITED_CAPABILITY_REGISTRY_VERSION, capabilityRegistryDigest: AUDITED_CAPABILITY_REGISTRY_DIGEST,
@@ -60,13 +68,15 @@ function fixture() {
   const killSwitchPath = join(root, 'kill-switch')
   const controlPayload: Omit<CompanyProductionSchedulerControlV1, 'signature'> = { schemaVersion: 1, activationId: activation.activationId, schedulerEnabled: true, productionExecutionEnabled: true, automaticFailoverEnabled: false, emergencyStopGeneration: 3, killSwitchPath }
   const control = { ...controlPayload, signature: createCompanyProductionSchedulerControlSignature(controlPayload, KEY) }
-  const statePath = join(root, 'scheduler-state.json'); const controlPath = join(root, 'scheduler-control.json'); const activationPath = join(root, 'activation.json'); const candidatePath = join(root, 'candidate.json'); const authorityPath = join(root, 'authority-key'); const dispatchPath = join(root, 'dispatch.json'); const configPath = join(root, 'run-once.json')
+  const statePath = join(root, 'scheduler-state.json'); const controlPath = join(root, 'scheduler-control.json'); const activationPath = join(root, 'activation.json'); const candidatePath = join(root, 'candidate.json'); const terminalArchivePath = join(root, 'candidate-archive.json'); const authorityPath = join(root, 'authority-key'); const dispatchPath = join(root, 'dispatch.json'); const configPath = join(root, 'run-once.json')
   writeFileSync(killSwitchPath, 'enabled\n', { mode: 0o600 }); writeCanonical(controlPath, control as unknown as JsonValue); writeCanonical(activationPath, activation as unknown as JsonValue); writeFileSync(authorityPath, KEY, { mode: 0o600 })
-  const dispatch = { schemaVersion: 1, workspaceStateDir, hostEpoch: 0, operationId: 'operation-once-1', taskId: 'TASK-ONCE-1', claimId: 'claim-once-1', claimEpoch: 1, workSpecDigest: DIGEST, permitKeyPath: join(root, 'separately-reviewed-permit'), endpoint: 'http://100.64.1.2:43192/internal/company/operations/v1/execute', bearerCredentialPath: join(root, 'separately-reviewed-bearer'), signingKeyPath: join(root, 'separately-reviewed-signing'), signingKeyId: 'mini-signing-v1', timeoutMs: 1000, permitTtlMs: 1000 }
+  const permitKeyPath = join(root, 'permit-key'); const bearerCredentialPath = join(root, 'bearer'); const signingKeyPath = join(root, 'signing.pem')
+  writeFileSync(permitKeyPath, Buffer.alloc(32, 23).toString('base64'), { mode: 0o600 }); writeFileSync(bearerCredentialPath, 'b'.repeat(32), { mode: 0o600 }); const { privateKey } = generateKeyPairSync('ed25519'); writeFileSync(signingKeyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 })
+  const dispatch = { schemaVersion: 1, workspaceStateDir, hostEpoch: 0, operationId: 'operation-once-1', taskId: 'TASK-ONCE-1', claimId: 'claim-once-1', claimEpoch: 1, workSpecDigest: DIGEST, permitKeyPath, endpoint: 'http://100.64.1.2:43192/internal/company/operations/v1/execute', bearerCredentialPath, signingKeyPath, signingKeyId: 'mini-signing-v1', timeoutMs: 1000, permitTtlMs: 1000 }
   const candidate = { schemaVersion: 1, operationId: dispatch.operationId, taskId: dispatch.taskId, workSpecDigest: dispatch.workSpecDigest, dispatchConfigPath: dispatchPath, policyCandidate }
-  const config = { schemaVersion: 1, trustedRoot: root, schedulerStatePath: statePath, schedulerControlPath: controlPath, activationPath, candidatePath, activationAuthorityKeyPath: authorityPath, dispatchConfigPath: dispatchPath }
+  const config = { schemaVersion: 1, trustedRoot: root, schedulerStatePath: statePath, schedulerControlPath: controlPath, activationPath, candidatePath, terminalArchivePath, activationAuthorityKeyPath: authorityPath, dispatchConfigPath: dispatchPath }
   writeFileSync(dispatchPath, canonicalJson(dispatch as unknown as JsonValue), { mode: 0o600 }); writeCanonical(candidatePath, candidate as unknown as JsonValue); writeCanonical(configPath, config as unknown as JsonValue)
-  return { root, workspaceStateDir, hostPath: boardPaths.hostControl, host, lease, statePath, controlPath, configPath, candidatePath, dispatchPath, killSwitchPath, candidate, dispatch }
+  return { root, workspaceStateDir, hostPath: boardPaths.hostControl, host, lease, statePath, controlPath, configPath, candidatePath, terminalArchivePath, dispatchPath, killSwitchPath, candidate, dispatch }
 }
 
 describe('Mini production scheduler run-once', () => {
@@ -74,12 +84,37 @@ describe('Mini production scheduler run-once', () => {
     const value = fixture(); let dispatches = 0; let authorizedEpoch = 0
     await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: (_path, config) => { dispatches += 1; authorizedEpoch = config.hostEpoch; return Promise.resolve(completedResult()) } })).resolves.toMatchObject({ status: 'completed', schedulerActionAllowed: true, automaticFailoverAllowed: false })
     expect(authorizedEpoch).toBe(value.lease.epoch)
-    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 250, dispatch: () => { dispatches += 1; return Promise.resolve(undefined) } })).resolves.toMatchObject({ replay: true, schedulerActionAllowed: false, automaticFailoverAllowed: false })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 250, dispatch: () => { dispatches += 1; return Promise.resolve(undefined) } })).resolves.toMatchObject({ status: 'idle', reason: 'candidate-slot-empty' })
     value.host.release('mini', value.lease.epoch)
     value.host.claim('mini', NOW + 500, 5 * 60_000)
-    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 1_000, dispatch: () => { dispatches += 1; return Promise.resolve(undefined) } })).resolves.toMatchObject({ allowed: false, reason: 'reservation-conflict', schedulerActionAllowed: false, automaticFailoverAllowed: false })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 1_000, dispatch: () => { dispatches += 1; return Promise.resolve(undefined) } })).resolves.toMatchObject({ status: 'idle', reason: 'candidate-slot-empty' })
     expect(dispatches).toBe(1)
+    expect(existsSync(value.candidatePath)).toBe(false)
+    expect(existsSync(value.terminalArchivePath)).toBe(true)
     expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'completed', operationId: value.dispatch.operationId }])
+  }, 15_000)
+
+  it('recovers a completed reservation after archive publication fails without dispatching twice', async () => {
+    const value = fixture(); let dispatches = 0
+    const outside = join(value.root, 'archive-outside.json')
+    const retainedArchive = join(value.root, 'archive-retained.json')
+    writeCanonical(outside, { schemaVersion: 1, records: [] } as unknown as JsonValue)
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: () => {
+      dispatches += 1
+      renameSync(value.terminalArchivePath, retainedArchive)
+      symlinkSync(outside, value.terminalArchivePath)
+      return Promise.resolve(completedResult())
+    } })).rejects.toThrow()
+    expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'completed', receiptDigest: 'b'.repeat(64) }])
+    unlinkSync(value.terminalArchivePath)
+    renameSync(retainedArchive, value.terminalArchivePath)
+    writeFileSync(value.killSwitchPath, 'disabled\n', { mode: 0o600 })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 125, dispatch: () => { dispatches += 1; return Promise.reject(new Error('must not redispatch')) } })).resolves.toMatchObject({ replay: true, reservationStatus: 'completed', archiveActionAllowed: false })
+    expect(existsSync(value.candidatePath)).toBe(true)
+    writeFileSync(value.killSwitchPath, 'enabled\n', { mode: 0o600 })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 250, dispatch: () => { dispatches += 1; return Promise.reject(new Error('must not redispatch')) } })).resolves.toMatchObject({ replay: true, status: 'archived', archive: { archived: true, replay: false } })
+    expect(dispatches).toBe(1)
+    expect(existsSync(value.candidatePath)).toBe(false)
   }, 15_000)
 
   it('does not dispatch when the signed real control disables scheduling or Mini is no longer leader', async () => {
@@ -114,6 +149,37 @@ describe('Mini production scheduler run-once', () => {
     expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'completed', operationId: value.dispatch.operationId }])
   })
 
+  it('runs timeout to exact permit recovery, authoritative completion, archive, and idle replay end to end', async () => {
+    const value = fixture(); let normalTransportCalls = 0; let reconciliationTransportCalls = 0
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, {
+      now: () => NOW + 100,
+      dispatch: (path, config) => runCompanyPrivateOperationManualDispatch(path, {
+        now: () => NOW + 100,
+        readConfig: () => config,
+        createTransportExecutor: () => () => { normalTransportCalls += 1; return Promise.reject(new CompanyPrivateOperationTransportUncertainError('lost response')) },
+      }),
+    })).rejects.toThrow('lost response')
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, {
+      now: () => NOW + 2_000,
+      dispatch: () => Promise.reject(new Error('must not normal-dispatch')),
+      reconcile: (path, config) => reconcileCompanyPrivateOperationManualDispatch(path, {
+        now: () => NOW + 2_000,
+        readConfig: () => config,
+        createTransportExecutor: () => (request, permit) => {
+          reconciliationTransportCalls += 1
+          expect(request.operationId).toBe(value.dispatch.operationId)
+          expect(permit.claimId).toBe(value.dispatch.claimId)
+          return Promise.resolve({ schemaVersion: 1, operationId: request.operationId, idempotencyKey: request.operationId, outcome: 'succeeded', resultCode: 'completed', outputDigest: 'e'.repeat(64) })
+        },
+      }),
+    })).resolves.toMatchObject({ replay: true, status: 'reconciled', archive: { archived: true } })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 2_500, dispatch: () => Promise.reject(new Error('must not dispatch after archive')) })).resolves.toMatchObject({ status: 'idle', reason: 'candidate-slot-empty' })
+    expect(normalTransportCalls).toBe(1)
+    expect(reconciliationTransportCalls).toBe(1)
+    expect(existsSync(value.candidatePath)).toBe(false)
+    expect(existsSync(value.terminalArchivePath)).toBe(true)
+  }, 15_000)
+
   it('keeps failed terminal dispatch and reconciliation outcomes reserved', async () => {
     const dispatched = fixture()
     await expect(runCompanyProductionSchedulerOnce(dispatched.configPath, { now: () => NOW, dispatch: () => Promise.resolve(failedResult()) })).rejects.toThrow('did not confirm')
@@ -123,7 +189,7 @@ describe('Mini production scheduler run-once', () => {
     await expect(runCompanyProductionSchedulerOnce(reconciled.configPath, { now: () => NOW, dispatch: () => Promise.reject(new Error('lost response')) })).rejects.toThrow('lost response')
     await expect(runCompanyProductionSchedulerOnce(reconciled.configPath, { now: () => NOW + 250, reconcile: () => Promise.resolve(failedResult()) })).rejects.toThrow('did not confirm')
     expect(new CompanyProductionSchedulerReservationStore(reconciled.statePath, reconciled.controlPath, reconciled.host, KEY).read().reservations).toMatchObject([{ status: 'reserved', operationId: reconciled.dispatch.operationId }])
-  })
+  }, 15_000)
 
   it('does not complete when the physical kill switch changes during dispatch', async () => {
     const value = fixture()

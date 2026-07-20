@@ -116,9 +116,9 @@ describe('company production scheduler authoritative reservation store', () => {
   it('atomically frees concurrency on completion but never refunds the operation budget', () => {
     const value = fixture()
     expect(value.reserve('operation-1')).toMatchObject({ allowed: true })
-    value.store.complete({ operationId: 'operation-1', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:10:30.000Z' })
+    value.store.complete({ operationId: 'operation-1', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:10:30.000Z' })
     expect(value.reserve('operation-2', { now: '2026-07-20T00:10:31.000Z' })).toMatchObject({ allowed: true })
-    value.store.complete({ operationId: 'operation-2', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:11:00.000Z' })
+    value.store.complete({ operationId: 'operation-2', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:11:00.000Z' })
     expect(value.reserve('operation-3', { now: '2026-07-20T00:11:01.000Z' })).toMatchObject({ allowed: false, reason: 'operation-budget-exhausted' })
     expect(value.store.read().reservations).toHaveLength(2)
   })
@@ -127,8 +127,21 @@ describe('company production scheduler authoritative reservation store', () => {
     const value = fixture()
     expect(value.reserve('operation-completion-kill')).toMatchObject({ allowed: true })
     writeFileSync(value.killSwitchPath, 'disabled\n', { mode: 0o600 })
-    expect(() => value.store.complete({ operationId: 'operation-completion-kill', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
+    expect(() => value.store.complete({ operationId: 'operation-completion-kill', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
     expect(value.store.read().reservations).toMatchObject([{ operationId: 'operation-completion-kill', status: 'reserved' }])
+  })
+
+  it('revalidates physical kill authority inside the archive critical section', () => {
+    const value = fixture()
+    expect(value.reserve('operation-archive-kill')).toMatchObject({ allowed: true })
+    value.store.complete({ operationId: 'operation-archive-kill', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:10:01.000Z' })
+    let archiveMutationRan = false
+    expect(() => value.store.withArchiveAuthority({ activation: activation(), candidate: candidate(), expectedHostEpoch: value.lease.epoch, operationId: 'operation-archive-kill', receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:10:02.000Z' }, (revalidate) => {
+      writeFileSync(value.killSwitchPath, 'disabled\n', { mode: 0o600 })
+      revalidate()
+      archiveMutationRan = true
+    })).toThrow('Scheduler archive authority is unavailable')
+    expect(archiveMutationRan).toBe(false)
   })
 
   it('refuses completion after authoritative emergency-stop generation advances', () => {
@@ -145,7 +158,7 @@ describe('company production scheduler authoritative reservation store', () => {
     }
     const control = { ...unsignedControl, signature: SchedulerStore.createCompanyProductionSchedulerControlSignature(unsignedControl, KEY) }
     writeFileSync(value.controlPath, `${canonicalJson(control as unknown as JsonValue)}\n`, { mode: 0o600 })
-    expect(() => value.store.complete({ operationId: 'operation-completion-generation', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
+    expect(() => value.store.complete({ operationId: 'operation-completion-generation', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, receiptDigest: 'd'.repeat(64), now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
     expect(value.store.read().reservations).toMatchObject([{ operationId: 'operation-completion-generation', status: 'reserved' }])
   })
 
