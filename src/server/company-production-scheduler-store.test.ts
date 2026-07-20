@@ -123,6 +123,32 @@ describe('company production scheduler authoritative reservation store', () => {
     expect(value.store.read().reservations).toHaveLength(2)
   })
 
+  it('refuses completion after the physical kill switch is disabled', () => {
+    const value = fixture()
+    expect(value.reserve('operation-completion-kill')).toMatchObject({ allowed: true })
+    writeFileSync(value.killSwitchPath, 'disabled\n', { mode: 0o600 })
+    expect(() => value.store.complete({ operationId: 'operation-completion-kill', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
+    expect(value.store.read().reservations).toMatchObject([{ operationId: 'operation-completion-kill', status: 'reserved' }])
+  })
+
+  it('refuses completion after authoritative emergency-stop generation advances', () => {
+    const value = fixture()
+    expect(value.reserve('operation-completion-generation')).toMatchObject({ allowed: true })
+    const unsignedControl: Omit<SchedulerStore.CompanyProductionSchedulerControlV1, 'signature'> = {
+      schemaVersion: 1,
+      activationId: 'activation-store-1',
+      schedulerEnabled: true,
+      productionExecutionEnabled: true,
+      automaticFailoverEnabled: false,
+      emergencyStopGeneration: 4,
+      killSwitchPath: value.killSwitchPath,
+    }
+    const control = { ...unsignedControl, signature: SchedulerStore.createCompanyProductionSchedulerControlSignature(unsignedControl, KEY) }
+    writeFileSync(value.controlPath, `${canonicalJson(control as unknown as JsonValue)}\n`, { mode: 0o600 })
+    expect(() => value.store.complete({ operationId: 'operation-completion-generation', expectedHostEpoch: value.lease.epoch, emergencyStopGeneration: 3, now: '2026-07-20T00:10:01.000Z' })).toThrow('Scheduler completion authority is unavailable')
+    expect(value.store.read().reservations).toMatchObject([{ operationId: 'operation-completion-generation', status: 'reserved' }])
+  })
+
   it('rejects fabricated, stale, foreign, or expired leader epochs without state mutation', () => {
     const value = fixture()
     expect(value.reserve('operation-1', { expectedHostEpoch: value.lease.epoch + 1 })).toMatchObject({ allowed: false, reason: 'authoritative-reservation-unavailable' })
@@ -189,7 +215,27 @@ describe('company production scheduler authoritative reservation store', () => {
     }
     const control = { ...unsignedControl, signature: SchedulerStore.createCompanyProductionSchedulerControlSignature(unsignedControl, KEY) }
     writeFileSync(value.controlPath, `${canonicalJson(control as unknown as JsonValue)}\n`, { mode: 0o600 })
-    expect(value.reserve('operation-outside')).toMatchObject({ allowed: false, reason: 'kill-switch-unavailable', schedulerActionAllowed: false })
+    expect(value.reserve('operation-outside')).toMatchObject({ allowed: false, reason: 'authoritative-reservation-unavailable', schedulerActionAllowed: false })
+  })
+
+  it('rejects a signed nested kill-switch path inside the scheduler trusted root', () => {
+    const value = fixture()
+    const nested = join(value.root, 'nested')
+    mkdirSync(nested, { mode: 0o700 })
+    const nestedKillSwitch = join(nested, 'kill-switch')
+    writeFileSync(nestedKillSwitch, 'enabled\n', { mode: 0o600 })
+    const unsignedControl: Omit<SchedulerStore.CompanyProductionSchedulerControlV1, 'signature'> = {
+      schemaVersion: 1,
+      activationId: 'activation-store-1',
+      schedulerEnabled: true,
+      productionExecutionEnabled: true,
+      automaticFailoverEnabled: false,
+      emergencyStopGeneration: 3,
+      killSwitchPath: nestedKillSwitch,
+    }
+    const control = { ...unsignedControl, signature: SchedulerStore.createCompanyProductionSchedulerControlSignature(unsignedControl, KEY) }
+    writeFileSync(value.controlPath, `${canonicalJson(control as unknown as JsonValue)}\n`, { mode: 0o600 })
+    expect(value.reserve('operation-nested')).toMatchObject({ allowed: false, reason: 'authoritative-reservation-unavailable', schedulerActionAllowed: false })
   })
 
   it.runIf(process.platform === 'darwin')('rejects a non-inheriting mutation ACL on the trusted root at reservation time', () => {

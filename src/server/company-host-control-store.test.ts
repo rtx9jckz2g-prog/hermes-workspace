@@ -265,6 +265,22 @@ describe('CompanyHostControlStore', () => {
     expect(existsSync(lockPath)).toBe(false)
   })
 
+  it('never recovers a stale authority lock when recovery is disabled', () => {
+    const path = fixturePath()
+    const lockPath = `${path}.lock`
+    mkdirSync(lockPath, { recursive: true, mode: 0o700 })
+    writeFileSync(join(lockPath, 'owner.json'), JSON.stringify({
+      schemaVersion: 1,
+      machineHost: hostname(),
+      pid: 999_999_999,
+      createdAtMs: 0,
+    }), { mode: 0o600 })
+
+    const store = new CompanyHostControlStore(path, { allowLockRecovery: false })
+    expect(() => store.claim('mac-studio', 60_001, 5_000)).toThrow(HostControlStoreBusyError)
+    expect(existsSync(lockPath)).toBe(true)
+  })
+
   it('recovers an ownerless host-control lock only after it is stale', () => {
     const stalePath = fixturePath()
     const staleLock = `${stalePath}.lock`

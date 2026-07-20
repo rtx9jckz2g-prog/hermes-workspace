@@ -97,17 +97,23 @@ export function validateHostControlState(
 export class CompanyHostControlStore {
   private readonly lockPath: string
 
-  constructor(private readonly statePath: string) {
+  constructor(
+    private readonly statePath: string,
+    private readonly options: {
+      readStateFile?: (path: string) => string
+      allowLockRecovery?: boolean
+    } = {},
+  ) {
     this.lockPath = `${statePath}.lock`
   }
 
   read(): BoardHostControlState {
-    if (!existsSync(this.statePath)) {
+    if (!this.options.readStateFile && !existsSync(this.statePath)) {
       return structuredClone(EMPTY_HOST_CONTROL_STATE)
     }
     let parsed: unknown
     try {
-      parsed = JSON.parse(readFileSync(this.statePath, 'utf8'))
+      parsed = JSON.parse(this.options.readStateFile?.(this.statePath) ?? readFileSync(this.statePath, 'utf8'))
     } catch (error) {
       throw new InvalidHostControlStoreError(
         `Unable to read host control state: ${String(error)}`,
@@ -238,7 +244,7 @@ export class CompanyHostControlStore {
     try {
       mkdirSync(this.lockPath, { mode: 0o700 })
     } catch {
-      if (!this.recoverLock(nowMs)) {
+      if (this.options.allowLockRecovery === false || !this.recoverLock(nowMs)) {
         throw new HostControlStoreBusyError(
           'Host control store lock is already held; refusing concurrent mutation',
         )

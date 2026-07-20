@@ -157,7 +157,11 @@ function assertInsideTrustedRoot(path: string, trustedRoot: string): void {
   if (dirname(path) !== trustedRoot) assertTrustedDirectory(dirname(path))
 }
 
-function readPrivateFile(path: string, trustedRoot: string, maximumBytes = 64 * 1024, afterOpen?: (path: string) => void): Buffer {
+/**
+ * Reads one private scheduler authority file through a no-follow descriptor.
+ * Callers must use the same private root for every scheduler authority input.
+ */
+export function readCompanyProductionSchedulerPrivateFile(path: string, trustedRoot: string, maximumBytes = 64 * 1024, afterOpen?: (path: string) => void): Buffer {
   if (!isAbsolute(path) || resolve(path) !== path) throw new CompanyProductionSchedulerStoreError('Scheduler control path must be absolute')
   assertInsideTrustedRoot(path, trustedRoot)
   let descriptor: number
@@ -185,10 +189,11 @@ export function createCompanyProductionSchedulerControlSignature(
 }
 
 function readCompanyProductionSchedulerControl(path: string, trustedRoot: string, authorityKey: Buffer, afterOpen?: (path: string) => void): CompanyProductionSchedulerControlV1 {
-  const bytes = readPrivateFile(path, trustedRoot, 64 * 1024, afterOpen)
+  const bytes = readCompanyProductionSchedulerPrivateFile(path, trustedRoot, 64 * 1024, afterOpen)
   let parsed: unknown
   try { parsed = JSON.parse(bytes.toString('utf8')) } catch { throw new CompanyProductionSchedulerStoreError('Scheduler control record is malformed') }
   if (!record(parsed) || !exact(parsed, ['schemaVersion', 'activationId', 'schedulerEnabled', 'productionExecutionEnabled', 'automaticFailoverEnabled', 'emergencyStopGeneration', 'killSwitchPath', 'signature']) || parsed.schemaVersion !== 1 || typeof parsed.activationId !== 'string' || !IDENTIFIER.test(parsed.activationId) || typeof parsed.schedulerEnabled !== 'boolean' || typeof parsed.productionExecutionEnabled !== 'boolean' || parsed.automaticFailoverEnabled !== false || !Number.isSafeInteger(parsed.emergencyStopGeneration) || (parsed.emergencyStopGeneration as number) < 1 || typeof parsed.killSwitchPath !== 'string' || typeof parsed.signature !== 'string' || !/^[a-f0-9]{64}$/.test(parsed.signature)) throw new CompanyProductionSchedulerStoreError('Scheduler control record is invalid')
+  if (!isAbsolute(parsed.killSwitchPath) || resolve(parsed.killSwitchPath) !== parsed.killSwitchPath || dirname(parsed.killSwitchPath) !== trustedRoot) throw new CompanyProductionSchedulerStoreError('Scheduler kill switch must be a direct trusted-root file')
   const { signature, ...payload } = parsed as unknown as CompanyProductionSchedulerControlV1
   const expected = createCompanyProductionSchedulerControlSignature(payload, authorityKey)
   if (!timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expected, 'hex'))) throw new CompanyProductionSchedulerStoreError('Scheduler control signature is invalid')
@@ -273,7 +278,7 @@ export class CompanyProductionSchedulerReservationStore {
         const control = readCompanyProductionSchedulerControl(this.controlPath, this.trustedRoot, this.activationAuthorityKey, this.options.faultAfterPrivateFileOpen)
         if (control.activationId !== activation.activationId || control.emergencyStopGeneration !== activation.emergencyStopGeneration) return denied('authoritative-control-mismatch')
         let killSwitchEnabled = false
-        try { killSwitchEnabled = readPrivateFile(control.killSwitchPath, this.trustedRoot, 64, this.options.faultAfterPrivateFileOpen).toString('utf8') === 'enabled\n' } catch { return denied('kill-switch-unavailable') }
+        try { killSwitchEnabled = readCompanyProductionSchedulerPrivateFile(control.killSwitchPath, this.trustedRoot, 64, this.options.faultAfterPrivateFileOpen).toString('utf8') === 'enabled\n' } catch { return denied('kill-switch-unavailable') }
         let state = this.read()
         if (state.activationId !== null && state.activationId !== activation.activationId && state.reservations.length > 0) return denied('activation-state-conflict')
         if (state.activationId === null) state = { schemaVersion: 1, activationId: activation.activationId, reservations: [] }
@@ -356,6 +361,11 @@ export class CompanyProductionSchedulerReservationStore {
     if (!IDENTIFIER.test(input.operationId) || !Number.isFinite(nowMs) || new Date(nowMs).toISOString() !== input.now) throw new CompanyProductionSchedulerStoreError('Scheduler completion input is invalid')
     this.hostControlStore.withAuthority('mini', input.expectedHostEpoch, nowMs, () => this.withLock(() => {
       const state = this.read()
+      const control = readCompanyProductionSchedulerControl(this.controlPath, this.trustedRoot, this.activationAuthorityKey, this.options.faultAfterPrivateFileOpen)
+      if (state.activationId === null || control.activationId !== state.activationId || !control.schedulerEnabled || !control.productionExecutionEnabled || control.emergencyStopGeneration !== input.emergencyStopGeneration) throw new CompanyProductionSchedulerStoreError('Scheduler completion authority is unavailable')
+      let killSwitchEnabled = false
+      try { killSwitchEnabled = readCompanyProductionSchedulerPrivateFile(control.killSwitchPath, this.trustedRoot, 64, this.options.faultAfterPrivateFileOpen).toString('utf8') === 'enabled\n' } catch { throw new CompanyProductionSchedulerStoreError('Scheduler completion authority is unavailable') }
+      if (!killSwitchEnabled) throw new CompanyProductionSchedulerStoreError('Scheduler completion authority is unavailable')
       const index = state.reservations.findIndex((item) => item.operationId === input.operationId)
       if (index < 0) throw new CompanyProductionSchedulerStoreError('Scheduler reservation does not exist')
       const current = state.reservations[index]
@@ -370,7 +380,7 @@ export class CompanyProductionSchedulerReservationStore {
   read(): CompanyProductionSchedulerStateV1 {
     if (!existsSync(this.statePath)) return structuredClone(EMPTY_STATE)
     let parsed: unknown
-    try { parsed = JSON.parse(readPrivateFile(this.statePath, this.trustedRoot).toString('utf8')) } catch { throw new CompanyProductionSchedulerStoreError('Scheduler state is malformed') }
+    try { parsed = JSON.parse(readCompanyProductionSchedulerPrivateFile(this.statePath, this.trustedRoot).toString('utf8')) } catch { throw new CompanyProductionSchedulerStoreError('Scheduler state is malformed') }
     return validateState(parsed)
   }
 

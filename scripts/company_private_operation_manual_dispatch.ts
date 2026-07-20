@@ -21,6 +21,7 @@ const CONFIG_KEYS = ['bearerCredentialPath', 'claimEpoch', 'claimId', 'endpoint'
 export type CompanyPrivateOperationManualDispatchConfigV1 = { schemaVersion: 1; workspaceStateDir: string; hostEpoch: number; operationId: string; taskId: string; claimId: string; claimEpoch: number; workSpecDigest: string; permitKeyPath: string; endpoint: string; bearerCredentialPath: string; signingKeyPath: string; signingKeyId: string; timeoutMs: number; permitTtlMs: number }
 export type CompanyPrivateOperationManualDispatchDependencies = {
   now?: () => number
+  readConfig?: (path: string) => CompanyPrivateOperationManualDispatchConfigV1
   createTransportExecutor?: (config: CompanyPrivateOperationManualDispatchConfigV1) => CompanyAsyncOperationExecutor
 }
 
@@ -31,18 +32,27 @@ function tailscaleEndpoint(value: string): boolean {
   } catch { return false }
 }
 
-export function readCompanyPrivateOperationManualDispatchConfig(path: string): CompanyPrivateOperationManualDispatchConfigV1 {
-  const text = readPrivateRegularFile(path, 16 * 1024); let parsed: unknown
+export function parseCompanyPrivateOperationManualDispatchConfig(
+  text: string,
+  options: { schedulerHostEpochSentinel?: boolean } = {},
+): CompanyPrivateOperationManualDispatchConfigV1 {
+  let parsed: unknown
   try { parsed = JSON.parse(text) } catch { throw new Error('Manual dispatch configuration is malformed') }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Manual dispatch configuration is invalid')
   const value = parsed as Record<string, unknown>; const keys = Object.keys(value).sort(); const expected = [...CONFIG_KEYS].sort()
-  if (keys.length !== expected.length || keys.some((key, index) => key !== expected[index]) || canonicalJson(parsed as JsonValue) !== text || value.schemaVersion !== 1 || typeof value.workspaceStateDir !== 'string' || !isAbsolute(value.workspaceStateDir) || resolve(value.workspaceStateDir) !== value.workspaceStateDir || realpathSync.native(value.workspaceStateDir) !== value.workspaceStateDir || !Number.isSafeInteger(value.hostEpoch) || (value.hostEpoch as number) < 1 || typeof value.operationId !== 'string' || !IDENTIFIER.test(value.operationId) || typeof value.taskId !== 'string' || !IDENTIFIER.test(value.taskId) || typeof value.claimId !== 'string' || !IDENTIFIER.test(value.claimId) || !Number.isSafeInteger(value.claimEpoch) || (value.claimEpoch as number) < 1 || typeof value.workSpecDigest !== 'string' || !SHA256.test(value.workSpecDigest) || typeof value.permitKeyPath !== 'string' || typeof value.endpoint !== 'string' || !tailscaleEndpoint(value.endpoint) || typeof value.bearerCredentialPath !== 'string' || typeof value.signingKeyPath !== 'string' || typeof value.signingKeyId !== 'string' || !IDENTIFIER.test(value.signingKeyId) || !Number.isSafeInteger(value.timeoutMs) || (value.timeoutMs as number) < 100 || (value.timeoutMs as number) > 300_000 || !Number.isSafeInteger(value.permitTtlMs) || (value.permitTtlMs as number) < 100 || (value.permitTtlMs as number) > 5_000) throw new Error('Manual dispatch configuration is invalid')
-  readPrivateRegularFile(value.permitKeyPath, 64); readPrivateRegularFile(value.bearerCredentialPath, 4 * 1024); readPrivateRegularFile(value.signingKeyPath, 4 * 1024)
+  const validHostEpoch = options.schedulerHostEpochSentinel ? value.hostEpoch === 0 : Number.isSafeInteger(value.hostEpoch) && (value.hostEpoch as number) >= 1
+  if (keys.length !== expected.length || keys.some((key, index) => key !== expected[index]) || canonicalJson(parsed as JsonValue) !== text || value.schemaVersion !== 1 || typeof value.workspaceStateDir !== 'string' || !isAbsolute(value.workspaceStateDir) || resolve(value.workspaceStateDir) !== value.workspaceStateDir || realpathSync.native(value.workspaceStateDir) !== value.workspaceStateDir || !validHostEpoch || typeof value.operationId !== 'string' || !IDENTIFIER.test(value.operationId) || typeof value.taskId !== 'string' || !IDENTIFIER.test(value.taskId) || typeof value.claimId !== 'string' || !IDENTIFIER.test(value.claimId) || !Number.isSafeInteger(value.claimEpoch) || (value.claimEpoch as number) < 1 || typeof value.workSpecDigest !== 'string' || !SHA256.test(value.workSpecDigest) || typeof value.permitKeyPath !== 'string' || typeof value.endpoint !== 'string' || !tailscaleEndpoint(value.endpoint) || typeof value.bearerCredentialPath !== 'string' || typeof value.signingKeyPath !== 'string' || typeof value.signingKeyId !== 'string' || !IDENTIFIER.test(value.signingKeyId) || !Number.isSafeInteger(value.timeoutMs) || (value.timeoutMs as number) < 100 || (value.timeoutMs as number) > 300_000 || !Number.isSafeInteger(value.permitTtlMs) || (value.permitTtlMs as number) < 100 || (value.permitTtlMs as number) > 5_000) throw new Error('Manual dispatch configuration is invalid')
   return structuredClone(value) as CompanyPrivateOperationManualDispatchConfigV1
 }
 
+export function readCompanyPrivateOperationManualDispatchConfig(path: string): CompanyPrivateOperationManualDispatchConfigV1 {
+  const value = parseCompanyPrivateOperationManualDispatchConfig(readPrivateRegularFile(path, 16 * 1024))
+  readPrivateRegularFile(value.permitKeyPath, 64); readPrivateRegularFile(value.bearerCredentialPath, 4 * 1024); readPrivateRegularFile(value.signingKeyPath, 4 * 1024)
+  return value
+}
+
 export async function runCompanyPrivateOperationManualDispatch(configPath: string, dependencies: CompanyPrivateOperationManualDispatchDependencies = {}) {
-  const value = readCompanyPrivateOperationManualDispatchConfig(configPath); const paths = getCompanyBoardPaths(value.workspaceStateDir); const hostStore = new CompanyHostControlStore(paths.hostControl); const now = dependencies.now?.() ?? Date.now(); hostStore.assertAuthority('mini', value.hostEpoch, now)
+  const value = dependencies.readConfig?.(configPath) ?? readCompanyPrivateOperationManualDispatchConfig(configPath); const paths = getCompanyBoardPaths(value.workspaceStateDir); const hostStore = new CompanyHostControlStore(paths.hostControl); const now = dependencies.now?.() ?? Date.now(); hostStore.assertAuthority('mini', value.hostEpoch, now)
   const writer = new CompanyEventWriter(value.workspaceStateDir, hostStore, 'mini', value.hostEpoch); const history = writer.readAuthoritativeHistory(); const task = projectCompanyTasks(history).find((candidate) => candidate.id === value.taskId); const claim = [...projectCompanyDispatchState(history).claims].reverse().find((candidate) => candidate.taskId === value.taskId)
   if (!task || !claim || claim.status !== 'active' || claim.claimId !== value.claimId || claim.claimEpoch !== value.claimEpoch || claim.expiresAt <= new Date(now).toISOString() || task.assignedWorkerId !== claim.workerId || task.executionNodeId !== claim.nodeId) throw new Error('Manual dispatch authoritative task/claim binding is invalid')
   const permitKey = Buffer.from(readPrivateRegularFile(value.permitKeyPath, 64), 'base64'); if (permitKey.length !== 32) throw new Error('Manual dispatch permit key is invalid')

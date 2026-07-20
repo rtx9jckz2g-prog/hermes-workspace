@@ -15,7 +15,7 @@
     "start:dev": "vite dev",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:ai-office": "vitest run src/screens/fleet src/server/company src/lib/company src/lib/fleet-state.test.ts src/routes/api/-fleet-state.test.ts scripts/company_private_operation_*.test.ts scripts/company_hermes_safe_readonly_wrapper.test.ts",
+    "test:ai-office": "vitest run src/screens/fleet src/server/company src/lib/company src/lib/fleet-state.test.ts src/routes/api/-fleet-state.test.ts scripts/company_private_operation_*.test.ts scripts/company_production_scheduler_run_once.test.ts scripts/company_hermes_safe_readonly_wrapper.test.ts",
     "test:ai-office:coverage": "vitest run --config vitest.ai-office.config.ts --coverage",
     "test:fleet:e2e": "playwright test e2e/fleet-observatory.spec.ts",
     "test:fleet:standalone": "node scripts/fleet-e2e.mjs",
