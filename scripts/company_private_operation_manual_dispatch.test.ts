@@ -37,4 +37,14 @@ describe('manual production dispatch', () => {
     const extra = fixture(); writeFileSync(extra.configPath, `${canonicalJson({ ...extra.config, extra: true } as JsonValue)}\n`, { mode: 0o600 }); expect(() => readCompanyPrivateOperationManualDispatchConfig(extra.configPath)).toThrow('invalid')
     const stale = fixture(); stale.config.hostEpoch = 2; writeFileSync(stale.configPath, canonicalJson(stale.config as JsonValue), { mode: 0o600 }); await expect(runCompanyPrivateOperationManualDispatch(stale.configPath, { now: () => NOW + 1_000, createTransportExecutor: () => () => Promise.reject(new Error('must not execute')) })).rejects.toThrow()
   })
+
+  it('accepts the bounded production permit window and rejects anything larger', () => {
+    const value = fixture()
+    value.config.permitTtlMs = 15_000
+    writeFileSync(value.configPath, canonicalJson(value.config as JsonValue), { mode: 0o600 })
+    expect(readCompanyPrivateOperationManualDispatchConfig(value.configPath).permitTtlMs).toBe(15_000)
+    value.config.permitTtlMs = 15_001
+    writeFileSync(value.configPath, canonicalJson(value.config as JsonValue), { mode: 0o600 })
+    expect(() => readCompanyPrivateOperationManualDispatchConfig(value.configPath)).toThrow('invalid')
+  })
 })

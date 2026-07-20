@@ -128,14 +128,14 @@ function receipt(operationId = 'operation-transport-001'): CompanySandboxExecuti
   }
 }
 
-function reservePermit(writer: CompanyEventWriter) {
+function reservePermit(writer: CompanyEventWriter, permitTtlMs = 5_000) {
   let permit: CompanyDispatchOperationPermitV1 | null = null
   expect(() =>
     runSandboxCompanyDispatchOperation({
       writer,
       request: executionRequest(),
       permitKey: PERMIT_KEY,
-      permitTtlMs: 5_000,
+      permitTtlMs,
       nowMs: NOW + 1_000,
       executor: (_request, captured) => {
         permit = structuredClone(captured)
@@ -557,6 +557,32 @@ describe('private claim-bound operation transport', () => {
     expect(readAllCompanyEvents(root).at(-1)?.eventType).toBe(
       'task.operation_completed',
     )
+  })
+
+  it('accepts the bounded production permit after a six-second durable handoff', async () => {
+    const { writer } = fixture()
+    const permit = reservePermit(writer, 15_000)
+    let calls = 0
+    const options = handlerOptions(() => {
+      calls += 1
+      return receipt()
+    }, { nowMs: () => NOW + 7_000 })
+    const response = await handleCompanyPrivateOperationExecution(
+      new Request(ENDPOINT, {
+        method: 'POST',
+        headers: {
+          authorization: ['Bearer', TRANSPORT_CREDENTIAL].join(' '),
+          'content-type': 'application/json',
+          'x-company-client-node': 'mini',
+          'x-company-request-id': executionRequest().operationId,
+        },
+        body: JSON.stringify(signedEnvelope(permit)),
+      }),
+      options,
+      { remoteAddress: '127.0.0.1' },
+    )
+    expect(response.status).toBe(200)
+    expect(calls).toBe(1)
   })
 
   it('authenticates before reading or invoking the executor', async () => {

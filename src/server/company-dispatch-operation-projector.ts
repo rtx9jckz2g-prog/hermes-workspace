@@ -4,7 +4,10 @@ import { projectCompanyDispatchState } from './company-dispatch-projector'
 import type { CompanyEventEnvelopeV1 } from '../lib/company-board-types'
 
 export const MIN_COMPANY_OPERATION_PERMIT_TTL_MS = 100
-export const MAX_COMPANY_OPERATION_PERMIT_TTL_MS = 5_000
+// Production event persistence can legitimately exceed five seconds on the
+// Mini authority host. Keep the permit bounded, but leave enough time for the
+// durable reservation to reach the already-audited transport boundary.
+export const MAX_COMPANY_OPERATION_PERMIT_TTL_MS = 15_000
 
 export type CompanyDispatchOperationV1 = {
   schemaVersion: 1
