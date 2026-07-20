@@ -501,6 +501,38 @@ describe('private claim-bound operation transport', () => {
     )
   })
 
+  it('reconstructs a terminal Mac receipt after the result-to-receipt crash window without execution', async () => {
+    const { writer } = fixture()
+    const permit = reservePermit(writer)
+    const receiptStore = new CompanyPrivateOperationReceiptStore(privateStateRoot('operation-terminal-recovery-'))
+    expect(receiptStore.claim(executionRequest(), permit).status).toBe('acquired')
+    let recoveryCalls = 0
+    let providerCalls = 0
+    const options = handlerOptions(
+      () => {
+        providerCalls += 1
+        return receipt()
+      },
+      {
+        receiptStore,
+        nowMs: () => NOW + 7_000,
+        recoverTerminalReceipt: (request, recoveredPermit) => {
+          recoveryCalls += 1
+          receiptStore.persistClaimed(receipt(), request, recoveredPermit)
+        },
+      },
+    )
+    const response = await handleCompanyPrivateOperationExecution(
+      authenticatedRequest(permit),
+      options,
+      { remoteAddress: '127.0.0.1' },
+    )
+    expect(response.status).toBe(200)
+    expect(recoveryCalls).toBe(1)
+    expect(providerCalls).toBe(0)
+    expect(receiptStore.readBound(executionRequest(), permit)).toEqual(receipt())
+  })
+
   it('recovers a lost response after permit expiry from the durable Mac receipt', async () => {
     const { root, writer } = fixture()
     let currentNowMs = NOW + 1_000

@@ -30,6 +30,14 @@ const KEY = Buffer.alloc(32, 17)
 const NOW = Date.parse('2026-07-20T00:10:00.000Z')
 const DIGEST = 'a'.repeat(64)
 
+function completedResult(operationId = 'operation-once-1') {
+  return { schemaVersion: 1, kind: 'company-private-operation-run', operationId, status: 'completed', outcome: 'succeeded', receiptDigest: 'b'.repeat(64), transportRequestMade: true, remoteReceiptAccepted: true, networkUsed: true }
+}
+
+function failedResult(operationId = 'operation-once-1') {
+  return { schemaVersion: 1, kind: 'company-private-operation-run', operationId, status: 'completed', outcome: 'failed', receiptDigest: 'c'.repeat(64), transportRequestMade: true, remoteReceiptAccepted: true, networkUsed: true }
+}
+
 function writeCanonical(path: string, value: JsonValue): void {
   writeFileSync(path, `${canonicalJson(value)}\n`, { mode: 0o600 })
 }
@@ -64,7 +72,7 @@ function fixture() {
 describe('Mini production scheduler run-once', () => {
   it('reserves, dispatches exactly once, then completes only confirmed success', async () => {
     const value = fixture(); let dispatches = 0; let authorizedEpoch = 0
-    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: (_path, config) => { dispatches += 1; authorizedEpoch = config.hostEpoch; return Promise.resolve({ confirmed: true }) } })).resolves.toMatchObject({ status: 'completed', schedulerActionAllowed: true, automaticFailoverAllowed: false })
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: (_path, config) => { dispatches += 1; authorizedEpoch = config.hostEpoch; return Promise.resolve(completedResult()) } })).resolves.toMatchObject({ status: 'completed', schedulerActionAllowed: true, automaticFailoverAllowed: false })
     expect(authorizedEpoch).toBe(value.lease.epoch)
     await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 250, dispatch: () => { dispatches += 1; return Promise.resolve(undefined) } })).resolves.toMatchObject({ replay: true, schedulerActionAllowed: false, automaticFailoverAllowed: false })
     value.host.release('mini', value.lease.epoch)
@@ -97,11 +105,31 @@ describe('Mini production scheduler run-once', () => {
     expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'reserved', operationId: value.dispatch.operationId }])
   })
 
+  it('reconciles an uncertain reserved operation without invoking normal dispatch again', async () => {
+    const value = fixture(); let dispatches = 0; let reconciliations = 0
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: () => { dispatches += 1; return Promise.reject(new Error('lost response')) } })).rejects.toThrow('lost response')
+    await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW + 250, dispatch: () => { dispatches += 1; return Promise.reject(new Error('must not redispatch')) }, reconcile: () => { reconciliations += 1; return Promise.resolve(completedResult()) } })).resolves.toMatchObject({ replay: true, status: 'reconciled', schedulerActionAllowed: false, reconciliationActionAllowed: true })
+    expect(dispatches).toBe(1)
+    expect(reconciliations).toBe(1)
+    expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'completed', operationId: value.dispatch.operationId }])
+  })
+
+  it('keeps failed terminal dispatch and reconciliation outcomes reserved', async () => {
+    const dispatched = fixture()
+    await expect(runCompanyProductionSchedulerOnce(dispatched.configPath, { now: () => NOW, dispatch: () => Promise.resolve(failedResult()) })).rejects.toThrow('did not confirm')
+    expect(new CompanyProductionSchedulerReservationStore(dispatched.statePath, dispatched.controlPath, dispatched.host, KEY).read().reservations).toMatchObject([{ status: 'reserved', operationId: dispatched.dispatch.operationId }])
+
+    const reconciled = fixture()
+    await expect(runCompanyProductionSchedulerOnce(reconciled.configPath, { now: () => NOW, dispatch: () => Promise.reject(new Error('lost response')) })).rejects.toThrow('lost response')
+    await expect(runCompanyProductionSchedulerOnce(reconciled.configPath, { now: () => NOW + 250, reconcile: () => Promise.resolve(failedResult()) })).rejects.toThrow('did not confirm')
+    expect(new CompanyProductionSchedulerReservationStore(reconciled.statePath, reconciled.controlPath, reconciled.host, KEY).read().reservations).toMatchObject([{ status: 'reserved', operationId: reconciled.dispatch.operationId }])
+  })
+
   it('does not complete when the physical kill switch changes during dispatch', async () => {
     const value = fixture()
     await expect(runCompanyProductionSchedulerOnce(value.configPath, { now: () => NOW, dispatch: () => {
       writeFileSync(value.killSwitchPath, 'disabled\n', { mode: 0o600 })
-      return Promise.resolve({ confirmed: true })
+      return Promise.resolve(completedResult())
     } })).rejects.toThrow('Scheduler completion authority is unavailable')
     expect(new CompanyProductionSchedulerReservationStore(value.statePath, value.controlPath, value.host, KEY).read().reservations).toMatchObject([{ status: 'reserved', operationId: value.dispatch.operationId }])
   })

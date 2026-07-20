@@ -10,7 +10,7 @@ import { CompanyHostControlStore } from '../src/server/company-host-control-stor
 import { CompanyEventWriter } from '../src/server/company-event-writer'
 import { CompanyPrivateOperationTransportUncertainError } from '../src/server/company-private-operation-transport'
 import { projectCompanyDispatchOperationState } from '../src/server/company-dispatch-operation-projector'
-import { readCompanyPrivateOperationManualDispatchConfig, runCompanyPrivateOperationManualDispatch } from './company_private_operation_manual_dispatch'
+import { readCompanyPrivateOperationManualDispatchConfig, reconcileCompanyPrivateOperationManualDispatch, runCompanyPrivateOperationManualDispatch } from './company_private_operation_manual_dispatch'
 import type { JsonValue } from '../src/lib/company-board-types'
 
 const NOW = Date.parse('2026-07-19T00:00:00.000Z')
@@ -31,6 +31,19 @@ describe('manual production dispatch', () => {
     await expect(runCompanyPrivateOperationManualDispatch(value.configPath, { now: () => NOW + 1_000, createTransportExecutor: () => (request, permit) => { capturedOperation = request.operationId; capturedClaim = permit.claimId; return Promise.reject(new CompanyPrivateOperationTransportUncertainError('injected network uncertainty')) } })).rejects.toThrow('uncertainty')
     expect(capturedOperation).toBe(value.config.operationId); expect(capturedClaim).toBe(value.config.claimId)
     expect(projectCompanyDispatchOperationState(value.writer.readAuthoritativeHistory()).operations.find((operation) => operation.operationId === value.config.operationId)).toMatchObject({ status: 'reserved', claimId: value.config.claimId })
+  })
+
+  it('recovers the exact terminal receipt after permit and claim expiry without normal dispatch', async () => {
+    const value = fixture(); let reconciliationCalls = 0
+    await expect(runCompanyPrivateOperationManualDispatch(value.configPath, { now: () => NOW + 1_000, createTransportExecutor: () => () => Promise.reject(new CompanyPrivateOperationTransportUncertainError('lost response')) })).rejects.toThrow('lost response')
+    await expect(runCompanyPrivateOperationManualDispatch(value.configPath, { now: () => NOW + 31_000, createTransportExecutor: () => () => Promise.reject(new Error('must not normal-dispatch')) })).rejects.toThrow('binding')
+    await expect(reconcileCompanyPrivateOperationManualDispatch(value.configPath, { now: () => NOW + 31_000, createTransportExecutor: () => (request, permit) => {
+      reconciliationCalls += 1
+      expect(permit.expiresAt).toBe(new Date(NOW + 2_000).toISOString())
+      return Promise.resolve({ schemaVersion: 1, operationId: request.operationId, idempotencyKey: request.operationId, outcome: 'succeeded', resultCode: 'completed', outputDigest: 'c'.repeat(64) })
+    } })).resolves.toMatchObject({ status: 'completed', remoteReceiptAccepted: true, transportRequestMade: true })
+    expect(reconciliationCalls).toBe(1)
+    expect(projectCompanyDispatchOperationState(value.writer.readAuthoritativeHistory()).operations.find((operation) => operation.operationId === value.config.operationId)).toMatchObject({ status: 'completed', outcome: 'succeeded' })
   })
 
   it('requires canonical exact-schema config and the current authoritative epoch/claim', async () => {

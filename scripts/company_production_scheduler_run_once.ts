@@ -11,6 +11,7 @@ import {
 } from '../src/server/company-production-scheduler-store'
 import {
   parseCompanyPrivateOperationManualDispatchConfig,
+  reconcileCompanyPrivateOperationManualDispatch,
   runCompanyPrivateOperationManualDispatch,
 } from './company_private_operation_manual_dispatch'
 import type { CompanyPrivateOperationManualDispatchConfigV1 } from './company_private_operation_manual_dispatch'
@@ -44,6 +45,7 @@ type CandidateEnvelopeV1 = {
 export type CompanyProductionSchedulerRunOnceDependencies = {
   now?: () => number
   dispatch?: (configPath: string, config: CompanyPrivateOperationManualDispatchConfigV1) => Promise<unknown>
+  reconcile?: (configPath: string, config: CompanyPrivateOperationManualDispatchConfigV1) => Promise<unknown>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -100,6 +102,12 @@ function nowIso(now: number): string {
   return new Date(now).toISOString()
 }
 
+function confirmedDispatchResult(value: unknown, operationId: string): boolean {
+  if (!record(value) || value.schemaVersion !== 1 || value.kind !== 'company-private-operation-run' || value.operationId !== operationId || value.outcome !== 'succeeded') return false
+  if (value.status === 'completed') return value.remoteReceiptAccepted === true && value.transportRequestMade === true
+  return value.status === 'already-completed' && value.transportRequestMade === false && value.remoteReceiptAccepted === false
+}
+
 /** Runs exactly one pinned candidate. It does not install or start any recurring scheduler. */
 export async function runCompanyProductionSchedulerOnce(configPath: string, dependencies: CompanyProductionSchedulerRunOnceDependencies = {}) {
   if (!isAbsolute(configPath) || resolve(configPath) !== configPath) throw new CompanyProductionSchedulerRunOnceError('Scheduler run-once config path must be absolute')
@@ -127,13 +135,26 @@ export async function runCompanyProductionSchedulerOnce(configPath: string, depe
   const authorizedDispatchConfig = { ...dispatchConfig, hostEpoch: lease.epoch }
   const store = new CompanyProductionSchedulerReservationStore(config.schedulerStatePath, config.schedulerControlPath, host, authorityKey)
   const reservation = store.reserve({ activation, candidate: candidate.policyCandidate, expectedHostEpoch: lease.epoch, operationId: candidate.operationId, now: timestamp })
-  if (!reservation.allowed || reservation.replay) return reservation
+  if (!reservation.allowed) return reservation
+
+  if (reservation.replay) {
+    if (!reservation.reconciliationActionAllowed) return reservation
+    const reconcile = dependencies.reconcile ?? ((path: string, trusted: CompanyPrivateOperationManualDispatchConfigV1) => reconcileCompanyPrivateOperationManualDispatch(path, { now: dependencies.now, readConfig: (requestedPath) => {
+      if (requestedPath !== path) throw new CompanyProductionSchedulerRunOnceError('Scheduler reconciliation config path changed')
+      return trusted
+    } }))
+    const reconciled = await reconcile(config.dispatchConfigPath, authorizedDispatchConfig)
+    if (!confirmedDispatchResult(reconciled, candidate.operationId)) throw new CompanyProductionSchedulerRunOnceError('Scheduler reconciliation did not confirm an exact terminal receipt')
+    store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, now: nowIso(dependencies.now?.() ?? Date.now()) })
+    return { ...reservation, status: 'reconciled' as const }
+  }
 
   const dispatch = dependencies.dispatch ?? ((path: string, trusted: CompanyPrivateOperationManualDispatchConfigV1) => runCompanyPrivateOperationManualDispatch(path, { now: () => now, readConfig: (requestedPath) => {
     if (requestedPath !== path) throw new CompanyProductionSchedulerRunOnceError('Scheduler dispatch config path changed')
     return trusted
   } }))
-  await dispatch(config.dispatchConfigPath, authorizedDispatchConfig)
+  const dispatched = await dispatch(config.dispatchConfigPath, authorizedDispatchConfig)
+  if (!confirmedDispatchResult(dispatched, candidate.operationId)) throw new CompanyProductionSchedulerRunOnceError('Scheduler dispatch did not confirm an exact terminal receipt')
   store.complete({ operationId: candidate.operationId, expectedHostEpoch: lease.epoch, emergencyStopGeneration: confirmedEmergencyStopGeneration, now: nowIso(dependencies.now?.() ?? Date.now()) })
   return { ...reservation, status: 'completed' as const }
 }

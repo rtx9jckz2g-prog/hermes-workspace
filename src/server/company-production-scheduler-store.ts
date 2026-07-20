@@ -74,6 +74,7 @@ export type CompanyProductionSchedulerReservationResultV1 =
       allowed: false
       reason: string
       schedulerActionAllowed: false
+      reconciliationActionAllowed: false
       automaticFailoverAllowed: false
     }
   | {
@@ -85,6 +86,7 @@ export type CompanyProductionSchedulerReservationResultV1 =
       reservationDigest: string
       leaderEpoch: number
       schedulerActionAllowed: true
+      reconciliationActionAllowed: false
       automaticFailoverAllowed: false
     }
   | {
@@ -96,6 +98,7 @@ export type CompanyProductionSchedulerReservationResultV1 =
       reservationDigest: string
       leaderEpoch: number
       schedulerActionAllowed: false
+      reconciliationActionAllowed: boolean
       automaticFailoverAllowed: false
     }
 
@@ -227,7 +230,7 @@ function validateState(input: unknown): CompanyProductionSchedulerStateV1 {
 }
 
 function denied(reason: string): CompanyProductionSchedulerReservationResultV1 {
-  return { schemaVersion: 1, allowed: false, reason, schedulerActionAllowed: false, automaticFailoverAllowed: false }
+  return { schemaVersion: 1, allowed: false, reason, schedulerActionAllowed: false, reconciliationActionAllowed: false, automaticFailoverAllowed: false }
 }
 
 function candidateDigest(candidate: CompanyProductionSchedulerCandidateV1): string {
@@ -285,22 +288,7 @@ export class CompanyProductionSchedulerReservationStore {
 
         const digest = candidateDigest(input.candidate)
         const existing = state.reservations.find((item) => item.operationId === input.operationId)
-        if (existing) {
-          if (existing.candidateDigest !== digest || existing.leaderEpoch !== input.expectedHostEpoch || existing.emergencyStopGeneration !== activation.emergencyStopGeneration) return denied('reservation-conflict')
-          return {
-            schemaVersion: 1,
-            allowed: true,
-            replay: true,
-            activationId: activation.activationId,
-            operationId: input.operationId,
-            reservationDigest: reservationDigest(activation.activationId, existing),
-            leaderEpoch: existing.leaderEpoch,
-            schedulerActionAllowed: false,
-            automaticFailoverAllowed: false,
-          }
-        }
-
-        const runningOperations = state.reservations.filter((item) => item.status === 'reserved').length
+        const runningOperations = state.reservations.filter((item) => item.status === 'reserved' && item.operationId !== existing?.operationId).length
         const completedOperations = state.reservations.filter((item) => item.status === 'completed').length
         const assessment = assessCompanyProductionSchedulerPolicy({
           activation,
@@ -326,6 +314,21 @@ export class CompanyProductionSchedulerReservationStore {
           candidate: input.candidate,
           now: input.now,
         })
+        if (existing) {
+          if (existing.candidateDigest !== digest || existing.leaderEpoch !== input.expectedHostEpoch || existing.emergencyStopGeneration !== activation.emergencyStopGeneration) return denied('reservation-conflict')
+          return {
+            schemaVersion: 1,
+            allowed: true,
+            replay: true,
+            activationId: activation.activationId,
+            operationId: input.operationId,
+            reservationDigest: reservationDigest(activation.activationId, existing),
+            leaderEpoch: existing.leaderEpoch,
+            schedulerActionAllowed: false,
+            reconciliationActionAllowed: existing.status === 'reserved' && assessment.eligible,
+            automaticFailoverAllowed: false,
+          }
+        }
         if (assessment.eligible === false) return denied(assessment.reason)
 
         const reservation: CompanyProductionSchedulerReservationV1 = {
@@ -348,6 +351,7 @@ export class CompanyProductionSchedulerReservationStore {
           reservationDigest: reservationDigest(activation.activationId, reservation),
           leaderEpoch: lease.epoch,
           schedulerActionAllowed: true,
+          reconciliationActionAllowed: false,
           automaticFailoverAllowed: false,
         }
       }, input.now))

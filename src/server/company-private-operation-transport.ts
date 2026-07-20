@@ -110,6 +110,10 @@ export type CompanyPrivateOperationHandlerOptions = {
   localExecutionIdentity: CompanyDispatchExecutionIdentityV1
   nowMs: () => number
   receiptStore: CompanyPrivateOperationReceiptStore
+  recoverTerminalReceipt?: (
+    request: Readonly<CompanyDispatchExecutionRequestV1>,
+    permit: Readonly<CompanyDispatchOperationPermitV1>,
+  ) => void | Promise<void>
   executor: (
     request: Readonly<CompanyDispatchExecutionRequestV1>,
     permit: Readonly<CompanyDispatchOperationPermitV1>,
@@ -620,10 +624,20 @@ export async function handleCompanyPrivateOperationExecution(
         options.localExecutionIdentity,
         Date.parse(envelope.permit.issuedAt),
       )
-      const settled = options.receiptStore.readBound(
+      let settled = options.receiptStore.readBound(
         envelope.executionRequest,
         permit,
       )
+      if (settled === null && options.recoverTerminalReceipt) {
+        await options.recoverTerminalReceipt(
+          structuredClone(envelope.executionRequest),
+          structuredClone(permit),
+        )
+        settled = options.receiptStore.readBound(
+          envelope.executionRequest,
+          permit,
+        )
+      }
       if (settled === null) {
         return errorResponse('permit-rejected', 409, envelope.requestId)
       }

@@ -8,7 +8,7 @@ import { CompanyEventWriter } from '../src/server/company-event-writer'
 import { CompanyHostControlStore } from '../src/server/company-host-control-store'
 import { canonicalJson } from '../src/server/company-event-spool'
 import { projectCompanyDispatchState } from '../src/server/company-dispatch-projector'
-import { MAX_COMPANY_OPERATION_PERMIT_TTL_MS } from '../src/server/company-dispatch-operation-projector'
+import { MAX_COMPANY_OPERATION_PERMIT_TTL_MS, projectCompanyDispatchOperationState } from '../src/server/company-dispatch-operation-projector'
 import { projectCompanyTasks } from '../src/server/company-task-projector'
 import { COMPANY_PRIVATE_OPERATION_ROUTE, createCompanyPrivateOperationTransportExecutor, runPrivateCompanyDispatchOperation } from '../src/server/company-private-operation-transport'
 import { readPrivateRegularFile } from './company_private_operation_pilot_server'
@@ -57,6 +57,21 @@ export async function runCompanyPrivateOperationManualDispatch(configPath: strin
   const writer = new CompanyEventWriter(value.workspaceStateDir, hostStore, 'mini', value.hostEpoch); const history = writer.readAuthoritativeHistory(); const task = projectCompanyTasks(history).find((candidate) => candidate.id === value.taskId); const claim = [...projectCompanyDispatchState(history).claims].reverse().find((candidate) => candidate.taskId === value.taskId)
   if (!task || !claim || claim.status !== 'active' || claim.claimId !== value.claimId || claim.claimEpoch !== value.claimEpoch || claim.expiresAt <= new Date(now).toISOString() || task.assignedWorkerId !== claim.workerId || task.executionNodeId !== claim.nodeId) throw new Error('Manual dispatch authoritative task/claim binding is invalid')
   const permitKey = Buffer.from(readPrivateRegularFile(value.permitKeyPath, 64), 'base64'); if (permitKey.length !== 32) throw new Error('Manual dispatch permit key is invalid')
+  const transportExecutor = dependencies.createTransportExecutor?.(value) ?? createCompanyPrivateOperationTransportExecutor({ endpoint: value.endpoint, credentialProvider: () => readPrivateRegularFile(value.bearerCredentialPath, 4 * 1024).trim(), signingKeyProvider: () => createPrivateKey(readPrivateRegularFile(value.signingKeyPath, 4 * 1024)), signingKeyId: value.signingKeyId, transportSecurity: 'tailscale-wireguard', timeoutMs: value.timeoutMs })
+  return await runPrivateCompanyDispatchOperation({ writer, request: { schemaVersion: 1, operationId: value.operationId, taskId: value.taskId, action: 'company-task-run', workSpecDigest: value.workSpecDigest }, permitKey, nowMs: now, permitTtlMs: value.permitTtlMs, transportExecutor, completionNowMs: dependencies.now ?? Date.now })
+}
+
+export async function reconcileCompanyPrivateOperationManualDispatch(configPath: string, dependencies: CompanyPrivateOperationManualDispatchDependencies = {}) {
+  const value = dependencies.readConfig?.(configPath) ?? readCompanyPrivateOperationManualDispatchConfig(configPath)
+  const paths = getCompanyBoardPaths(value.workspaceStateDir)
+  const hostStore = new CompanyHostControlStore(paths.hostControl)
+  const now = dependencies.now?.() ?? Date.now()
+  hostStore.assertAuthority('mini', value.hostEpoch, now)
+  const writer = new CompanyEventWriter(value.workspaceStateDir, hostStore, 'mini', value.hostEpoch)
+  const operation = projectCompanyDispatchOperationState(writer.readAuthoritativeHistory()).operations.find((candidate) => candidate.operationId === value.operationId)
+  if (!operation || !['reserved', 'completed'].includes(operation.status) || operation.taskId !== value.taskId || operation.claimId !== value.claimId || operation.claimEpoch !== value.claimEpoch) throw new Error('Manual reconciliation authoritative operation binding is invalid')
+  const permitKey = Buffer.from(readPrivateRegularFile(value.permitKeyPath, 64), 'base64')
+  if (permitKey.length !== 32) throw new Error('Manual reconciliation permit key is invalid')
   const transportExecutor = dependencies.createTransportExecutor?.(value) ?? createCompanyPrivateOperationTransportExecutor({ endpoint: value.endpoint, credentialProvider: () => readPrivateRegularFile(value.bearerCredentialPath, 4 * 1024).trim(), signingKeyProvider: () => createPrivateKey(readPrivateRegularFile(value.signingKeyPath, 4 * 1024)), signingKeyId: value.signingKeyId, transportSecurity: 'tailscale-wireguard', timeoutMs: value.timeoutMs })
   return await runPrivateCompanyDispatchOperation({ writer, request: { schemaVersion: 1, operationId: value.operationId, taskId: value.taskId, action: 'company-task-run', workSpecDigest: value.workSpecDigest }, permitKey, nowMs: now, permitTtlMs: value.permitTtlMs, transportExecutor, completionNowMs: dependencies.now ?? Date.now })
 }
